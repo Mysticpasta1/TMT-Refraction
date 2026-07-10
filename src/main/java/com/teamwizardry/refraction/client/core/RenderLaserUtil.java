@@ -1,84 +1,65 @@
 package com.teamwizardry.refraction.client.core;
 
-import com.teamwizardry.librarianlib.core.client.ClientTickHandler;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.Constants;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.VertexBuffer;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.Vec3d;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 import java.awt.*;
 
-import static org.lwjgl.opengl.GL11.GL_ONE;
-import static org.lwjgl.opengl.GL11.GL_SRC_ALPHA;
-
-/**
- * Created by TheCodeWarrior
- */
 public class RenderLaserUtil {
 
-	private static ResourceLocation textLaser = new ResourceLocation(Constants.MOD_ID, "textures/laser.png");
-	private static ResourceLocation textLaserFlat = new ResourceLocation(Constants.MOD_ID, "textures/laser_flat.png");
+	private static final ResourceLocation textLaser = new ResourceLocation(Constants.MOD_ID, "textures/laser.png");
+	private static final ResourceLocation textLaserFlat = new ResourceLocation(Constants.MOD_ID, "textures/laser_flat.png");
 
 	private static boolean drawingLasers = false;
 
+	public static ResourceLocation getLaserTexture() {
+		return ConfigValues.USE_FLAT_BEAM_TEXTURE ? textLaserFlat : textLaser;
+	}
+
 	public static void startRenderingLasers() {
 		drawingLasers = true;
-		Tessellator tessellator = Tessellator.getInstance();
-		BufferBuilder bb = tessellator.getBuffer();
-		bb.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+		Tesselator tessellator = Tesselator.getInstance();
+		BufferBuilder bb = tessellator.getBuilder();
+		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 	}
 
 	public static void finishRenderingLasers() {
 		drawingLasers = false;
-		Tessellator.getInstance().draw();
+		Tesselator.getInstance().end();
 	}
 
-	public static void renderLaser(Color color, Vec3d start, Vec3d end, BufferBuilder bb) {
-		if (ConfigValues.USE_FLAT_BEAM_TEXTURE) Minecraft.getMinecraft().getTextureManager().bindTexture(textLaserFlat);
-		else Minecraft.getMinecraft().getTextureManager().bindTexture(textLaser);
-
+	public static void renderLaser(Color color, Vec3 start, Vec3 end, Matrix4f matrix, BufferBuilder bb) {
 		int alpha = Math.max(50, color.getAlpha());
 		int addColorMin = 30 * alpha / 255;
 		color = new Color(Math.max(addColorMin, color.getRed()), Math.max(addColorMin, color.getGreen()), Math.max(addColorMin, color.getBlue()), alpha);
 
-		// Vec3d playerEyes = Minecraft.getMinecraft().player.getPositionEyes(ClientTickHandler.getPartialTicks());
-		// Vec3d normal = (end.subtract(start)).crossProduct(playerEyes.subtract(start)).normalize(); //(b.subtract(a)).crossProduct(c.subtract(a));
-		// if (normal.y < 0)
-		// 	   normal = normal.scale(-1);
+		int r = color.getRed(), g = color.getGreen(), b = color.getBlue(), a = Math.max(128, color.getAlpha());
 
-		//Vec3d d = normal.scale((0.25 * color.getAlpha() / 255f) / 2.);
-		Vec3d d = new Vec3d(0, (0.25 * color.getAlpha() / 255D) / 2.0, 0);
-		Vec3d d2 = new Vec3d((0.25 * color.getAlpha() / 255D) / 2.0, 0, 0);
-		Vec3d d3 = new Vec3d(0, 0, (0.25 * color.getAlpha() / 255D) / 2.0);
+		// Thickness scales with alpha; three perpendicular quads give the beam volume.
+		double t = (0.25 * color.getAlpha() / 255D) / 2.0;
+		Vec3 d = new Vec3(0, t, 0);
+		Vec3 d2 = new Vec3(t, 0, 0);
+		Vec3 d3 = new Vec3(0, 0, t);
 
-		double vMin = 0, vMax = 1;
-		double uMin = 0, uMax = 1;
+		float uMin = 0, uMax = 1, vMin = 0, vMax = 1;
 
-		pos(bb, start.add(d)).tex(uMin, vMin).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, start.subtract(d)).tex(uMin, vMax).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, end.subtract(d)).tex(uMax, vMax).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, end.add(d)).tex(uMax, vMin).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-
-		pos(bb, start.add(d2)).tex(uMin, vMin).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, start.subtract(d2)).tex(uMin, vMax).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, end.subtract(d2)).tex(uMax, vMax).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, end.add(d2)).tex(uMax, vMin).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-
-		pos(bb, start.add(d3)).tex(uMin, vMin).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, start.subtract(d3)).tex(uMin, vMax).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, end.subtract(d3)).tex(uMax, vMax).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
-		pos(bb, end.add(d3)).tex(uMax, vMin).color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(128, color.getAlpha())).endVertex();
+		for (Vec3 off : new Vec3[]{d, d2, d3}) {
+			pos(bb, matrix, start.add(off)).uv(uMin, vMin).color(r, g, b, a).endVertex();
+			pos(bb, matrix, start.subtract(off)).uv(uMin, vMax).color(r, g, b, a).endVertex();
+			pos(bb, matrix, end.subtract(off)).uv(uMax, vMax).color(r, g, b, a).endVertex();
+			pos(bb, matrix, end.add(off)).uv(uMax, vMin).color(r, g, b, a).endVertex();
+		}
 	}
 
-	private static BufferBuilder pos(BufferBuilder bb, Vec3d pos) {
-		return bb.pos(pos.x, pos.y, pos.z);
+	private static VertexConsumer pos(BufferBuilder bb, Matrix4f matrix, Vec3 pos) {
+		return bb.vertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z);
 	}
-
 }

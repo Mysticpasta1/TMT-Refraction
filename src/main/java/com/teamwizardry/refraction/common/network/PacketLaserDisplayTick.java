@@ -1,17 +1,31 @@
 package com.teamwizardry.refraction.common.network;
 
-import com.teamwizardry.librarianlib.features.network.PacketBase;
 import com.teamwizardry.refraction.client.render.LaserRenderer;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.network.NetworkEvent;
 
-import javax.annotation.Nonnull;
+import java.util.function.Supplier;
 
-/**
- * Created by TheCodeWarrior
- */
-public class PacketLaserDisplayTick extends PacketBase {
-	@Override
-	public void handle(@Nonnull MessageContext ctx) {
-		LaserRenderer.INSTANCE.update();
-	}
+public class PacketLaserDisplayTick {
+
+    public PacketLaserDisplayTick() {
+    }
+
+    public static void encode(PacketLaserDisplayTick msg, FriendlyByteBuf buf) {
+    }
+
+    public static PacketLaserDisplayTick decode(FriendlyByteBuf buf) {
+        return new PacketLaserDisplayTick();
+    }
+
+    public static void handle(PacketLaserDisplayTick msg, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                LaserRenderer.INSTANCE.update();
+            }
+        });
+        ctx.get().setPacketHandled(true);
+    }
 }

@@ -1,22 +1,27 @@
 package com.teamwizardry.refraction.api.soundmanager;
 
 import com.google.common.collect.Lists;
-import com.teamwizardry.librarianlib.features.utilities.NBTTypes;
-import net.minecraft.block.Block;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.SoundEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.level.block.Block;
 import net.minecraftforge.common.util.INBTSerializable;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: block/sound registry lookups go through {@link ForgeRegistries}
+ * ({@code Block.getBlockFromName}/{@code SoundEvent.REGISTRY} are gone); NBT setters/getters renamed
+ * ({@code setString}->{@code putString}, {@code getTagList}->{@code getList}, etc.).</p>
  */
-public class Speaker implements INBTSerializable<NBTTagCompound> {
+public class Speaker implements INBTSerializable<CompoundTag> {
 
 	public Block block;
 	public List<SoundEvent> sounds = new ArrayList<>();
@@ -37,27 +42,27 @@ public class Speaker implements INBTSerializable<NBTTagCompound> {
 	}
 
 	@Override
-	public NBTTagCompound serializeNBT() {
-		NBTTagCompound tag = new NBTTagCompound();
-		tag.setString("block", block.getRegistryName().toString());
-		NBTTagList soundEvents = new NBTTagList();
+	public CompoundTag serializeNBT() {
+		CompoundTag tag = new CompoundTag();
+		tag.putString("block", String.valueOf(ForgeRegistries.BLOCKS.getKey(block)));
+		ListTag soundEvents = new ListTag();
 		for (SoundEvent event : sounds)
-			soundEvents.appendTag(new NBTTagString(event.getRegistryName().toString()));
-		tag.setTag("soundEvents", soundEvents);
-		tag.setDouble("interval", interval);
-		tag.setBoolean("loopOnce", loopOnce);
-		tag.setFloat("volume", volume);
-		tag.setFloat("pitch", pitch);
+			soundEvents.add(StringTag.valueOf(String.valueOf(ForgeRegistries.SOUND_EVENTS.getKey(event))));
+		tag.put("soundEvents", soundEvents);
+		tag.putDouble("interval", interval);
+		tag.putBoolean("loopOnce", loopOnce);
+		tag.putFloat("volume", volume);
+		tag.putFloat("pitch", pitch);
 		return tag;
 	}
 
 	@Override
-	public void deserializeNBT(NBTTagCompound nbt) {
-		block = Block.getBlockFromName(nbt.getString("block"));
-		NBTTagList soundEvents = nbt.getTagList("soundEvents", NBTTypes.STRING);
+	public void deserializeNBT(CompoundTag nbt) {
+		block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(nbt.getString("block")));
+		ListTag soundEvents = nbt.getList("soundEvents", Tag.TAG_STRING);
 		List<SoundEvent> sounds = Lists.newArrayList();
-		for (int i = 0; i < soundEvents.tagCount(); i++)
-			sounds.add(SoundEvent.REGISTRY.getObject(new ResourceLocation(soundEvents.getStringTagAt(i))));
+		for (int i = 0; i < soundEvents.size(); i++)
+			sounds.add(ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(soundEvents.getString(i))));
 		this.sounds = sounds;
 		interval = nbt.getDouble("interval");
 		loopOnce = nbt.getBoolean("loopOnce");

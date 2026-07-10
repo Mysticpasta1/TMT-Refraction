@@ -1,33 +1,46 @@
 package com.teamwizardry.refraction.common.effect;
 
+import com.teamwizardry.refraction.api.CapsUtils;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.api.beam.Effect;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.init.Blocks;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.FurnaceRecipes;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.tileentity.TileEntityFurnace;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.items.CapabilityItemHandler;
+import com.teamwizardry.refraction.integration.IntegrationEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.items.IItemHandler;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
-import java.util.HashSet;
-import java.util.Set;
+import java.awt.Color;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Created by Demoniaque
  * Will set any block on fire if it can be set on fire.
  * Will set any entities that touch it on fire as well.
+ *
+ * <p>1.20.1 port: {@code TileEntity}->{@link BlockEntity}, {@code IInventory}->{@link Container},
+ * {@code FurnaceRecipes}->{@link net.minecraft.world.item.crafting.RecipeManager}, {@code EntityItem}->
+ * {@link ItemEntity}, {@code setFire}->{@code setSecondsOnFire}. The direct furnace burn-time poke is
+ * dropped (the fields are now private on {@code AbstractFurnaceBlockEntity}).</p>
  */
 public class EffectBurn extends Effect {
 
@@ -36,58 +49,79 @@ public class EffectBurn extends Effect {
 		return Color.RED;
 	}
 
-	public static Set<BlockPos> burnedTileTracker = new HashSet<>();
-
 	@Override
 	public boolean stillFail() {
 		return ConfigValues.EXTRA_FAIL_CHANCE_RED > 1 && ThreadLocalRandom.current().nextInt(ConfigValues.EXTRA_FAIL_CHANCE_RED) == 0;
 	}
 
 	@Override
-	public void runBlock(World world, BlockPos pos, int potency) {
+	public void runBlock(Level world, BlockPos pos, int potency) {
 	}
-	
+
 	@Override
-	public void runFinalBlock(World world, BlockPos pos, int potency) {
-		TileEntity tile = world.getTileEntity(pos);
-		if (tile != null && (tile instanceof IInventory || tile.hasCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, beam.trace.sideHit))) {
-			burnedTileTracker.add(pos);
-			if (potency > 128 && tile instanceof TileEntityFurnace) {
-				((TileEntityFurnace) tile).setField(0, potency);
-				((TileEntityFurnace) tile).setField(1, 255);
+	public void runFinalBlock(Level world, BlockPos pos, int potency) {
+		Direction side = beam.trace instanceof BlockHitResult hit ? hit.getDirection() : null;
+		BlockEntity tile = world.getBlockEntity(pos);
+		if (tile != null && (tile instanceof Container || tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent())) {
+			// A red beam held on an inventory incinerates its contents, item by item.
+			if (ThreadLocalRandom.current().nextInt(4) != 0) return;
+			int amount = Math.max(1, potency / 50);
+			boolean burned = false;
+
+			IItemHandler cap = tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
+			if (cap != null) {
+				int lastSlot = CapsUtils.getLastOccupiedSlot(cap);
+				if (CapsUtils.getOccupiedSlotCount(cap) > 0)
+					burned = !cap.extractItem(lastSlot, amount, false).isEmpty();
+			} else if (tile instanceof Container inv) {
+				for (int i = inv.getContainerSize() - 1; i >= 0; i--) {
+					if (!inv.getItem(i).isEmpty()) {
+						burned = !inv.removeItem(i, amount).isEmpty();
+						break;
+					}
+				}
+			}
+
+			if (burned && world instanceof ServerLevel serverLevel) {
+				Vec3 center = Vec3.atCenterOf(pos);
+				serverLevel.sendParticles(ParticleTypes.FLAME, center.x, center.y + 0.4, center.z, 6, 0.25, 0.25, 0.25, 0.01);
+				serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y + 0.6, center.z, 4, 0.2, 0.2, 0.2, 0.01);
+				world.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4F, 1.6F);
 			}
 		} else {
-			EnumFacing facing = beam.trace.sideHit;
-			if (facing != null) {
-				pos = pos.offset(beam.trace.sideHit);
-				IBlockState state = world.getBlockState(pos);
-				if (state.getBlock() == Blocks.AIR) world.setBlockState(pos, Blocks.FIRE.getDefaultState());
+			if (side != null) {
+				pos = pos.relative(side);
+				BlockState state = world.getBlockState(pos);
+				if (state.isAir()) world.setBlockAndUpdate(pos, Blocks.FIRE.defaultBlockState());
 			}
 		}
 	}
 
 	@Override
-	public void runEntity(World world, Entity entity, int potency) {
-		if (entity instanceof EntityLivingBase && Utils.entityWearsFullReflective((EntityLivingBase) entity)) return;
+	public void runEntity(Level world, Entity entity, int potency) {
+		if (entity instanceof LivingEntity && Utils.entityWearsFullReflective((LivingEntity) entity)) return;
 		boolean pass = true;
-		if (entity instanceof EntityItem) {
-			EntityItem item = (EntityItem) entity;
+		if (entity instanceof ItemEntity item) {
 			ItemStack stack = item.getItem();
-			if (!world.isRemote && (ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING == 1 || ThreadLocalRandom.current().nextInt(ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING) == 0)) {
-				ItemStack result = FurnaceRecipes.instance().getSmeltingResult(stack);
-				if (!result.isEmpty()) {
-					EntityItem cooked = new EntityItem(world, item.posX, item.posY, item.posZ, result.copy());
-					cooked.setNoPickupDelay();
-					cooked.motionX = entity.motionX;
-					cooked.motionY = entity.motionY;
-					cooked.motionZ = entity.motionZ;
-					world.spawnEntity(cooked);
-					stack.shrink(1);
-					item.setItem(stack); // sync changes to client
+			if (!world.isClientSide && (ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING == 1 || ThreadLocalRandom.current().nextInt(ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING) == 0)) {
+				// Tinkers' melting wins when a tank is there to catch the fluid; otherwise smelt normally.
+				if (!IntegrationEvents.tryMeltItem(world, item, potency)) {
+					ItemStack result = world.getRecipeManager()
+							.getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), world)
+							.map(recipe -> recipe.getResultItem(world.registryAccess()))
+							.orElse(ItemStack.EMPTY);
+					if (!result.isEmpty()) {
+						ItemEntity cooked = new ItemEntity(world, item.getX(), item.getY(), item.getZ(), result.copy());
+						cooked.setNoPickUpDelay();
+						cooked.setDeltaMovement(entity.getDeltaMovement());
+						world.addFreshEntity(cooked);
+						stack.shrink(1);
+						item.setItem(stack); // sync changes to client
+					}
 				}
 			}
 			pass = false;
 		}
-		if (pass) entity.setFire(potency);
+		if (pass) entity.setSecondsOnFire(potency);
 	}
 }

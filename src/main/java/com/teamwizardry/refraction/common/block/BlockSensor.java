@@ -1,237 +1,127 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.BlockMod;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
-import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.IProperty;
-import net.minecraft.block.properties.PropertyBool;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
-import java.util.Random;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: {@code BlockMod}->{@link Block}; power via {@link #isSignalSource}/{@link #getSignal};
+ * {@code canPlaceBlockAt}->{@link #canSurvive}; scheduled reset via {@link Level#scheduleTick} +
+ * {@link #tick}; {@code getBoundingBox}->{@link #getShape}.</p>
  */
-public class BlockSensor extends BlockMod implements ILightSink {
+public class BlockSensor extends Block implements ILightSink {
 
-	public static final PropertyEnum<EnumFacing> FACING = PropertyEnum.create("facing", EnumFacing.class);
-	public static final PropertyBool ON = PropertyBool.create("on");
-	private static final AxisAlignedBB AABB_EAST = new AxisAlignedBB(0, 11.0 / 16.0, 11.0 / 16.0, 10.0 / 16.0, 5.0 / 16.0, 5.0 / 16.0);
-	private static final AxisAlignedBB AABB_WEST = new AxisAlignedBB(6.0 / 16.0, 5.0 / 16.0, 5.0 / 16.0, 1, 11.0 / 16.0, 11.0 / 16.0);
-	private static final AxisAlignedBB AABB_NORTH = new AxisAlignedBB(5.0 / 16.0, 5.0 / 16.0, 6.0 / 16.0, 11.0 / 16.0, 11.0 / 16.0, 1);
-	private static final AxisAlignedBB AABB_SOUTH = new AxisAlignedBB(5.0 / 16.0, 5.0 / 16.0, 0, 11.0 / 16.0, 11.0 / 16.0, 11.0 / 16.0);
-	private static final AxisAlignedBB AABB_UP = new AxisAlignedBB(5.0 / 16.0, 0, 5.0 / 16.0, 11.0 / 16.0, 10.0 / 16.0, 11.0 / 16.0);
-	private static final AxisAlignedBB AABB_DOWN = new AxisAlignedBB(5.0 / 16.0, 6.0 / 16.0, 5.0 / 16.0, 11.0 / 16.0, 1, 11.0 / 16.0);
+	public static final DirectionProperty FACING = BlockStateProperties.FACING;
+	public static final BooleanProperty ON = BooleanProperty.create("on");
+
+	private static final VoxelShape SHAPE = box(5, 5, 5, 11, 11, 11);
 
 	public BlockSensor() {
-		super("sensor", Material.GLASS);
-		setHardness(1F);
-		setSoundType(SoundType.GLASS);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(1F).sound(SoundType.GLASS).noOcclusion());
+		registerDefaultState(defaultBlockState().setValue(FACING, Direction.UP).setValue(ON, false));
+	}
 
-		setDefaultState(getDefaultState().withProperty(ON, false));
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING, ON);
 	}
 
 	@Nonnull
 	@Override
-	@SuppressWarnings("deprecation")
-	public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-		EnumFacing enumfacing = state.getValue(FACING);
-
-		switch (enumfacing) {
-			case UP:
-				return AABB_UP;
-			case DOWN:
-				return AABB_DOWN;
-			case NORTH:
-				return AABB_NORTH;
-			case SOUTH:
-				return AABB_SOUTH;
-			case EAST:
-				return AABB_EAST;
-			case WEST:
-				return AABB_WEST;
-			default:
-				return AABB_UP;
-		}
+	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+		return SHAPE;
 	}
 
 	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
 	}
 
+	@Nullable
 	@Override
-	public boolean canPlaceBlockAt(World worldIn, @Nonnull BlockPos pos) {
-		return worldIn.getBlockState(pos.west()).isSideSolid(worldIn, pos.west(), EnumFacing.EAST) ||
-				worldIn.getBlockState(pos.east()).isSideSolid(worldIn, pos.east(), EnumFacing.WEST) ||
-				worldIn.getBlockState(pos.north()).isSideSolid(worldIn, pos.north(), EnumFacing.SOUTH) ||
-				worldIn.getBlockState(pos.up()).isSideSolid(worldIn, pos.up(), EnumFacing.UP) ||
-				worldIn.getBlockState(pos.down()).isSideSolid(worldIn, pos.down(), EnumFacing.DOWN) ||
-				worldIn.getBlockState(pos.south()).isSideSolid(worldIn, pos.south(), EnumFacing.NORTH);
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		return defaultBlockState().setValue(FACING, context.getClickedFace());
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void onNeighborChange(IBlockAccess worldIn, BlockPos pos, BlockPos neighbor) {
-		IBlockState state = worldIn.getBlockState(pos);
-		EnumFacing enumfacing = state.getValue(FACING);
-
-		if (!this.canBlockStay((World) worldIn, pos, enumfacing)) {
-			this.dropBlockAsItem((World) worldIn, pos, state, 0);
-			((World) worldIn).setBlockToAir(pos);
-		}
+	public boolean canSurvive(@Nonnull BlockState state, @Nonnull LevelReader level, @Nonnull BlockPos pos) {
+		Direction facing = state.getValue(FACING);
+		BlockPos support = pos.relative(facing.getOpposite());
+		return level.getBlockState(support).isFaceSturdy(level, support, facing);
 	}
 
-	private boolean canBlockStay(World worldIn, BlockPos pos, EnumFacing facing) {
-		return worldIn.getBlockState(pos.offset(facing.getOpposite())).isSideSolid(worldIn, pos.offset(facing.getOpposite()), facing);
+	@SuppressWarnings("deprecation")
+	@Nonnull
+	@Override
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction, @Nonnull BlockState neighborState, @Nonnull net.minecraft.world.level.LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+		return canSurvive(state, level, pos) ? state : Blocks.AIR.defaultBlockState();
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public @Nonnull IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
-		return getDefaultState().withProperty(FACING, facing);
+	public boolean isSignalSource(@Nonnull BlockState state) {
+		return true;
 	}
 
-	@Override
 	@SuppressWarnings("deprecation")
-	public boolean isNormalCube(IBlockState state) {
-		return false;
+	@Override
+	public int getSignal(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull Direction direction) {
+		return state.getValue(ON) ? 15 : 0;
 	}
 
-	@Override
 	@SuppressWarnings("deprecation")
-	public boolean isBlockNormalCube(IBlockState state) {
-		return false;
-	}
-
 	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullBlock(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isSideSolid(IBlockState base_state, @Nonnull IBlockAccess world, @Nonnull BlockPos pos, EnumFacing side) {
-		return false;
-	}
-
-	@Override
-	public boolean isNormalCube(IBlockState state, IBlockAccess world, BlockPos pos) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
+	public int getDirectSignal(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull Direction direction) {
 		return state.getValue(ON) ? 15 : 0;
 	}
 
 	@Override
-	@SuppressWarnings("deprecation")
-	public int getWeakPower(IBlockState blockState, IBlockAccess blockAccess, BlockPos pos, EnumFacing side) {
-		return blockState.getValue(ON) ? 15 : 0;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean canProvidePower(IBlockState state) {
-		return true;
-	}
-
-	@Override
-	public boolean canConnectRedstone(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
+	public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
 		return true;
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public @Nonnull IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta & 7)).withProperty(ON, (meta & 8) != 0);
+	public void tick(@Nonnull BlockState state, @Nonnull ServerLevel level, @Nonnull BlockPos pos, @Nonnull RandomSource random) {
+		level.setBlock(pos, state.setValue(ON, false), 3);
+		level.updateNeighborsAt(pos, this);
 	}
 
 	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(FACING).getIndex() | (state.getValue(ON) ? 8 : 0);
-	}
-
-	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, FACING, ON);
-	}
-
-	@Nullable
-	@Override
-	public IProperty<?>[] getIgnoredProperties() {
-		return new IProperty[]{ON};
-	}
-
-	@Override
-	public boolean getWeakChanges(IBlockAccess world, BlockPos pos) {
-		return true;
-	}
-
-	@Override
-	public void randomTick(@Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull IBlockState state, @Nonnull Random random) {
-		// NO-OP
-	}
-
-	@Override
-	public void updateTick(World worldIn, BlockPos pos, IBlockState state, Random rand) {
-		worldIn.setBlockState(pos, worldIn.getBlockState(pos).withProperty(ON, false));
-		for (EnumFacing facing : EnumFacing.VALUES)
-			worldIn.notifyNeighborsOfStateExcept(pos.offset(facing), this, facing.getOpposite());
-	}
-
-	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		world.setBlockState(pos, world.getBlockState(pos).withProperty(ON, true));
-		for (EnumFacing facing : EnumFacing.VALUES)
-			world.notifyNeighborsOfStateExcept(pos.offset(facing), this, facing.getOpposite());
-		world.scheduleUpdate(pos, this, 20);
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		world.setBlock(pos, world.getBlockState(pos).setValue(ON, true), 3);
+		world.updateNeighborsAt(pos, this);
+		world.scheduleTick(pos, this, 20);
 		return false;
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return Objects.equals(type, "pickaxe") || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
-	}
-
-	@Nullable
-	@Override
-	@SuppressWarnings("NullableProblems")
-	public String getHarvestTool(@Nonnull IBlockState state) {
-		return "pickaxe";
 	}
 }

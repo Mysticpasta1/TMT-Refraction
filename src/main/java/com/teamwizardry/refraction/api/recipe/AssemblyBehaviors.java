@@ -1,16 +1,18 @@
 package com.teamwizardry.refraction.api.recipe;
 
 import com.google.common.collect.HashBiMap;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fml.ModLoadingContext;
 
-import java.awt.*;
+import java.awt.Color;
 import java.util.function.Function;
-
-import static com.teamwizardry.librarianlib.features.helpers.CommonUtilMethods.getCurrentModId;
 
 /**
  * @author WireSegal
  *         Created at 12:46 PM on 12/23/16.
+ *
+ * <p>1.20.1 port: LibrarianLib's {@code CommonUtilMethods.getCurrentModId()} is replaced by
+ * {@link ModLoadingContext#getActiveNamespace()}.</p>
  */
 public final class AssemblyBehaviors {
 	private static final HashBiMap<String, IAssemblyBehavior> behaviors = HashBiMap.create();
@@ -20,7 +22,7 @@ public final class AssemblyBehaviors {
 	}
 
 	public static IAssemblyBehavior register(String key, IAssemblyBehavior recipe) {
-		key = getCurrentModId() + ":" + key;
+		key = ModLoadingContext.get().getActiveNamespace() + ":" + key;
 		if (behaviors.containsKey(key))
 			throw new IllegalArgumentException("Key " + key + " already used for an assembly recipe");
 		behaviors.put(key, recipe);

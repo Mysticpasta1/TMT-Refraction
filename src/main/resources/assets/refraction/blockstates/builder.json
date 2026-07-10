@@ -1,22 +1,402 @@
 {
-	"variants": {
-		"facing=down": {
-			"model": "refraction:builder"
-		},
-		"facing=up": {
-			"model": "refraction:builder"
-		},
-		"facing=north": {
-			"model": "refraction:builder"
-		},
-		"facing=south": {
-			"model": "refraction:builder"
-		},
-		"facing=west": {
-			"model": "refraction:builder"
-		},
-		"facing=east": {
-			"model": "refraction:builder"
-		}
-	}
+  "multipart": [
+    {
+      "when": {
+        "formed": "false",
+        "connected": "false",
+        "facing": "south|up|down"
+      },
+      "apply": {
+        "model": "refraction:block/builder"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "refraction:block/builder",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "refraction:block/builder",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "refraction:block/builder",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_face",
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_face",
+        "uvlock": true,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_face",
+        "uvlock": true,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_face",
+        "uvlock": true,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_face_top",
+        "uvlock": true,
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_face_top",
+        "uvlock": true,
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "north": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_up"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "north": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_down"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_west"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_east"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "south": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_up",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "south": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_down",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_west",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_east",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "east": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_up",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "east": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_down",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "east": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_west",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "east": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_east",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "west": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_up",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "west": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_down",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "west": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_west",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "west": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_east",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_up",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "up": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_down",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "up": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_west",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "up": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_east",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "down": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_up",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_down",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "down": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_west",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "connected": "true",
+        "down": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "refraction:block/builder_edge_east",
+        "x": 90
+      }
+    }
+  ]
 }

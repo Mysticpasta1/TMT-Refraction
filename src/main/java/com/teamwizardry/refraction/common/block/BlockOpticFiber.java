@@ -1,87 +1,92 @@
 package com.teamwizardry.refraction.common.block;
 
 import com.google.common.collect.Lists;
-import com.teamwizardry.librarianlib.features.base.block.BlockMod;
-import com.teamwizardry.librarianlib.features.utilities.EnumBiFacing;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
-import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.EnumBiFacing;
 import com.teamwizardry.refraction.api.IOpticConnectable;
+import com.teamwizardry.refraction.api.RefractionTooltips;
+import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
 import com.teamwizardry.refraction.init.ModBlocks;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
-
-import static net.minecraft.util.EnumFacing.*;
 
 /**
  * Created by Saad on 9/15/2016.
+ *
+ * <p>1.20.1 port: {@code BlockMod}->{@link Block}; the connected-state {@code FACING} is now an
+ * {@link EnumProperty}&lt;{@link EnumBiFacing}&gt; (LibrarianLib's {@code EnumBiFacing} reimplemented
+ * in {@code api}); {@code getActualState}/metadata removed — connections are (re)computed on placement
+ * and in {@link #updateShape}; {@code addCollisionBoxToList}->{@link #getShape} built from the two
+ * cable ends; {@code beam.trace} is a {@link net.minecraft.world.phys.HitResult}.</p>
  */
-public class BlockOpticFiber extends BlockMod implements IOpticConnectable, ILightSink {
+public class BlockOpticFiber extends Block implements IOpticConnectable, ILightSink {
 
-	public static final PropertyEnum<EnumBiFacing> FACING = PropertyEnum.create("facings", EnumBiFacing.class);
-	private static final AxisAlignedBB[] AABBS = new AxisAlignedBB[]{
-			new AxisAlignedBB(6 / 16.0, 6 / 16.0, 0, 10 / 16.0, 1, 10 / 16.0), // UP_NORTH
-			new AxisAlignedBB(6 / 16.0, 6 / 16.0, 6 / 16.0, 10 / 16.0, 1, 1), // UP_SOUTH
-			new AxisAlignedBB(0, 6 / 16.0, 6 / 16.0, 10 / 16.0, 1, 10 / 16.0), // UP_WEST
-			new AxisAlignedBB(6 / 16.0, 6 / 16.0, 6 / 16.0, 1, 1, 10 / 16.0), // UP_EAST
-			new AxisAlignedBB(6 / 16.0, 0, 6 / 16.0, 10 / 16.0, 1, 10 / 16.0), // UP_DOWN
-			new AxisAlignedBB(6 / 16.0, 0, 0, 10 / 16.0, 10 / 16.0, 10 / 16.0), // DOWN_NORTH
-			new AxisAlignedBB(6 / 16.0, 0, 6 / 16.0, 10 / 16.0, 10 / 16.0, 1), // DOWN_SOUTH
-			new AxisAlignedBB(0, 0, 6 / 16.0, 10 / 16.0, 10 / 16.0, 10 / 16.0), // DOWN_WEST
-			new AxisAlignedBB(6 / 16.0, 0, 6 / 16.0, 1, 10 / 16.0, 10 / 16.0), // DOWN_EAST
-			new AxisAlignedBB(0, 6 / 16.0, 0, 10 / 16.0, 10 / 16.0, 10 / 16.0), // WEST_NORTH
-			new AxisAlignedBB(0, 6 / 16.0, 6 / 16.0, 10 / 16.0, 10 / 16.0, 1), // WEST_SOUTH
-			new AxisAlignedBB(0, 6 / 16.0, 6 / 16.0, 1, 10 / 16.0, 10 / 16.0), // WEST_EAST
-			new AxisAlignedBB(6 / 16.0, 6 / 16.0, 0, 1, 10 / 16.0, 10 / 16.0), // EAST_NORTH
-			new AxisAlignedBB(6 / 16.0, 6 / 16.0, 6 / 16.0, 1, 10 / 16.0, 1), // EAST_SOUTH
-			new AxisAlignedBB(6 / 16.0, 6 / 16.0, 0, 10 / 16.0, 10 / 16.0, 1)  // NORTH_SOUTH
-	};
+	public static final EnumProperty<EnumBiFacing> FACING = EnumProperty.create("facings", EnumBiFacing.class);
 
-	private static final AxisAlignedBB CENTER = new AxisAlignedBB(6 / 16.0, 6 / 16.0, 6 / 16.0, 10 / 16.0, 10 / 16.0, 10 / 16.0);
+	private static final VoxelShape CENTER = box(6, 6, 6, 10, 10, 10);
+	private static final VoxelShape[] ARMS = new VoxelShape[6];
 
-	private static final AxisAlignedBB DOWN_AABB = new AxisAlignedBB(6 / 16.0, 0, 6 / 16.0, 10 / 16.0, 6 / 16.0, 10 / 16.0);
-	private static final AxisAlignedBB UP_AABB = new AxisAlignedBB(6 / 16.0, 10 / 16.0, 6 / 16.0, 10 / 16.0, 1, 10 / 16.0);
-	private static final AxisAlignedBB NORTH_AABB = new AxisAlignedBB(6 / 16.0, 6 / 16.0, 0, 10 / 16.0, 10 / 16.0, 6 / 16.0);
-	private static final AxisAlignedBB SOUTH_AABB = new AxisAlignedBB(6 / 16.0, 6 / 16.0, 10 / 16.0, 10 / 16.0, 10 / 16.0, 1);
-	private static final AxisAlignedBB WEST_AABB = new AxisAlignedBB(0, 6 / 16.0, 6 / 16.0, 6 / 16.0, 10 / 16.0, 10 / 16.0);
-	private static final AxisAlignedBB EAST_AABB = new AxisAlignedBB(10 / 16.0, 6 / 16.0, 6 / 16.0, 1, 10 / 16.0, 10 / 16.0);
+	static {
+		ARMS[Direction.DOWN.ordinal()] = box(6, 0, 6, 10, 6, 10);
+		ARMS[Direction.UP.ordinal()] = box(6, 10, 6, 10, 16, 10);
+		ARMS[Direction.NORTH.ordinal()] = box(6, 6, 0, 10, 10, 6);
+		ARMS[Direction.SOUTH.ordinal()] = box(6, 6, 10, 10, 10, 16);
+		ARMS[Direction.WEST.ordinal()] = box(0, 6, 6, 6, 10, 10);
+		ARMS[Direction.EAST.ordinal()] = box(10, 6, 6, 16, 10, 10);
+	}
 
 	public BlockOpticFiber() {
-		super("optic_fiber", Material.GLASS);
-		setHardness(1F);
-		setSoundType(SoundType.GLASS);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(1F).sound(SoundType.GLASS).noOcclusion());
+		registerDefaultState(defaultBlockState().setValue(FACING, EnumBiFacing.UP_DOWN));
 	}
 
 	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING);
+	}
+
+	@Nonnull
+	@Override
+	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+		EnumBiFacing facing = state.getValue(FACING);
+		VoxelShape shape = CENTER;
+		shape = Shapes.or(shape, ARMS[facing.getPrimary().ordinal()]);
+		shape = Shapes.or(shape, ARMS[facing.getSecondary().ordinal()]);
+		return shape;
+	}
+
+	@Override
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
 		EnumBiFacing facing = getBiFacing(world, pos);
 		if (facing == null)
 			return true;
 
-		EnumBiFacing primary = getBiFacing(world, pos.offset(facing.getPrimary()));
-		EnumBiFacing secondary = getBiFacing(world, pos.offset(facing.getSecondary()));
+		EnumBiFacing primary = getBiFacing(world, pos.relative(facing.getPrimary()));
+		EnumBiFacing secondary = getBiFacing(world, pos.relative(facing.getSecondary()));
 		if (primary != null && secondary != null && primary.contains(facing.getPrimary().getOpposite()) && secondary.contains(facing.getSecondary().getOpposite()))
 			return false;
 
@@ -93,23 +98,23 @@ public class BlockOpticFiber extends BlockMod implements IOpticConnectable, ILig
 			secondaryOpen = false;
 
 		BlockPos curPos = null;
-		EnumFacing curFacing = null;
+		Direction curFacing = null;
 		EnumBiFacing curBiFacing = null;
 		if (primaryOpen && secondaryOpen) {
 		} else if (primaryOpen) {
-			curPos = pos.offset(facing.getSecondary());
+			curPos = pos.relative(facing.getSecondary());
 			curFacing = secondary.getOther(facing.getSecondary().getOpposite());
 			curBiFacing = secondary;
 		} else if (secondaryOpen) {
-			curPos = pos.offset(facing.getPrimary());
+			curPos = pos.relative(facing.getPrimary());
 			curFacing = primary.getOther(facing.getPrimary().getOpposite());
 			curBiFacing = primary;
 		}
 
-		BlockPos nextPos = curPos;
+		BlockPos nextPos;
 		EnumBiFacing nextBiFacing = curBiFacing;
 		while (nextBiFacing != null) {
-			nextPos = curPos.offset(curFacing);
+			nextPos = curPos.relative(curFacing);
 			nextBiFacing = getBiFacing(world, nextPos);
 			if (nextBiFacing == null)
 				break;
@@ -120,32 +125,31 @@ public class BlockOpticFiber extends BlockMod implements IOpticConnectable, ILig
 			curBiFacing = nextBiFacing;
 		}
 
-		IBlockState state = world.getBlockState(pos);
-		AxisAlignedBB axis = state.getBoundingBox(world, pos);
-		EnumFacing beamDir = EnumFacing.getFacingFromVector((float) beam.slope.x, (float) beam.slope.y, (float) beam.slope.z);
+		Direction beamDir = Direction.getNearest((float) beam.slope.x, (float) beam.slope.y, (float) beam.slope.z);
+		Direction collisionSide = Utils.getCollisionSide(beam.trace);
 
 		if (primaryOpen && secondaryOpen) {
 			if (facing.contains(beamDir.getOpposite())) {
-				if (beamDir.getOpposite() == getCollisionSide(axis, beam)) {
-					EnumFacing opposite = beamDir.getOpposite();
-					EnumFacing other = facing.getOther(opposite);
-					spawnBeam(world, beam, new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), other);
+				if (beamDir.getOpposite() == collisionSide) {
+					Direction opposite = beamDir.getOpposite();
+					Direction other = facing.getOther(opposite);
+					spawnBeam(world, beam, new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), other);
 					return true;
 				}
 			}
 		}
-		if (primaryOpen) {
+		if (primaryOpen && curPos != null) {
 			if (facing.getPrimary() == beamDir.getOpposite()) {
-				if (beamDir.getOpposite() == getCollisionSide(axis, beam)) {
-					spawnBeam(world, beam, new Vec3d(curPos.getX() + 0.5, curPos.getY() + 0.5, curPos.getZ() + 0.5), curFacing);
+				if (beamDir.getOpposite() == collisionSide) {
+					spawnBeam(world, beam, new Vec3(curPos.getX() + 0.5, curPos.getY() + 0.5, curPos.getZ() + 0.5), curFacing);
 					return true;
 				}
 			}
 		}
-		if (secondaryOpen) {
+		if (secondaryOpen && curPos != null) {
 			if (facing.getSecondary() == beamDir.getOpposite()) {
-				if (beamDir.getOpposite() == getCollisionSide(axis, beam)) {
-					spawnBeam(world, beam, new Vec3d(curPos.getX() + 0.5, curPos.getY() + 0.5, curPos.getZ() + 0.5), curFacing);
+				if (beamDir.getOpposite() == collisionSide) {
+					spawnBeam(world, beam, new Vec3(curPos.getX() + 0.5, curPos.getY() + 0.5, curPos.getZ() + 0.5), curFacing);
 					return true;
 				}
 			}
@@ -153,104 +157,56 @@ public class BlockOpticFiber extends BlockMod implements IOpticConnectable, ILig
 		return false;
 	}
 
-	private EnumBiFacing getBiFacing(World world, BlockPos pos) {
-		IBlockState state = world.getBlockState(pos);
-		if (state.getBlock() != ModBlocks.OPTIC_FIBER)
+	@Nullable
+	private EnumBiFacing getBiFacing(Level world, BlockPos pos) {
+		BlockState state = world.getBlockState(pos);
+		if (state.getBlock() != ModBlocks.OPTIC_FIBER.get())
 			return null;
 		return state.getValue(BlockOpticFiber.FACING);
 	}
 
-	private void spawnBeam(World world, Beam beam, Vec3d loc, EnumFacing dir) {
-		BlockPos newPos = new BlockPos(loc).offset(dir);
-		IBlockState state = world.getBlockState(newPos);
+	private void spawnBeam(Level world, Beam beam, Vec3 loc, Direction dir) {
+		BlockPos newPos = BlockPos.containing(loc).relative(dir);
+		BlockState state = world.getBlockState(newPos);
 		Beam newBeam = beam.createSimilarBeam(loc, getFacingVector(dir));
-		if (state.getBlock() instanceof IOpticConnectable) {
-			((IOpticConnectable) state.getBlock()).handleFiberBeam(world, newPos, newBeam);
+		if (state.getBlock() instanceof IOpticConnectable connectable) {
+			connectable.handleFiberBeam(world, newPos, newBeam);
 		} else newBeam.spawn();
 	}
 
-	private Vec3d getFacingVector(EnumFacing facing) {
-		switch (facing) {
-			case UP:
-				return new Vec3d(0, 1, 0);
-			case DOWN:
-				return new Vec3d(0, -1, 0);
-			case NORTH:
-				return new Vec3d(0, 0, -1);
-			case SOUTH:
-				return new Vec3d(0, 0, 1);
-			case EAST:
-				return new Vec3d(1, 0, 0);
-			case WEST:
-				return new Vec3d(-1, 0, 0);
-		}
-		return null;
-	}
-
-	private EnumFacing getCollisionSide(AxisAlignedBB axis, Beam beam) {
-		if (beam.trace != null && beam.trace.typeOfHit == RayTraceResult.Type.BLOCK) {
-			BlockPos pos = beam.trace.getBlockPos();
-			Vec3d hitPos = beam.trace.hitVec;
-			Vec3d dir = hitPos.subtract(pos.getX(), pos.getY(), pos.getZ());
-
-			if (dir.x == axis.minX)
-				if (dir.y > axis.minY && dir.y < axis.maxY && dir.z > axis.minZ && dir.z < axis.maxZ)
-					return EnumFacing.WEST;
-			if (dir.x == axis.maxX)
-				if (dir.y > axis.minY && dir.y < axis.maxY && dir.z > axis.minZ && dir.z < axis.maxZ)
-					return EnumFacing.EAST;
-			if (dir.y == axis.minY)
-				if (dir.x > axis.minX && dir.x < axis.maxX && dir.z > axis.minZ && dir.z < axis.maxZ)
-					return EnumFacing.DOWN;
-			if (dir.y == axis.maxY)
-				if (dir.x > axis.minX && dir.x < axis.maxX && dir.z > axis.minZ && dir.z < axis.maxZ)
-					return EnumFacing.UP;
-			if (dir.z == axis.minZ)
-				if (dir.x > axis.minX && dir.x < axis.maxX && dir.y > axis.minY && dir.y < axis.maxY)
-					return EnumFacing.NORTH;
-			if (dir.z == axis.maxZ)
-				if (dir.y > axis.minY && dir.y < axis.maxY && dir.y > axis.minY && dir.y < axis.maxY)
-					return EnumFacing.SOUTH;
-		}
-		return null;
+	private Vec3 getFacingVector(Direction facing) {
+		return new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ());
 	}
 
 	@Override
-	public void handleFiberBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+	public void handleFiberBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
 		// NO-OP
 	}
 
 	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
 	}
 
 	@Nonnull
 	@Override
-	@SuppressWarnings("deprecation")
-	public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-		return AABBS[state.getValue(FACING).ordinal()];
-	}
-
-	@Nonnull
-	@Override
-	public List<EnumFacing> getAvailableFacings(@Nonnull IBlockState state, @Nonnull IBlockAccess source, @Nonnull BlockPos pos, @Nonnull EnumFacing original) {
+	public List<Direction> getAvailableFacings(@Nonnull BlockState state, @Nonnull BlockGetter source, @Nonnull BlockPos pos, @Nonnull Direction original) {
 		EnumBiFacing facings = state.getValue(FACING);
-		List<EnumFacing> ret = Lists.newArrayList();
+		List<Direction> ret = Lists.newArrayList();
 
-		EnumFacing facing = facings.getPrimary();
-		IBlockState offsetState = source.getBlockState(pos.offset(facing));
-		if (offsetState.getBlock() instanceof IOpticConnectable) {
-			List<EnumFacing> offsetFacings = ((IOpticConnectable) offsetState.getBlock()).getAllFacings(offsetState, source, pos.offset(facing), facing);
+		Direction facing = facings.getPrimary();
+		BlockState offsetState = source.getBlockState(pos.relative(facing));
+		if (offsetState.getBlock() instanceof IOpticConnectable connectable) {
+			List<Direction> offsetFacings = connectable.getAllFacings(offsetState, source, pos.relative(facing), facing);
 			if (!offsetFacings.contains(facing.getOpposite()))
 				ret.add(facing);
 		} else
 			ret.add(facing);
 
 		facing = facings.getSecondary();
-		offsetState = source.getBlockState(pos.offset(facing));
-		if (offsetState.getBlock() instanceof IOpticConnectable) {
-			List<EnumFacing> offsetFacings = ((IOpticConnectable) offsetState.getBlock()).getAllFacings(offsetState, source, pos.offset(facing), facing);
+		offsetState = source.getBlockState(pos.relative(facing));
+		if (offsetState.getBlock() instanceof IOpticConnectable connectable) {
+			List<Direction> offsetFacings = connectable.getAllFacings(offsetState, source, pos.relative(facing), facing);
 			if (!offsetFacings.contains(facing.getOpposite()))
 				ret.add(facing);
 		} else
@@ -261,20 +217,23 @@ public class BlockOpticFiber extends BlockMod implements IOpticConnectable, ILig
 
 	@Nonnull
 	@Override
-	public List<EnumFacing> getAllFacings(@Nonnull IBlockState state, @Nonnull IBlockAccess source, @Nonnull BlockPos pos, @Nonnull EnumFacing facing) {
+	public List<Direction> getAllFacings(@Nonnull BlockState state, @Nonnull BlockGetter source, @Nonnull BlockPos pos, @Nonnull Direction facing) {
 		EnumBiFacing facings = state.getValue(FACING);
 		return Lists.newArrayList(facings.getPrimary(), facings.getSecondary());
 	}
 
-	@SuppressWarnings("deprecation")
-	@Nonnull
+	@Nullable
 	@Override
-	public IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		Level worldIn = context.getLevel();
+		BlockPos pos = context.getClickedPos();
+		Direction facing = context.getClickedFace();
+
 		int largestPriority = 0;
 		int secondPriority = 0;
-		EnumFacing primary = null;
-		EnumFacing secondary = null;
-		for (EnumFacing f : EnumFacing.VALUES) {
+		Direction primary = null;
+		Direction secondary = null;
+		for (Direction f : Direction.values()) {
 			int priority = 0;
 			if (f == facing || f == facing.getOpposite())
 				priority += 1;
@@ -294,122 +253,56 @@ public class BlockOpticFiber extends BlockMod implements IOpticConnectable, ILig
 			}
 		}
 
-		if (primary == null) if (secondary == facing)
-			primary = facing;
-		else
-			primary = facing.getOpposite();
+		if (primary == null) primary = secondary == facing ? facing : facing.getOpposite();
+		if (secondary == null) secondary = primary == facing.getOpposite() ? facing.getOpposite() : facing;
+		if (primary == secondary) secondary = primary.getOpposite();
 
-		if (secondary == null) if (primary == facing.getOpposite())
-			secondary = facing.getOpposite();
-		else
-			secondary = facing;
-
-		return getDefaultState().withProperty(FACING, EnumBiFacing.getBiForFacings(primary, secondary));
+		EnumBiFacing bi = EnumBiFacing.getBiForFacings(primary, secondary);
+		return defaultBlockState().setValue(FACING, bi == null ? EnumBiFacing.UP_DOWN : bi);
 	}
 
+	@SuppressWarnings("deprecation")
 	@Override
-	public void onBlockAdded(World worldIn, BlockPos pos, IBlockState state) {
-		if (!worldIn.isRemote) {
-			EnumFacing a = state.getValue(FACING).getPrimary();
-			EnumFacing b = state.getValue(FACING).getSecondary();
-
-			updateBlockState(worldIn, pos, a);
-			updateBlockState(worldIn, pos, b);
+	public void onPlace(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState oldState, boolean isMoving) {
+		super.onPlace(state, worldIn, pos, oldState, isMoving);
+		if (!worldIn.isClientSide) {
+			updateBlockState(worldIn, pos, state.getValue(FACING).getPrimary());
+			updateBlockState(worldIn, pos, state.getValue(FACING).getSecondary());
 		}
 	}
 
-	@Override
-	@SuppressWarnings("deprecation")
-	public void addCollisionBoxToList(IBlockState state, @Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull AxisAlignedBB entityBox,@Nonnull List<AxisAlignedBB> collidingBoxes, @Nullable Entity entityIn, boolean p_185477_7_) {
-		addCollisionBoxToList(pos, entityBox, collidingBoxes, CENTER);
-
-		EnumBiFacing biFacing = state.getValue(FACING);
-
-		if (biFacing.contains(DOWN)) addCollisionBoxToList(pos, entityBox, collidingBoxes, DOWN_AABB);
-		if (biFacing.contains(UP)) addCollisionBoxToList(pos, entityBox, collidingBoxes, UP_AABB);
-		if (biFacing.contains(NORTH)) addCollisionBoxToList(pos, entityBox, collidingBoxes, NORTH_AABB);
-		if (biFacing.contains(SOUTH)) addCollisionBoxToList(pos, entityBox, collidingBoxes, SOUTH_AABB);
-		if (biFacing.contains(WEST)) addCollisionBoxToList(pos, entityBox, collidingBoxes, WEST_AABB);
-		if (biFacing.contains(EAST)) addCollisionBoxToList(pos, entityBox, collidingBoxes, EAST_AABB);
-	}
-
-	private void updateBlockState(World worldIn, BlockPos pos, EnumFacing f) {
-		IBlockState offset = worldIn.getBlockState(pos.offset(f));
+	private void updateBlockState(Level worldIn, BlockPos pos, Direction f) {
+		BlockState offset = worldIn.getBlockState(pos.relative(f));
 		if (offset.getBlock() instanceof BlockOpticFiber) {
-			EnumFacing facing = getConnectible(worldIn, pos, f);
+			Direction facing = getConnectible(worldIn, pos, f);
 			if (facing != null) {
-				EnumFacing other = offset.getValue(FACING).getOther(facing);
+				Direction other = offset.getValue(FACING).getOther(facing);
 				if (f.getOpposite() != other) {
 					EnumBiFacing biFacing = EnumBiFacing.getBiForFacings(other, f.getOpposite());
-					worldIn.setBlockState(pos.offset(f), offset.withProperty(FACING, biFacing));
+					if (biFacing != null)
+						worldIn.setBlock(pos.relative(f), offset.setValue(FACING, biFacing), 3);
 				}
 			}
 		}
 	}
 
-	private boolean hasConnectible(IBlockAccess world, BlockPos pos, EnumFacing facing) {
+	private boolean hasConnectible(BlockGetter world, BlockPos pos, Direction facing) {
 		return getConnectible(world, pos, facing) != null;
 	}
 
-	private EnumFacing getConnectible(IBlockAccess world, BlockPos pos, EnumFacing facing) {
-		IBlockState state = world.getBlockState(pos.offset(facing));
-		if (state.getBlock() instanceof IOpticConnectable) {
-			List<EnumFacing> facings = ((IOpticConnectable) state.getBlock()).getAvailableFacings(state, world, pos.offset(facing), facing);
+	@Nullable
+	private Direction getConnectible(BlockGetter world, BlockPos pos, Direction facing) {
+		BlockState state = world.getBlockState(pos.relative(facing));
+		if (state.getBlock() instanceof IOpticConnectable connectable) {
+			List<Direction> facings = connectable.getAvailableFacings(state, world, pos.relative(facing), facing);
 			if (facings.contains(facing.getOpposite()))
 				return facing.getOpposite();
 
-			for (EnumFacing cross : EnumFacing.VALUES)
+			for (Direction cross : Direction.values())
 				if (cross != facing.getOpposite() && facings.contains(cross)) {
 					return cross;
 				}
 		}
 		return null;
-	}
-
-	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(FACING).ordinal();
-	}
-
-	@SuppressWarnings("deprecation")
-	@Nonnull
-	@Override
-	public IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(FACING, EnumBiFacing.values()[meta % EnumBiFacing.values().length]);
-	}
-
-	@Nonnull
-	@Override
-	protected BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, FACING);
-	}
-
-	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.CUTOUT;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return Objects.equals(type, "pickaxe") || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
-	}
-
-	@Nullable
-	@Override
-	@SuppressWarnings("NullableProblems")
-	public String getHarvestTool(@Nonnull IBlockState state) {
-		return "pickaxe";
 	}
 }

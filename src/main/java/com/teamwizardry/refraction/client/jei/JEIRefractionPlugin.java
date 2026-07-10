@@ -2,80 +2,67 @@ package com.teamwizardry.refraction.client.jei;
 
 import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.api.recipe.AssemblyBehaviors;
-import com.teamwizardry.refraction.api.recipe.AssemblyRecipe;
+import com.teamwizardry.refraction.api.recipe.AssemblyTableRecipe;
+import com.teamwizardry.refraction.api.recipe.IAssemblyBehavior;
+import com.teamwizardry.refraction.init.recipies.ModRecipes;
 import com.teamwizardry.refraction.init.ModBlocks;
-import mezz.jei.api.*;
-import mezz.jei.api.gui.IRecipeLayoutDrawable;
-import mezz.jei.api.ingredients.IIngredientBlacklist;
-import mezz.jei.api.recipe.*;
-import net.minecraft.block.Block;
-import net.minecraft.item.ItemStack;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nonnull;
-import java.util.ArrayList;
-import java.util.List;
 
-/**
- * Created by Saad on 10/12/2016.
- */
-@JEIPlugin
+@JeiPlugin
 public class JEIRefractionPlugin implements IModPlugin {
 
-	public static IJeiRuntime jeiRuntime;
+	public static final RecipeType<AssemblyTableRecipe> ASSEMBLY_TYPE =
+			RecipeType.create(Constants.MOD_ID, "assembly_table", AssemblyTableRecipe.class);
 
-	public static IRecipeLayoutDrawable getDrawableFromItem(ItemStack stack) {
-		if (stack != null) {
-			IRecipeRegistry registry = JEIRefractionPlugin.jeiRuntime.getRecipeRegistry();
-			IFocus<ItemStack> focus = registry.createFocus(IFocus.Mode.OUTPUT, stack);
-			for (IRecipeCategory<?> category : registry.getRecipeCategories(focus)) {
-				if (category.getUid().equals(Constants.MOD_ID + ".assembly_table")
-						|| category.getUid().equals(VanillaRecipeCategoryUid.CRAFTING)) {
-					List<IRecipeLayoutDrawable> layouts = getLayouts(registry, category, focus);
-					if (!layouts.isEmpty())
-						return layouts.get(0);
-				}
-			}
-		}
-		return null;
-	}
-
-	private static <T extends IRecipeWrapper> List<IRecipeLayoutDrawable> getLayouts(IRecipeRegistry registry, IRecipeCategory<T> category, IFocus<ItemStack> focus) {
-		List<IRecipeLayoutDrawable> layouts = new ArrayList<>();
-		List<T> wrappers = registry.getRecipeWrappers(category, focus);
-		for (T wrapper : wrappers) {
-			IRecipeLayoutDrawable layout = registry.createRecipeLayoutDrawable(category, wrapper, focus);
-			layouts.add(layout);
-		}
-		return layouts;
+	@Nonnull
+	@Override
+	public ResourceLocation getPluginUid() {
+		return new ResourceLocation(Constants.MOD_ID, "jei_plugin");
 	}
 
 	@Override
-	public void register(@Nonnull IModRegistry registry) {
-		blacklist(registry.getJeiHelpers().getIngredientBlacklist());
-
-		registry.handleRecipes(AssemblyRecipe.class, AssemblyTableRecipeWrapper::new, AssemblyTableRecipeCategory.UID);
-		registry.addRecipes(new ArrayList<>(AssemblyBehaviors.getBehaviors().values()), AssemblyTableRecipeCategory.UID);
-		registry.addRecipeCatalyst(new ItemStack(ModBlocks.ASSEMBLY_TABLE), AssemblyTableRecipeCategory.UID);
+	public void registerCategories(IRecipeCategoryRegistration registration) {
+		registration.addRecipeCategories(new AssemblyTableRecipeCategory(registration.getJeiHelpers().getGuiHelper()));
 	}
 
 	@Override
-	public void registerCategories(IRecipeCategoryRegistration registry) {
-		IGuiHelper guiHelper = registry.getJeiHelpers().getGuiHelper();
-		registry.addRecipeCategories(new AssemblyTableRecipeCategory(guiHelper));
-	}
+	public void registerRecipes(IRecipeRegistration registration) {
+		// Data-driven recipes come from the recipe manager, so anything a pack, KubeJS or
+		// CraftTweaker adds shows up here too. Code-registered addon behaviours are appended.
+		java.util.List<AssemblyTableRecipe> recipes = new java.util.ArrayList<>();
+		net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+		if (level != null)
+			recipes.addAll(level.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLY_TYPE.get()));
+		for (IAssemblyBehavior behavior : AssemblyBehaviors.getBehaviors().values())
+			if (behavior instanceof AssemblyTableRecipe recipe) recipes.add(recipe);
+		registration.addRecipes(ASSEMBLY_TYPE, recipes);
 
-	private void blacklist(IIngredientBlacklist blacklist) {
-		blacklistBlock(blacklist, ModBlocks.WORMHOLE);
-		//blacklistBlock(blacklist, ModBlocks.DRILL);
-		//blacklistBlock(blacklist, ModBlocks.PROJECTOR);
-		//blacklistBlock(blacklist, ModBlocks.BUILDER);
-	}
-	private void blacklistBlock(IIngredientBlacklist bl, Block block) {
-		bl.addIngredientToBlacklist(new ItemStack(block));
+		// Usage notes for blocks whose function isn't obvious from a recipe.
+		registration.addIngredientInfo(new ItemStack(ModBlocks.BUILDER.get()),
+				mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
+				net.minecraft.network.chat.Component.translatable("jei.refraction.builder.info"));
+		registration.addIngredientInfo(new ItemStack(ModBlocks.WORMHOLE.get()),
+				mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
+				net.minecraft.network.chat.Component.translatable("jei.refraction.wormhole.info"));
+		registration.addIngredientInfo(new ItemStack(ModBlocks.FRICTION_DRILL.get()),
+				mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
+				net.minecraft.network.chat.Component.translatable("jei.refraction.friction_drill.info"));
+		registration.addIngredientInfo(new ItemStack(ModBlocks.PROJECTOR.get()),
+				mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
+				net.minecraft.network.chat.Component.translatable("jei.refraction.projector.info"));
 	}
 
 	@Override
-	public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
-		JEIRefractionPlugin.jeiRuntime = jeiRuntime;
+	public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+		registration.addRecipeCatalyst(new ItemStack(ModBlocks.ASSEMBLY_TABLE.get()), ASSEMBLY_TYPE);
 	}
 }

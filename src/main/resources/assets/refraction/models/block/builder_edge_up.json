@@ -1,0 +1,32 @@
+{
+  "__comment": "Bank edge trim: top edge of a face panel.",
+  "textures": {
+    "particle": "refraction:block/builder_shell_edge",
+    "e": "refraction:block/builder_shell_edge"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        14,
+        -0.03
+      ],
+      "to": [
+        16,
+        16,
+        -0.03
+      ],
+      "faces": {
+        "north": {
+          "texture": "#e",
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ]
+        }
+      }
+    }
+  ]
+}

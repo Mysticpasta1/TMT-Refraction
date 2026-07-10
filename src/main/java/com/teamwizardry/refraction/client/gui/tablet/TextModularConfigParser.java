@@ -3,7 +3,7 @@ package com.teamwizardry.refraction.client.gui.tablet;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.book.ITextModularCallback;
 import com.teamwizardry.refraction.api.book.ITextModularParser;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.ChatFormatting;
 import org.jetbrains.annotations.NotNull;
 
 public class TextModularConfigParser implements ITextModularParser {
@@ -19,7 +19,7 @@ public class TextModularConfigParser implements ITextModularParser {
 				} else if (configOption.equals("glowstone_strength")) {
 					option = ConfigValues.GLOWSTONE_ALPHA + "";
 				}
-				text = text.replace(word, TextFormatting.RESET + "[" + TextFormatting.DARK_BLUE + option + TextFormatting.RESET + "]");
+				text = text.replace(word, ChatFormatting.RESET + "[" + ChatFormatting.DARK_BLUE + option + ChatFormatting.RESET + "]");
 			}
 		}
 		return text;

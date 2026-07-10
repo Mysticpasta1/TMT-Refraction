@@ -1,104 +1,78 @@
 package com.teamwizardry.refraction.api.beam;
 
-import com.teamwizardry.librarianlib.features.network.PacketHandler;
 import com.teamwizardry.refraction.api.ConfigValues;
-import com.teamwizardry.refraction.api.raytrace.RayTrace;
 import com.teamwizardry.refraction.api.Utils;
+import com.teamwizardry.refraction.api.raytrace.RayTrace;
 import com.teamwizardry.refraction.common.effect.EffectAesthetic;
-import com.teamwizardry.refraction.common.entity.EntityLaserPointer;
-import com.teamwizardry.refraction.common.network.PacketBeamParticle;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.INBTSerializable;
-import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.eventhandler.Event;
-import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.server.ServerLifecycleHooks;
+
+import com.teamwizardry.refraction.integration.IntegrationEvents;
+
+import java.util.UUID;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.awt.*;
-import java.util.concurrent.ThreadLocalRandom;
+import java.awt.Color;
 
 /**
- * Will create a new beam you can spawn.
+ * A spawnable light beam.
+ *
+ * <p>1.20.1 port: {@code World}->{@link Level}, {@code Vec3d}->{@link Vec3}, {@code NBTTagCompound}->
+ * {@link CompoundTag}, {@code RayTraceResult}->{@link HitResult}, {@code FMLCommonHandler}->
+ * {@link ServerLifecycleHooks}, and dimensions are now a {@link ResourceKey}&lt;{@link Level}&gt;
+ * (stored by its {@link ResourceLocation}) rather than an int id. The Forge event bus and
+ * {@link Event.Result} moved to {@code net.minecraftforge.eventbus.api}.</p>
  */
-public class Beam implements INBTSerializable<NBTTagCompound> {
+public class Beam implements INBTSerializable<CompoundTag> {
 
-	/**
-	 * The initial position the inputBeams comes from.
-	 */
-	public Vec3d initLoc;
+	public Vec3 initLoc;
+	public Vec3 slope;
+	public Vec3 finalLoc;
+	public Level world;
 
-	/**
-	 * The vector that specifies the inclination of the beam.
-	 * Set it to your final location and it'll work.
-	 */
-	public Vec3d slope;
-
-	/**
-	 * The destination of the beam. Don't touch this, just set the slope to the final loc
-	 * and let this class handleBeam it unless you know what you're doing.
-	 */
-	public Vec3d finalLoc;
-
-	/**
-	 * The world the beam will spawn in.
-	 */
-	public World world;
-
-	/**
-	 * The effect the beam will produce across itself or at it's destination
-	 */
 	@Nullable
 	public Effect effect;
 
-	/**
-	 * The raytrace produced from the beam after it spawns.
-	 * Contains some neat methods you can use.
-	 */
-	public RayTraceResult trace;
+	/** The raytrace produced from the beam after it spawns. */
+	public HitResult trace;
 
-	/**
-	 * The range of the raytrace. Will default to Beam_RANGE unless otherwise specified.
-	 */
 	public double range = ConfigValues.BEAM_RANGE;
-
-	/**
-	 * The number of times this beam has bounced or been reflected.
-	 */
 	public int bouncedTimes = 0;
-
-	/**
-	 * The amount of times this beam is allowed to bounce or reflect.
-	 */
 	public int allowedBounceTimes = ConfigValues.BEAM_BOUNCE_LIMIT;
 
-	/**
-	 * The uuid of the entity that will not be affected by the beam.
-	 */
 	@Nullable
 	public Entity entityToSkip;
-
-	/**
-	 * The person theoretically casting the beam.
-	 */
 	@Nullable
 	public Entity caster;
 
 	/**
-	 * The custom name of the beam
+	 * The player this beam is attributed to: the caster, or whoever placed the machine that fired it.
+	 * Null for a beam nothing claims, which claim protection then attributes to the chunk it starts in.
 	 */
+	@Nullable
+	public UUID owner;
+
 	public String customName = "";
 
-	public Beam(@Nonnull World world, @Nonnull Vec3d initLoc, @Nonnull Vec3d slope, @Nonnull Effect effect) {
+	public Beam(@Nonnull Level world, @Nonnull Vec3 initLoc, @Nonnull Vec3 slope, @Nonnull Effect effect) {
 		this.world = world;
 		this.initLoc = initLoc;
 		this.slope = slope;
@@ -106,11 +80,11 @@ public class Beam implements INBTSerializable<NBTTagCompound> {
 		this.effect = effect.setBeam(this);
 	}
 
-	public Beam(World world, double initX, double initY, double initZ, double slopeX, double slopeY, double slopeZ, Effect effect) {
-		this(world, new Vec3d(initX, initY, initZ), new Vec3d(slopeX, slopeY, slopeZ), effect);
+	public Beam(Level world, double initX, double initY, double initZ, double slopeX, double slopeY, double slopeZ, Effect effect) {
+		this(world, new Vec3(initX, initY, initZ), new Vec3(slopeX, slopeY, slopeZ), effect);
 	}
 
-	public Beam(NBTTagCompound compound) {
+	public Beam(CompoundTag compound) {
 		deserializeNBT(compound);
 	}
 
@@ -127,170 +101,85 @@ public class Beam implements INBTSerializable<NBTTagCompound> {
 				&& beam.range == range;
 	}
 
-	/**
-	 * Will create a beam that's exactly like the one passed.
-	 *
-	 * @return The new beam created. Can be modified as needed.
-	 */
 	public Beam createSimilarBeam() {
 		return createSimilarBeam(initLoc, finalLoc);
 	}
 
-	/**
-	 * Will create a beam that's exactly like the one passed except in color.
-	 *
-	 * @return The new beam created. Can be modified as needed.
-	 */
 	public Beam createSimilarBeam(Effect effect) {
 		return createSimilarBeam(initLoc, finalLoc, effect);
 	}
 
-	/**
-	 * Will create a similar beam that starts from the position this beam ended at
-	 * and will set it's slope to the one specified. So it's a new beam from the position
-	 * you last hit to the new one you specify.
-	 *
-	 * @param slope The slope or destination or final location the beam will point to.
-	 * @return The new beam created. Can be modified as needed.
-	 */
-	public Beam createSimilarBeam(Vec3d slope) {
+	public Beam createSimilarBeam(Vec3 slope) {
 		return createSimilarBeam(finalLoc, slope);
 	}
 
-
-	/**
-	 * Will create a similar beam that starts and ends in the positions you specify
-	 *
-	 * @param init The initial location or origin to spawn the beam from.
-	 * @param dir  The direction or slope or final destination or location the beam will point to.
-	 * @return The new beam created. Can be modified as needed.
-	 */
-	public Beam createSimilarBeam(Vec3d init, Vec3d dir) {
+	public Beam createSimilarBeam(Vec3 init, Vec3 dir) {
 		return createSimilarBeam(init, dir, effect);
 	}
 
-	/**
-	 * Will create a similar beam that starts and ends in the positions you specify, with a custom color.
-	 *
-	 * @param init The initial location or origin to spawn the beam from.
-	 * @param dir  The direction or slope or final destination or location the beam will point to.
-	 * @return The new beam created. Can be modified as needed.
-	 */
-	public Beam createSimilarBeam(Vec3d init, Vec3d dir, Effect effect) {
+	public Beam createSimilarBeam(Vec3 init, Vec3 dir, Effect effect) {
 		return new Beam(world, init, dir, effect)
 				.setAllowedBounceTimes(allowedBounceTimes)
 				.setBouncedTimes(bouncedTimes)
 				.incrementBouncedTimes()
 				.setRange(range)
-				.setCaster(caster);
+				.setCaster(caster)
+				.setOwner(owner);
 	}
 
-	/**
-	 * Will change the name of the beam.
-	 *
-	 * @param name Defines the custom name of the beam.
-	 * @return The new beam created. Can be modified as needed.
-	 */
+	/** Attributes this beam to a player, so claim protection knows whose claims it may enter. */
+	public Beam setOwner(@Nullable UUID owner) {
+		this.owner = owner;
+		return this;
+	}
+
 	public Beam setName(@Nonnull String name) {
 		this.customName = name;
 		return this;
 	}
 
-	/**
-	 * Will set the theoretical caster of the beam.
-	 *
-	 * @param caster Defines the entity casting the beam.
-	 * @return The new beam created. Can be modified as needed.
-	 */
 	public Beam setCaster(@Nullable Entity caster) {
 		this.caster = caster;
 		return this;
 	}
 
-	/**
-	 * The RayTrace will skip the first time it hits an entity with this uuid
-	 *
-	 * @param uuidToSkip The uuid to skip the first time it's detected
-	 * @return The new beam created. Can be modified as needed.
-	 */
 	public Beam setEntitySkip(Entity entity) {
 		this.entityToSkip = entity;
 		return this;
 	}
 
-	/**
-	 * Will set the amount of times this beam has already bounced or been reflected
-	 *
-	 * @param bouncedTimes The amount of times this beam has bounced or been reflected
-	 * @return This beam itself for the convenience of editing a beam in one line/chain.
-	 */
 	public Beam setBouncedTimes(int bouncedTimes) {
 		this.bouncedTimes = bouncedTimes;
 		return this;
 	}
 
-	/**
-	 * Will set the amount of times this beam will be allowed to bounce or reflect.
-	 *
-	 * @param allowedBounceTimes The amount of times this beam is allowed to bounce or reflect
-	 * @return This beam itself for the convenience of editing a beam in one line/chain.
-	 */
 	public Beam setAllowedBounceTimes(int allowedBounceTimes) {
 		this.allowedBounceTimes = allowedBounceTimes;
 		return this;
 	}
 
-	/**
-	 * Will change the slope or destination or final location the beam will point to.
-	 *
-	 * @param slope The final location or destination.
-	 * @return This beam itself for the convenience of editing a beam in one line/chain.
-	 */
-	public Beam setSlope(@Nonnull Vec3d slope) {
+	public Beam setSlope(@Nonnull Vec3 slope) {
 		this.slope = slope;
 		this.finalLoc = slope.normalize().scale(128).add(initLoc);
 		return this;
 	}
 
-	/**
-	 * Will increment the amount of times this beam has bounced or reflected
-	 *
-	 * @return This beam itself for the convenience of editing a beam in one line/chain.
-	 */
 	public Beam incrementBouncedTimes() {
 		bouncedTimes++;
 		return this;
 	}
 
-	/**
-	 * Will set the beam's new starting position or origin and will continue on towards the slope still specified.
-	 *
-	 * @param initLoc The new initial location to set the beam to exciterPos from.
-	 * @return This beam itself for the convenience of editing a beam in one line/chain.
-	 */
-	public Beam setInitLoc(@Nonnull Vec3d initLoc) {
+	public Beam setInitLoc(@Nonnull Vec3 initLoc) {
 		this.initLoc = initLoc;
 		this.finalLoc = slope.normalize().scale(128).add(initLoc);
 		return this;
 	}
 
-	/**
-	 * Will set the range the raytrace will attempt.
-	 *
-	 * @param range The new range of the beam. Default: Constants.BEAM_RANGE
-	 * @return This beam itself for the convenience of editing a beam in one line/chain.
-	 */
 	public Beam setRange(double range) {
 		this.range = range;
 		return this;
 	}
 
-	/**
-	 * Will set the effect the beam will have.
-	 *
-	 * @param effect Beam effect. Default: null
-	 * @return This beam itself for the convenience of editing a beam in one line/chain.
-	 */
 	public Beam setEffect(Effect effect) {
 		this.effect = effect;
 		this.effect.setBeam(this);
@@ -300,51 +189,58 @@ public class Beam implements INBTSerializable<NBTTagCompound> {
 	public Color getColor() {
 		return this.effect.color;
 	}
-	public int getAlpha() { return this.getColor().getAlpha(); }
-	public boolean isAesthetic() {return this.effect instanceof EffectAesthetic;}
 
+	public int getAlpha() {
+		return this.getColor().getAlpha();
+	}
+
+	public boolean isAesthetic() {
+		return this.effect instanceof EffectAesthetic;
+	}
 
 	/**
-	 * Will spawn the final complete beam.
+	 * Spawns the final complete beam (server side only).
 	 */
 	public void spawn() {
-		if (world.isRemote) return;
+		if (world.isClientSide) return;
 		if (this.getAlpha() <= 1) return;
 		if (bouncedTimes > allowedBounceTimes) return;
-		if (initLoc.squareDistanceTo(finalLoc) < 0.1) return;
+		if (initLoc.distanceToSqr(finalLoc) < 0.1) return;
 
-		trace = new RayTrace(world, slope, initLoc, range)
-				.setEntityFilter( entity -> {
-					if ( entity == null ) return true;
-					if ( entity.getClass() == EntityLaserPointer.class ) return false;
-					if ( entityToSkip == null ) return true;
-					return entity.getUniqueID() != entityToSkip.getUniqueID();
+		// Claim protection shortens the beam so it dies at the border of a claim it may not enter. The
+		// clamp is local: `range` itself must stay intact or a reflected beam would inherit the stub.
+		double reach = IntegrationEvents.limitRange(this);
+		if (reach <= 0) return;
+
+		trace = new RayTrace(world, slope, initLoc, reach)
+				.setEntityFilter(entity -> {
+					if (entity == null) return true;
+					// Decoupled laser-pointer skip (the entity class lives in a not-yet-ported package).
+					if (entity.getClass().getSimpleName().equals("EntityLaserPointer")) return false;
+					if (entityToSkip == null) return true;
+					return !entity.getUUID().equals(entityToSkip.getUUID());
 				})
 				.trace();
 
-		if (trace.hitVec != null) this.finalLoc = trace.hitVec;
-		else return;
+		this.finalLoc = trace.getLocation();
 
 		// EFFECT HANDLING //
 		boolean pass = true;
-
 		boolean traceCompleted = false;
-
-		// Making sure we don't recur //
 		int tries = 0;
 
 		// ILightSink handling
 		while (!traceCompleted && tries < 100) {
 			tries++;
-			if (trace.typeOfHit == RayTraceResult.Type.BLOCK) {
-				BlockPos pos = trace.getBlockPos();
-				IBlockState state = world.getBlockState(pos);
+			if (trace.getType() == HitResult.Type.BLOCK) {
+				BlockPos pos = ((BlockHitResult) trace).getBlockPos();
+				BlockState state = world.getBlockState(pos);
 				BeamHitEvent event = new BeamHitEvent(world, this, pos, state);
 				MinecraftForge.EVENT_BUS.post(event);
 				if (event.getResult() == Event.Result.DEFAULT) {
 					traceCompleted = true;
 					if (state.getBlock() instanceof ILightSink) {
-						traceCompleted = (((ILightSink) state.getBlock()).handleBeam(world, pos, this));
+						traceCompleted = ((ILightSink) state.getBlock()).handleBeam(world, pos, this);
 						pass = false;
 					}
 				} else {
@@ -352,8 +248,8 @@ public class Beam implements INBTSerializable<NBTTagCompound> {
 					pass = event.getResult() == Event.Result.ALLOW;
 				}
 			} else {
-				traceCompleted = trace.typeOfHit != RayTraceResult.Type.ENTITY ||
-						!MinecraftForge.EVENT_BUS.post(new BeamHitEntityEvent(world, this, trace.entityHit));
+				traceCompleted = trace.getType() != HitResult.Type.ENTITY ||
+						!MinecraftForge.EVENT_BUS.post(new BeamHitEntityEvent(world, this, ((EntityHitResult) trace).getEntity()));
 			}
 			if (!traceCompleted) traceCompleted = recast();
 		}
@@ -365,12 +261,12 @@ public class Beam implements INBTSerializable<NBTTagCompound> {
 
 			else if (pass) {
 				if (effect.getType() == Effect.EffectType.SINGLE) {
-					if (trace.typeOfHit != RayTraceResult.Type.MISS) {
-						EffectTracker.addEffect(world, trace.hitVec, effect);
+					if (trace.getType() != HitResult.Type.MISS) {
+						EffectTracker.addEffect(world, trace.getLocation(), effect);
 
-					} else if (trace.typeOfHit == RayTraceResult.Type.BLOCK) {
-						BlockPos pos = trace.getBlockPos();
-						EffectTracker.addEffect(world, new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), effect);
+					} else if (trace.getType() == HitResult.Type.BLOCK) {
+						BlockPos pos = ((BlockHitResult) trace).getBlockPos();
+						EffectTracker.addEffect(world, new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), effect);
 					}
 				}
 			}
@@ -378,38 +274,37 @@ public class Beam implements INBTSerializable<NBTTagCompound> {
 		// EFFECT HANDLING
 
 		// ENTITY REFLECTING
-		if (trace.typeOfHit == RayTraceResult.Type.ENTITY && trace.entityHit instanceof EntityLivingBase) {
-			EntityLivingBase entity = (EntityLivingBase) trace.entityHit;
+		if (trace.getType() == HitResult.Type.ENTITY && ((EntityHitResult) trace).getEntity() instanceof LivingEntity entity) {
 			if (Utils.entityWearsFullReflective(entity)) {
-				createSimilarBeam(entity.getLook(0)).setEntitySkip(entity).spawn();
-			} else if (((entity instanceof EntityPlayer && ConfigValues.ALL_BEAM_HARM_PLAYERS) || ConfigValues.ALL_BEAM_HARM_NON_PLAYERS)
+				createSimilarBeam(entity.getViewVector(0)).setEntitySkip(entity).spawn();
+			} else if (((entity instanceof Player && ConfigValues.ALL_BEAM_HARM_PLAYERS) || ConfigValues.ALL_BEAM_HARM_NON_PLAYERS)
 					&& getAlpha() >= 32 && !isAesthetic()) {
-				entity.setFire(1);
-				entity.maxHurtResistantTime = Math.max(5, (10 - (getAlpha() / 255) * 10));
+				entity.setSecondsOnFire(1);
+				// maxHurtResistantTime -> invulnerableTime (the hurt-immunity counter) in 1.20.1.
+				entity.invulnerableTime = Math.max(5, (10 - (getAlpha() / 255) * 10));
 			}
 		}
 		// ENTITY REFLECTING
+
+		// Light up the beam's path (strength-scaled white light; vanilla can't do coloured light).
+		BeamLightTracker.addBeam(world, this);
 
 		// Particle packet sender
 		Utils.HANDLER.fireLaserPacket(this);
 
 		// PARTICLES
-		if (ThreadLocalRandom.current().nextInt(10) == 0)
-			PacketHandler.NETWORK.sendToAllAround(new PacketBeamParticle(initLoc, trace.hitVec, effect.color), new NetworkRegistry.TargetPoint(world.provider.getDimension(), initLoc.x, initLoc.y, initLoc.z, 30));
-		// PARTICLES
+		// TODO: the secondary trailing-beam particle (was PacketBeamParticle sent via
+		//  NetworkRegistry.TargetPoint) is deferred to the networking/client milestone; route it
+		//  through PacketHandler.CHANNEL.send(PacketDistributor.NEAR.with(...)) once ported.
 	}
 
 	private boolean recast() {
-
 		double tempRange = range - initLoc.distanceTo(finalLoc);
 
 		RayTrace rayTrace = new RayTrace(world, slope, finalLoc.add(slope.scale(0.05)), tempRange);
-				//.setEntityFilter( entity -> entity == entityToSkip );
 		if (tempRange <= 0) return true;
 		trace = rayTrace.trace();
-
-		if (trace.hitVec != null) this.finalLoc = trace.hitVec;
-
+		this.finalLoc = trace.getLocation();
 		return false;
 	}
 
@@ -424,46 +319,49 @@ public class Beam implements INBTSerializable<NBTTagCompound> {
 	}
 
 	@Override
-	public NBTTagCompound serializeNBT() {
-		NBTTagCompound compound = new NBTTagCompound();
-		compound.setDouble("init_loc_x", initLoc.x);
-		compound.setDouble("init_loc_y", initLoc.y);
-		compound.setDouble("init_loc_z", initLoc.z);
-		compound.setDouble("slope_x", slope.x);
-		compound.setDouble("slope_y", slope.y);
-		compound.setDouble("slope_z", slope.z);
-		compound.setInteger("color", getColor().getRGB());
-		compound.setInteger("world", world.provider.getDimension());
-		compound.setInteger("bounce_times", bouncedTimes);
-		compound.setInteger("allowed_bounce_times", allowedBounceTimes);
-		compound.setDouble("range", range);
-		compound.setString("name", customName);
-		if (entityToSkip != null) compound.setUniqueId("uuid_to_skip", entityToSkip.getUniqueID());
+	public CompoundTag serializeNBT() {
+		CompoundTag compound = new CompoundTag();
+		compound.putDouble("init_loc_x", initLoc.x);
+		compound.putDouble("init_loc_y", initLoc.y);
+		compound.putDouble("init_loc_z", initLoc.z);
+		compound.putDouble("slope_x", slope.x);
+		compound.putDouble("slope_y", slope.y);
+		compound.putDouble("slope_z", slope.z);
+		compound.putInt("color", getColor().getRGB());
+		compound.putString("dim", world.dimension().location().toString());
+		compound.putInt("bounce_times", bouncedTimes);
+		compound.putInt("allowed_bounce_times", allowedBounceTimes);
+		compound.putDouble("range", range);
+		compound.putString("name", customName);
+		if (entityToSkip != null) compound.putUUID("uuid_to_skip", entityToSkip.getUUID());
+		if (owner != null) compound.putUUID("owner", owner);
 		return compound;
 	}
 
 	@Override
-	public void deserializeNBT(NBTTagCompound nbt) {
-		if (nbt.hasKey("world")) {
-			world = FMLCommonHandler.instance().getMinecraftServerInstance().getWorld(nbt.getInteger("dim"));
-		} else throw new NullPointerException("'world' key not found or missing in deserialized beam object.");
-		if (nbt.hasKey("init_loc_x") && nbt.hasKey("init_loc_y") && nbt.hasKey("init_loc_z")) {
-			initLoc = new Vec3d(nbt.getDouble("init_loc_x"), nbt.getDouble("init_loc_y"), nbt.getDouble("init_loc_z"));
+	public void deserializeNBT(CompoundTag nbt) {
+		if (nbt.contains("dim")) {
+			MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+			ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(nbt.getString("dim")));
+			world = server == null ? null : server.getLevel(key);
+		} else throw new NullPointerException("'dim' key not found or missing in deserialized beam object.");
+		if (nbt.contains("init_loc_x") && nbt.contains("init_loc_y") && nbt.contains("init_loc_z")) {
+			initLoc = new Vec3(nbt.getDouble("init_loc_x"), nbt.getDouble("init_loc_y"), nbt.getDouble("init_loc_z"));
 		} else throw new NullPointerException("'init_loc' key not found or missing in deserialized beam object.");
-		if (nbt.hasKey("slope_x") && nbt.hasKey("slope_y") && nbt.hasKey("slope_z")) {
-			slope = new Vec3d(nbt.getDouble("slope_x"), nbt.getDouble("slope_y"), nbt.getDouble("slope_z"));
+		if (nbt.contains("slope_x") && nbt.contains("slope_y") && nbt.contains("slope_z")) {
+			slope = new Vec3(nbt.getDouble("slope_x"), nbt.getDouble("slope_y"), nbt.getDouble("slope_z"));
 			finalLoc = slope.normalize().scale(128).add(initLoc);
 		} else throw new NullPointerException("'slope' key not found or missing in deserialized beam object.");
 
-		if (nbt.hasKey("color")) {
-			effect = EffectTracker.getEffect(new Color(nbt.getInteger("color"), true)).setBeam(this);
+		if (nbt.contains("color")) {
+			effect = EffectTracker.getEffect(new Color(nbt.getInt("color"), true)).setBeam(this);
 		} else
-			throw new NullPointerException("'color' or 'color_alpha' keys not found or missing in deserialized beam object.");
+			throw new NullPointerException("'color' key not found or missing in deserialized beam object.");
 
-		if (nbt.hasKey("name")) customName = nbt.getString("name");
-		//if (nbt.hasKey("uuid_to_skip"))  = nbt.getUniqueId("uuid_to_skip");
-		if (nbt.hasKey("range")) range = nbt.getDouble("range");
-		if (nbt.hasKey("bounce_times")) bouncedTimes = nbt.getInteger("bounce_times");
-		if (nbt.hasKey("allowed_bounce_times")) allowedBounceTimes = nbt.getInteger("allowed_bounce_times");
+		if (nbt.contains("name")) customName = nbt.getString("name");
+		if (nbt.contains("range")) range = nbt.getDouble("range");
+		if (nbt.contains("bounce_times")) bouncedTimes = nbt.getInt("bounce_times");
+		if (nbt.contains("allowed_bounce_times")) allowedBounceTimes = nbt.getInt("allowed_bounce_times");
+		owner = nbt.hasUUID("owner") ? nbt.getUUID("owner") : null;
 	}
 }

@@ -3,23 +3,27 @@ package com.teamwizardry.refraction.common.effect;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.api.beam.Effect;
 import com.teamwizardry.refraction.api.beam.EffectTracker;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityFallingBlock;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
+import java.awt.Color;
 
 import static com.teamwizardry.refraction.api.beam.EffectTracker.gravityReset;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code EntityFallingBlock}->{@link FallingBlockEntity} (created via
+ * {@link FallingBlockEntity#fall}), {@code isAirBlock}->{@link Level#isEmptyBlock},
+ * {@code getBlockHardness}->{@code getDestroySpeed}, {@code velocityChanged}->{@code hurtMarked}.</p>
  */
 public class EffectGravity extends Effect {
 
@@ -34,34 +38,30 @@ public class EffectGravity extends Effect {
 	}
 
 	@Override
-	public void runEntity(World world, Entity entity, int potency) {
-		if(entity instanceof EntityLivingBase && Utils.entityWearsFullReflective((EntityLivingBase)entity)) return;
-		if (entity instanceof EntityFallingBlock) return;
+	public void runEntity(Level world, Entity entity, int potency) {
+		if (entity instanceof LivingEntity && Utils.entityWearsFullReflective((LivingEntity) entity)) return;
+		if (entity instanceof FallingBlockEntity) return;
 		entity.setNoGravity(true);
 		gravityReset.put(entity, 30);
 		entity.fallDistance = 0;
-		if (entity instanceof EntityPlayer)
-			((EntityPlayer) entity).velocityChanged = true;
+		if (entity instanceof Player player)
+			player.hurtMarked = true;
 	}
 
 	@Override
-	public void runBlock(World world, BlockPos pos, int potency) {
-		if (world.isAirBlock(pos)) return;
+	public void runBlock(Level world, BlockPos pos, int potency) {
+		if (world.isEmptyBlock(pos)) return;
 
 		EffectTracker.gravityProtection.put(pos, 50);
-		IBlockState state = world.getBlockState(pos);
+		BlockState state = world.getBlockState(pos);
 
-		if (world.isAirBlock(pos.down())) {
-			double hardness = state.getBlockHardness(world, pos);
-			if (hardness >= 0 && hardness * 64 < potency && world.getTileEntity(pos) == null) {
-				EntityFallingBlock falling = new EntityFallingBlock(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, state);
-				falling.fallTime = 1;
-				world.setBlockToAir(pos);
-				world.spawnEntity(falling);
+		if (world.isEmptyBlock(pos.below())) {
+			double hardness = state.getDestroySpeed(world, pos);
+			if (hardness >= 0 && hardness * 64 < potency && world.getBlockEntity(pos) == null) {
+				FallingBlockEntity.fall(world, pos, state);
 			}
 		}
 	}
-
 
 	@SubscribeEvent
 	public void interact1(PlayerInteractEvent.RightClickBlock event) {

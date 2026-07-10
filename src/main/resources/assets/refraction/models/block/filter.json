@@ -1,7 +1,7 @@
 {
   "textures": {
-    "particle": "refraction:blocks/glass",
-    "all": "refraction:blocks/glass"
+    "particle": "refraction:block/glass",
+    "all": "refraction:block/glass"
   },
   "parent": "block/block",
   "elements": [

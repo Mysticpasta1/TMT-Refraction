@@ -1,81 +1,43 @@
 package com.teamwizardry.refraction.api;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Teleporter;
-import net.minecraft.world.WorldServer;
-
-import javax.annotation.Nonnull;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * Class provided by MCJty
+ * Teleport helpers.
+ *
+ * <p>1.20.1 port: dimensions are {@link ResourceKey}&lt;{@link Level}&gt; not ints;
+ * {@code EntityPlayerMP}->{@link ServerPlayer} with {@link ServerPlayer#teleportTo} for cross-dim
+ * moves; {@code setPositionAndUpdate}->{@link net.minecraft.server.level.ServerPlayer#teleportTo(double, double, double)};
+ * motion via {@link net.minecraft.world.entity.Entity#setDeltaMovement}.</p>
  */
 public class TeleportUtil {
 
-	public static void teleportToDimension(EntityPlayer player, int dimension, double x, double y, double z) {
-		if (!(player instanceof EntityPlayerMP)) return;
-		int oldDimension = player.world.provider.getDimension();
-		EntityPlayerMP entityPlayerMP = (EntityPlayerMP) player;
-		MinecraftServer server = ((EntityPlayerMP) player).world.getMinecraftServer();
-		WorldServer worldServer = server.getWorld(dimension);
-		player.addExperienceLevel(0);
-
-
-		worldServer.getMinecraftServer().getPlayerList().transferPlayerToDimension(entityPlayerMP, dimension, new CustomTeleporter(worldServer, x, y, z));
-		player.setPositionAndUpdate(x, y, z);
-		if (oldDimension == 1) {
-			// For some reason teleporting out of the end does weird things.
-			player.setPositionAndUpdate(x, y, z);
-			worldServer.spawnEntity(player);
-			worldServer.updateEntityWithOptionalForce(player, false);
-		}
+	public static void teleportToDimension(ServerPlayer player, ResourceKey<Level> dimension, double x, double y, double z) {
+		MinecraftServer server = player.getServer();
+		if (server == null) return;
+		ServerLevel destination = server.getLevel(dimension);
+		if (destination == null) return;
+		player.teleportTo(destination, x, y, z, player.getYRot(), player.getXRot());
 	}
 
-	public static void blink(EntityLivingBase entity, double dist) {
+	public static void blink(LivingEntity entity, double dist) {
 		if (entity == null) return;
-		Vec3d look = entity.getLookVec();
+		Vec3 look = entity.getLookAngle();
 
-		double x = entity.posX += look.x * dist;
-		double y = entity.posY += Math.max(0, look.y * dist);
-		double z = entity.posZ += look.z * dist;
+		double x = entity.getX() + look.x * dist;
+		double y = entity.getY() + Math.max(0, look.y * dist);
+		double z = entity.getZ() + look.z * dist;
 
-		if (entity instanceof EntityPlayerMP) {
-			EntityPlayerMP mp = (EntityPlayerMP) entity;
-			mp.connection.setPlayerLocation(x, y, z, entity.rotationYaw, entity.rotationPitch);
-		} else entity.setPosition(x, y, z);
-	}
-
-
-	public static class CustomTeleporter extends Teleporter {
-		private final WorldServer worldServer;
-
-		private final double x;
-		private final double y;
-		private final double z;
-
-
-		public CustomTeleporter(WorldServer world, double x, double y, double z) {
-			super(world);
-			worldServer = world;
-			this.x = x;
-			this.y = y;
-			this.z = z;
-
-		}
-
-		@Override
-		public void placeInPortal(@Nonnull Entity entity, float rotationYaw) {
-			worldServer.getBlockState(new BlockPos((int) x, (int) y, (int) z));
-
-			entity.setPosition(x, y, z);
-			entity.motionX = 0.0f;
-			entity.motionY = 0.0f;
-			entity.motionZ = 0.0f;
+		if (entity instanceof ServerPlayer mp) {
+			mp.connection.teleport(x, y, z, entity.getYRot(), entity.getXRot());
+		} else {
+			entity.teleportTo(x, y, z);
 		}
 	}
 }

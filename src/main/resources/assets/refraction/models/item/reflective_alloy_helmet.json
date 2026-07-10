@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "refraction:item/reflective_alloy_helmet"
+  }
+}

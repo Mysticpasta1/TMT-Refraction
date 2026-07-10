@@ -1,6 +1,6 @@
 {
-  "parent": "block/cube_all",
+  "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "refraction:blocks/wormhole"
+    "all": "refraction:block/translocator_portal"
   }
 }

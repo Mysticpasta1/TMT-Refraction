@@ -1,0 +1,19 @@
+{
+  "type": "entry",
+  "icon": {
+    "item": "refraction:translocator"
+  },
+  "title": "refraction.book.blocks.translocator.title",
+  "description": "refraction.book.blocks.translocator.desc",
+  "content": [
+    "refraction.book.blocks.translocator.content1",
+    "refraction.book.blocks.translocator.content2",
+    "refraction.book.blocks.translocator.content3",
+    "refraction.book.blocks.translocator.content4",
+    {
+      "type": "picture",
+      "picture": "refraction:textures/gui/tabletimages/optic_fiber.png",
+      "subtext": "Fiber in, beam out"
+    }
+  ]
+}

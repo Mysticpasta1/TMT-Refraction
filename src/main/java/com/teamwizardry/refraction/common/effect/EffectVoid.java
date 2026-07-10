@@ -4,14 +4,14 @@ package com.teamwizardry.refraction.common.effect;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.api.beam.Effect;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
+import java.awt.Color;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class EffectVoid extends Effect {
@@ -27,13 +27,12 @@ public class EffectVoid extends Effect {
 	}
 
 	@Override
-	public void runEntity(World world, Entity entity, int potency) {
-		if (entity instanceof EntityPlayer && Utils.entityWearsFullReflective((EntityLivingBase) entity)) return;
-		if (entity instanceof EntityItem) {
-			entity.setDead();
-		} else if (entity instanceof EntityLivingBase) {
+	public void runEntity(Level world, Entity entity, int potency) {
+		if (entity instanceof Player && Utils.entityWearsFullReflective((LivingEntity) entity)) return;
+		if (entity instanceof ItemEntity) {
+			entity.discard();
+		} else if (entity instanceof LivingEntity living) {
 			if (potency >= 200) {
-				EntityLivingBase living = ((EntityLivingBase) entity);
 				living.setHealth(living.getHealth() - 1);
 			}
 		}

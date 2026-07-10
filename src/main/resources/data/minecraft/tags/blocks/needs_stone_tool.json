@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "refraction:mirror",
+    "refraction:magnifier",
+    "refraction:disco_ball",
+    "refraction:reflection_chamber",
+    "refraction:splitter",
+    "refraction:spectrometer",
+    "refraction:laser",
+    "refraction:prism",
+    "refraction:lens",
+    "refraction:filter",
+    "refraction:sensor",
+    "refraction:translocator",
+    "refraction:optic_fiber",
+    "refraction:assembly_table"
+  ]
+}

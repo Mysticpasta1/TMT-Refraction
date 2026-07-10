@@ -1,16 +1,16 @@
 package com.teamwizardry.refraction.common.item;
 
-import com.teamwizardry.librarianlib.features.base.item.ItemMod;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.Item;
 
-public class ItemReflectiveAlloy extends ItemMod {
+
+/**
+ * 1.20.1 port: {@code ItemMod}->{@link Item}; {@code isBeaconPayment} is a Forge item extension.
+ */
+public class ItemReflectiveAlloy extends Item {
 
 	public ItemReflectiveAlloy() {
-		super("reflective_alloy");
+		super(new Item.Properties());
 	}
 
-	@Override
-	public boolean isBeaconPayment(ItemStack stack) {
-		return true;
-	}
+
 }

@@ -1,114 +1,49 @@
 package com.teamwizardry.refraction.client.render;
 
-import com.teamwizardry.refraction.api.Constants;
-import com.teamwizardry.refraction.client.proxy.ClientProxy;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import com.teamwizardry.refraction.client.ModModelLoaders;
 import com.teamwizardry.refraction.common.tile.TileMirror;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.block.model.IBakedModel;
-import net.minecraft.client.renderer.texture.TextureMap;
-import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.MathHelper;
-import net.minecraftforge.client.model.IModel;
-import net.minecraftforge.client.model.ModelLoaderRegistry;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Created by Demoniaque
- */
-public class RenderMirror extends TileEntitySpecialRenderer<TileMirror> {
+public class RenderMirror implements BlockEntityRenderer<TileMirror> {
 
-	private IBakedModel modelArms, modelMirror;
-
-	public RenderMirror() {
-		MinecraftForge.EVENT_BUS.register(this);
-	}
-
-	@SubscribeEvent
-	public void reload(ClientProxy.ResourceReloadEvent event) {
-		modelArms = null;
-	}
-
-	private void getBakedModels() {
-		IModel model = null;
-		if (modelArms == null) {
-			try {
-				model = ModelLoaderRegistry.getModel(new ResourceLocation(Constants.MOD_ID, "block/mirror_arms"));
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-			modelArms = model.bake(model.getDefaultState(), DefaultVertexFormats.ITEM,
-					location -> Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(location.toString()));
-		}
-		if (modelMirror == null) {
-			try {
-				model = ModelLoaderRegistry.getModel(new ResourceLocation(Constants.MOD_ID, "block/mirror_head"));
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-			modelMirror = model.bake(model.getDefaultState(), DefaultVertexFormats.ITEM,
-					location -> Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(location.toString()));
-		}
-	}
+	// Head pivot height, in blocks — matches the original 1.12 renderer (translate(0, 0.5, 0)).
+	private static final float HEAD_PIVOT_Y = 0.5f;
 
 	@Override
-	public void render(TileMirror te, double x, double y, double z, float partialTicks, int destroyStage, float alpha) {
-		double subtractedMillis = (te.getWorld().getTotalWorldTime() - te.worldTime);
-		double transitionTimeMaxX = Math.max(3, Math.min(Math.abs((te.rotPrevX - te.rotDestX) / 2.0), 10)),
-				transitionTimeMaxY = Math.max(3, Math.min(Math.abs((te.rotPrevY - te.rotDestY) / 2.0), 10));
-		float rotX = te.getRotX(), rotY = te.getRotY();
+	public void render(TileMirror te, float partialTicks, PoseStack ps, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+		Minecraft mc = Minecraft.getInstance();
+		BakedModel arms = mc.getModelManager().getModel(ModModelLoaders.MIRROR_ARMS);
+		BakedModel head = mc.getModelManager().getModel(ModModelLoaders.MIRROR_HEAD);
+		ModelBlockRenderer renderer = mc.getBlockRenderer().getModelRenderer();
+		BlockState state = te.getBlockState();
+		VertexConsumer vc = buffer.getBuffer(Sheets.cutoutBlockSheet());
 
-		GlStateManager.pushMatrix();
-		GlStateManager.enableBlend();
-		GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-		getBakedModels();
+		float rotX = sanitize(te.getRotX());
+		float rotY = sanitize(te.getRotY());
 
-		bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
-		if (Minecraft.isAmbientOcclusionEnabled())
-			GlStateManager.shadeModel(GL11.GL_SMOOTH);
-		else
-			GlStateManager.shadeModel(GL11.GL_FLAT);
+		ps.pushPose();
+		ps.translate(0.5, 0, 0.5);
+		// The whole mount pans around the vertical axis to face the incoming beam.
+		ps.mulPose(Axis.YP.rotationDegrees(rotY));
+		renderer.renderModel(ps.last(), vc, state, arms, 1f, 1f, 1f, packedLight, packedOverlay);
 
+		// The head tilts about the arm pivot.
+		ps.translate(0, HEAD_PIVOT_Y, 0);
+		ps.mulPose(Axis.XP.rotationDegrees(rotX));
+		renderer.renderModel(ps.last(), vc, state, head, 1f, 1f, 1f, packedLight, packedOverlay);
+		ps.popPose();
+	}
 
-		GlStateManager.translate(x, y, z); // Translate pad to coords here
-		GlStateManager.disableRescaleNormal();
-
-		GlStateManager.translate(0.5, 0, 0.5);
-
-		if (te.transitionY) {
-			if (subtractedMillis < transitionTimeMaxY) {
-				if (Math.round(te.rotDestY) > Math.round(te.rotPrevY))
-					rotY = -((te.rotDestY - te.rotPrevY) / 2) * MathHelper.cos((float) (subtractedMillis * Math.PI / transitionTimeMaxY)) + (te.rotDestY + te.rotPrevY) / 2;
-				else
-					rotY = ((te.rotPrevY - te.rotDestY) / 2) * MathHelper.cos((float) (subtractedMillis * Math.PI / transitionTimeMaxY)) + (te.rotDestY + te.rotPrevY) / 2;
-			} else rotY = te.rotDestY;
-		}
-		GlStateManager.rotate(rotY, 0, 1, 0);
-
-		Minecraft.getMinecraft().getBlockRendererDispatcher().getBlockModelRenderer().renderModelBrightnessColor(
-				modelArms, 1.0F, 1, 1, 1);
-
-		GlStateManager.translate(0, 0.5, 0);
-
-		if (te.transitionX) {
-			if (subtractedMillis < transitionTimeMaxX) {
-				if (Math.round(te.rotDestX) > Math.round(te.rotPrevX))
-					rotX = -((te.rotDestX - te.rotPrevX) / 2) * MathHelper.cos((float) (subtractedMillis * Math.PI / transitionTimeMaxX)) + (te.rotDestX + te.rotPrevX) / 2;
-				else
-					rotX = ((te.rotPrevX - te.rotDestX) / 2) * MathHelper.cos((float) (subtractedMillis * Math.PI / transitionTimeMaxX)) + (te.rotDestX + te.rotPrevX) / 2;
-			} else rotX = te.rotDestX;
-
-		}
-		GlStateManager.rotate(rotX, 1, 0, 0);
-
-		Minecraft.getMinecraft().getBlockRendererDispatcher().getBlockModelRenderer().renderModelBrightnessColor(
-				modelMirror, 1.0F, 1, 1, 1);
-
-		GlStateManager.disableBlend();
-		GlStateManager.popMatrix();
+	private static float sanitize(float angle) {
+		return Float.isNaN(angle) ? 0f : angle;
 	}
 }

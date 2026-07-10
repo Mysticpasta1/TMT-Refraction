@@ -1,25 +1,30 @@
 package com.teamwizardry.refraction.api.recipe;
 
-import com.teamwizardry.librarianlib.core.LibrarianLog;
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
 import com.teamwizardry.refraction.api.CapsUtils;
 import com.teamwizardry.refraction.api.Utils;
-import net.minecraft.block.Block;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.block.Block;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
-import net.minecraftforge.oredict.OreDictionary;
 
-import java.awt.*;
+import java.awt.Color;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: inputs stored as {@link Ingredient}s (see {@link AssemblyRecipe}); the crafted
+ * result is stamped with the summed beam colour under the {@code color} NBT key (replacing
+ * LibrarianLib's {@code ItemNBTHelper.setInt}).</p>
  */
 public class ColorConsumingBehavior implements IAssemblyBehavior {
 
-	private final ArrayList<Object> recipe;
+	private final List<Ingredient> recipe;
 
 	private final ItemStack result;
 
@@ -28,29 +33,26 @@ public class ColorConsumingBehavior implements IAssemblyBehavior {
 		this.recipe = new ArrayList<>();
 
 		for (Object obj : items) {
-			if (obj instanceof ItemStack) {
-				ItemStack stack = (ItemStack) obj;
+			if (obj instanceof ItemStack stack) {
 				int stackSize = stack.getCount();
-				stack.setCount(1);
+				ItemStack single = stack.copy();
+				single.setCount(1);
 				for (int i = 0; i < stackSize; i++) {
-					this.recipe.add(stack);
+					this.recipe.add(Ingredient.of(single));
 				}
-			} else if (obj instanceof Item) {
-				this.recipe.add(new ItemStack((Item) obj));
-			} else if (obj instanceof Block) {
-				this.recipe.add(new ItemStack((Block) obj));
-			} else if (obj instanceof String) {
-				java.util.List<ItemStack> oreDicts = OreDictionary.getOres((String) obj);
-				if (oreDicts == null || oreDicts.size() <= 0) {
-					LibrarianLog.INSTANCE.warn("Invalid OreDict entry " + obj + " in recipe for " + result.getDisplayName());
-					continue;
-				}
-				this.recipe.add(OreDictionary.getOres((String) obj));
+			} else if (obj instanceof Item item) {
+				this.recipe.add(Ingredient.of(new ItemStack(item)));
+			} else if (obj instanceof Block block) {
+				this.recipe.add(Ingredient.of(new ItemStack(block)));
+			} else if (obj instanceof Ingredient ingredient) {
+				this.recipe.add(ingredient);
+			} else if (obj instanceof String name) {
+				this.recipe.add(Ingredient.of(AssemblyRecipe.tag(name)));
 			}
 		}
 	}
 
-	public ArrayList<Object> getRecipe() {
+	public List<Ingredient> getRecipe() {
 		return recipe;
 	}
 
@@ -61,7 +63,7 @@ public class ColorConsumingBehavior implements IAssemblyBehavior {
 	@Override
 	public boolean canAccept(Color color, IItemHandler items) {
 		return recipe.size() == CapsUtils.getOccupiedSlotCount(items) &&
-				Utils.matchItemLists(CapsUtils.getListOfItems(items), recipe);
+				Utils.matchIngredients(CapsUtils.getListOfItems(items), recipe);
 	}
 
 	@Override
@@ -69,7 +71,7 @@ public class ColorConsumingBehavior implements IAssemblyBehavior {
 		if (ticks >= 200) {
 			CapsUtils.clearInventory(items);
 			ItemStack stack = result.copy();
-			ItemNBTHelper.setInt(stack, "color", color.getRGB());
+			stack.getOrCreateTag().putInt("color", color.getRGB());
 			output.setStackInSlot(0, stack);
 			return false;
 		}

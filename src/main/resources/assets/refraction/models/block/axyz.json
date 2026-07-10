@@ -2,9 +2,9 @@
   "__comment": "Designed by Wire Segal with Cubik Studio - https://cubik.studio",
   "parent": "block/block",
   "textures": {
-    "particle": "refraction:blocks/translocator_portal",
-    "portal": "refraction:blocks/translocator_portal",
-    "bar": "refraction:blocks/axyz_bar"
+    "particle": "refraction:block/translocator_portal",
+    "portal": "refraction:block/translocator_portal",
+    "bar": "refraction:block/axyz_bar"
   },
   "elements": [
     {

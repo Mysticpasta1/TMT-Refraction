@@ -1,91 +1,83 @@
 package com.teamwizardry.refraction.common.block;
 
 import com.google.common.collect.HashMultimap;
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
-import com.teamwizardry.librarianlib.features.utilities.DimWithPos;
+import com.teamwizardry.refraction.api.DimWithPos;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
 import com.teamwizardry.refraction.common.tile.TileWormhole;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.awt.*;
+import java.awt.Color;
 import java.util.Set;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code BlockModContainer}->{@link Block}+{@link EntityBlock}; LibrarianLib
+ * {@code DimWithPos}->{@link DimWithPos}; {@code breakBlock}->{@link #onRemove}; dimension compares
+ * use {@link Level#dimension()} and {@code BlockPos.asLong()}.</p>
  */
-public class BlockWormHole extends BlockModContainer implements ILightSink {
+public class BlockWormHole extends Block implements EntityBlock, ILightSink {
 
-	public static final PropertyEnum<EnumFacing> FACING = PropertyEnum.create("facing", EnumFacing.class);
 	public static HashMultimap<Color, DimWithPos> wormholes = HashMultimap.create();
 
 	public BlockWormHole() {
-		super("wormhole", Material.IRON);
-		setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+		// No FACING: the wormhole accepts beams and entities from every side.
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL));
 	}
 
 	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		TileEntity tile = world.getTileEntity(pos);
-
-		if (tile != null) {
-			if (tile instanceof TileWormhole) {
-				((TileWormhole) tile).handleBeam(beam);
-			}
-		}
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		BlockEntity tile = world.getBlockEntity(pos);
+		if (tile instanceof TileWormhole wormhole) wormhole.handleBeam(beam);
 		return true;
 	}
 
 	@Nullable
 	@Override
-	public TileEntity createTileEntity(World world, IBlockState state) {
-		return new TileWormhole();
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileWormhole(pos, state);
 	}
 
+	@Nullable
 	@Override
-	public void breakBlock(World worldIn, BlockPos pos, IBlockState state) {
-		wormholes.keySet().removeIf(color -> {
-			Set<DimWithPos> dimWithPosSet = wormholes.get(color);
-			for (DimWithPos dimWithPos : dimWithPosSet) {
-				if (dimWithPos.getDim() == worldIn.provider.getDimension() && dimWithPos.getPos().toLong() == pos.toLong()) {
-					return true;
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.WORMHOLE.get() ? (lvl, pos, st, be) -> com.teamwizardry.refraction.api.MultipleBeamTile.tick(lvl, pos, st, (com.teamwizardry.refraction.api.MultipleBeamTile) be) : null;
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public void onRemove(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
+		if (!state.is(newState.getBlock())) {
+			wormholes.keySet().removeIf(color -> {
+				Set<DimWithPos> dimWithPosSet = wormholes.get(color);
+				for (DimWithPos dimWithPos : dimWithPosSet) {
+					if (dimWithPos.dim() == worldIn.dimension() && dimWithPos.pos().asLong() == pos.asLong()) {
+						return true;
+					}
 				}
-			}
-			return false;
-		});
-		super.breakBlock(worldIn, pos, state);
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public @Nonnull IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
-		return this.getStateFromMeta(meta).withProperty(FACING, facing);
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public @Nonnull IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta & 7));
-	}
-
-	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(FACING).getIndex();
-	}
-
-	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, FACING);
+				return false;
+			});
+		}
+		super.onRemove(state, worldIn, pos, newState, isMoving);
 	}
 
 }

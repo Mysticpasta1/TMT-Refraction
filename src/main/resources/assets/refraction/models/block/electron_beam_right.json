@@ -1,7 +1,7 @@
 {
   "__comment": "Designed by Wiresegal with BDcraft Cubik PRO 0.96 Beta - http://bdcraft.net",
   "textures": {
-    "texture": "refraction:blocks/exciter_light"
+    "texture": "refraction:block/exciter_light"
   },
   "elements": [
     {

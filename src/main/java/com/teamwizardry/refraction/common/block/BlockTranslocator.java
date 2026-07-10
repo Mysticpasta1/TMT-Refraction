@@ -1,193 +1,155 @@
 package com.teamwizardry.refraction.common.block;
 
 import com.google.common.collect.Lists;
-import com.teamwizardry.librarianlib.features.base.block.BlockMod;
-import com.teamwizardry.librarianlib.features.utilities.DimWithPos;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
-import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.DimWithPos;
 import com.teamwizardry.refraction.api.IOpticConnectable;
 import com.teamwizardry.refraction.api.PosUtils;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.common.effect.EffectDisperse;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
+import com.teamwizardry.refraction.common.tile.TileAXYZ;
 import com.teamwizardry.refraction.init.ModBlocks;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyBool;
-import net.minecraft.block.properties.PropertyDirection;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.awt.*;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * @author WireSegal
- *         Created at 10:33 PM on 10/31/16.
+ *
+ * <p>1.20.1 port: {@code BlockMod}->{@link Block}; {@code DIRECTION}/{@code CONNECTED} kept, with
+ * {@code CONNECTED} recomputed in {@link #updateShape} (no {@code getActualState}); AXYZ binding uses
+ * {@link DimWithPos} keyed by {@link Level#dimension()}; sound via {@link SoundSource}.</p>
  */
-public class BlockTranslocator extends BlockMod implements IOpticConnectable {
+public class BlockTranslocator extends Block implements IOpticConnectable {
 
-	public static final PropertyDirection DIRECTION = PropertyDirection.create("side");
-	public static final PropertyBool CONNECTED = PropertyBool.create("connected");
+	public static final DirectionProperty DIRECTION = BlockStateProperties.FACING;
+	public static final BooleanProperty CONNECTED = BooleanProperty.create("connected");
 
-	private static final AxisAlignedBB DOWN_AABB = new AxisAlignedBB(1 / 16.0, 0, 1 / 16.0, 15 / 16.0, 10 / 16.0, 15 / 16.0);
-	private static final AxisAlignedBB UP_AABB = new AxisAlignedBB(1 / 16.0, 6 / 16.0, 1 / 16.0, 15 / 16.0, 1, 15 / 16.0);
-	private static final AxisAlignedBB NORTH_AABB = new AxisAlignedBB(1 / 16.0, 1 / 16.0, 0, 15 / 16.0, 15 / 16.0, 10 / 16.0);
-	private static final AxisAlignedBB SOUTH_AABB = new AxisAlignedBB(1 / 16.0, 1 / 16.0, 6 / 16.0, 15 / 16.0, 15 / 16.0, 1);
-	private static final AxisAlignedBB WEST_AABB = new AxisAlignedBB(0, 1 / 16.0, 1 / 16.0, 10 / 16.0, 15 / 16.0, 15 / 16.0);
-	private static final AxisAlignedBB EAST_AABB = new AxisAlignedBB(6 / 16.0, 1 / 16.0, 1 / 16.0, 1, 15 / 16.0, 15 / 16.0);
+	private static final VoxelShape[] SHAPES = new VoxelShape[6];
+
+	static {
+		SHAPES[Direction.DOWN.ordinal()] = box(1, 0, 1, 15, 10, 15);
+		SHAPES[Direction.UP.ordinal()] = box(1, 6, 1, 15, 16, 15);
+		SHAPES[Direction.NORTH.ordinal()] = box(1, 1, 0, 15, 15, 10);
+		SHAPES[Direction.SOUTH.ordinal()] = box(1, 1, 6, 15, 15, 16);
+		SHAPES[Direction.WEST.ordinal()] = box(0, 1, 1, 10, 15, 15);
+		SHAPES[Direction.EAST.ordinal()] = box(6, 1, 1, 16, 15, 15);
+	}
 
 	public BlockTranslocator() {
-		super("translocator", Material.GLASS);
-		setHardness(1F);
-		setSoundType(SoundType.GLASS);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(1F).sound(SoundType.GLASS).noOcclusion());
+		registerDefaultState(defaultBlockState().setValue(DIRECTION, Direction.NORTH).setValue(CONNECTED, false));
+	}
+
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(DIRECTION, CONNECTED);
 	}
 
 	@Nonnull
 	@Override
-	public List<EnumFacing> getAvailableFacings(@Nonnull IBlockState state, @Nonnull IBlockAccess source, @Nonnull BlockPos pos, @Nonnull EnumFacing facing) {
+	public List<Direction> getAvailableFacings(@Nonnull BlockState state, @Nonnull BlockGetter source, @Nonnull BlockPos pos, @Nonnull Direction facing) {
 		if (facing != state.getValue(DIRECTION)) return Lists.newArrayList();
 		return Lists.newArrayList(state.getValue(DIRECTION).getOpposite());
 	}
 
-	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, DIRECTION, CONNECTED);
-	}
-
 	@SuppressWarnings("deprecation")
+	@Nonnull
 	@Override
-	public @Nonnull IBlockState getActualState(IBlockState state, IBlockAccess worldIn, BlockPos pos) {
-		IBlockState fiber = worldIn.getBlockState(pos.offset(state.getValue(DIRECTION).getOpposite()));
-		return state.withProperty(CONNECTED,
-				fiber.getBlock() instanceof BlockOpticFiber &&
-						fiber.getValue(BlockOpticFiber.FACING).contains(state.getValue(DIRECTION)));
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction, @Nonnull BlockState neighborState, @Nonnull LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+		Direction dir = state.getValue(DIRECTION);
+		BlockState fiber = level.getBlockState(pos.relative(dir.getOpposite()));
+		boolean connected = fiber.getBlock() instanceof BlockOpticFiber &&
+				fiber.getValue(BlockOpticFiber.FACING).contains(dir);
+		return state.setValue(CONNECTED, connected);
 	}
 
-	@SuppressWarnings("deprecation")
+	@Nonnull
 	@Override
-	public @Nonnull IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(DIRECTION, EnumFacing.VALUES[meta % EnumFacing.VALUES.length]);
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public @Nonnull AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-		switch (state.getValue(DIRECTION)) {
-			case DOWN:
-				return DOWN_AABB;
-			case UP:
-				return UP_AABB;
-			case NORTH:
-				return NORTH_AABB;
-			case SOUTH:
-				return SOUTH_AABB;
-			case WEST:
-				return WEST_AABB;
-			case EAST:
-				return EAST_AABB;
-			default:
-				return NULL_AABB;
-		}
+	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+		return SHAPES[state.getValue(DIRECTION).ordinal()];
 	}
 
 	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(DIRECTION).getIndex();
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
+	}
+
+	/**
+	 * The output face lands against the block you clicked, so clicking an AXYZ's side puts the
+	 * portal on it. {@code updateShape} only runs when a neighbour changes, so CONNECTED is seeded
+	 * here — otherwise a translocator placed against an existing fiber never shows its dongle.
+	 */
+	@Nullable
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		BlockState state = defaultBlockState().setValue(DIRECTION, context.getClickedFace().getOpposite());
+		return Block.updateFromNeighbourShapes(state, context.getLevel(), context.getClickedPos());
 	}
 
 	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
-	}
-
-	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
-	}
-
-	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.CUTOUT;
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public @Nonnull IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
-		return getDefaultState().withProperty(DIRECTION, facing.getOpposite());
-	}
-
-	@Override
-	public int damageDropped(IBlockState state) {
-		return 0;
-	}
-
-	@Override
-	public void handleFiberBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		IBlockState state = world.getBlockState(pos);
-		EnumFacing dir = state.getValue(BlockTranslocator.DIRECTION);
+	public void handleFiberBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		BlockState state = world.getBlockState(pos);
+		Direction dir = state.getValue(DIRECTION);
 		if (!beam.slope.equals(PosUtils.getVecFromFacing(dir)))
 			return;
 
-		// TODO
 		if (beam.effect instanceof EffectDisperse) {
-			IBlockState axyz = world.getBlockState(pos.offset(dir));
-			IBlockState check2 = world.getBlockState(pos.offset(dir, 2));
-			if (axyz.getBlock() == ModBlocks.AXYZ && check2.getBlock().isAir(check2, world, pos.offset(dir, 2))) {
-				DimWithPos key = new DimWithPos(world.provider.getDimension(), pos.offset(dir));
-				if (ModBlocks.AXYZ.mappedPositions.containsKey(key)) {
-					DimWithPos mapped = ModBlocks.AXYZ.mappedPositions.get(key);
-					DimWithPos newKey = new DimWithPos(world.provider.getDimension(), pos.offset(dir, 2));
-					ModBlocks.AXYZ.mappedPositions.remove(key);
-					ModBlocks.AXYZ.mappedPositions.put(newKey, mapped);
-				} else
-					ModBlocks.AXYZ.mappedPositions.put(new DimWithPos(world.provider.getDimension(), pos.offset(dir, 2)), key);
+			BlockState axyz = world.getBlockState(pos.relative(dir));
+			BlockState check2 = world.getBlockState(pos.relative(dir, 2));
+			if (axyz.getBlock() == ModBlocks.AXYZ.get() && check2.isAir()) {
+				BlockAXYZ generatorBlock = ModBlocks.AXYZ.get();
+				DimWithPos from = new DimWithPos(world, pos.relative(dir));
+				DimWithPos to = new DimWithPos(world, pos.relative(dir, 2));
+				// An already-bound generator keeps its far mouth and only walks further away; a fresh
+				// one leaves its mouth behind in the cell it is about to vacate.
+				DimWithPos mouth = generatorBlock.mappedPositions.getOrDefault(from, from);
 
-				world.playSound(null, pos.offset(dir, 2), SoundEvents.ENTITY_ENDERMEN_TELEPORT, SoundCategory.BLOCKS, 1f, 1f);
-				world.setBlockState(pos.offset(dir), Blocks.AIR.getDefaultState());
-				world.setBlockState(pos.offset(dir, 2), axyz);
+				world.playSound(null, pos.relative(dir, 2), SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, 1f, 1f);
+				world.setBlockAndUpdate(pos.relative(dir), Blocks.AIR.defaultBlockState());
+				world.setBlockAndUpdate(pos.relative(dir, 2), axyz);
+
+				// Recorded only once the generator has moved. Clearing its old cell fires
+				// BlockAXYZ.onRemove, which collapses every binding that touches that cell — and the
+				// mouth this push leaves behind sits in exactly that cell.
+				generatorBlock.mappedPositions.put(to, mouth);
+				generatorBlock.save(world);
+
+				// Persist the partner on the tile too, so the binding survives being carried by a
+				// Create contraption (which captures/restores the BlockEntity NBT through the move).
+				if (world.getBlockEntity(to.pos()) instanceof TileAXYZ tile) tile.setPartner(mouth);
 				return;
-			} else if (check2.getBlock() == ModBlocks.AXYZ) return;
+			} else if (check2.getBlock() == ModBlocks.AXYZ.get()) return;
 		}
 
-		if (!world.isAirBlock(pos.offset(dir))) {
-			Vec3d slope = beam.slope.normalize().scale(15.0 / 16.0);
+		if (!world.isEmptyBlock(pos.relative(dir))) {
+			Vec3 slope = beam.slope.normalize().scale(15.0 / 16.0);
 			beam.createSimilarBeam(PosUtils.getSideCenter(pos, dir).add(slope), PosUtils.getVecFromFacing(dir)).spawn();
 		} else beam.createSimilarBeam(PosUtils.getSideCenter(pos, dir), PosUtils.getVecFromFacing(dir)).spawn();
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return Objects.equals(type, "pickaxe") || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
-	}
-
-	@Nullable
-	@Override
-	@SuppressWarnings("NullableProblems")
-	public String getHarvestTool(@Nonnull IBlockState state) {
-		return "pickaxe";
 	}
 }

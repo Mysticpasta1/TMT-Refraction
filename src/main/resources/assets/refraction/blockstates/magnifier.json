@@ -1,14 +1,7 @@
 {
-  "forge_marker": 1,
-  "defaults": {
-    "custom": {
-      "flip-v": true
-    },
-    "model": "refraction:magnifier.obj",
-    "transform": "forge:default-block"
-  },
   "variants": {
-    "normal": [{}],
-    "inventory": [{}]
+    "": {
+      "model": "refraction:block/magnifier"
+    }
   }
 }

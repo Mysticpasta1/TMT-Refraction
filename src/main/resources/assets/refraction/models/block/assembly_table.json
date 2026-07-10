@@ -2,10 +2,10 @@
   "__comment": "Designed by Wiresegal with BDcraft Cubik PRO 0.96 Beta - http://bdcraft.net",
   "parent": "block/block",
   "textures": {
-    "assembly_side": "refraction:blocks/assembly_side",
-    "assembly_reflective": "refraction:blocks/assembly_reflective",
-    "assembly_faceup": "refraction:blocks/assembly_faceup",
-    "particle": "refraction:blocks/assembly_side"
+    "assembly_side": "refraction:block/assembly_side",
+    "assembly_reflective": "refraction:block/assembly_reflective",
+    "assembly_faceup": "refraction:block/assembly_faceup",
+    "particle": "refraction:block/assembly_side"
   },
   "elements": [
     {

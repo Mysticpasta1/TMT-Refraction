@@ -1,7 +1,7 @@
 {
   "variants": {
-    "normal": {
-      "model": "refraction:friction_drill"
+    "": {
+      "model": "refraction:block/friction_drill"
     }
   }
 }

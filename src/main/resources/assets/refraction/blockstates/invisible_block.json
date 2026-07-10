@@ -1,7 +1,7 @@
 {
-	"variants": {
-		"normal": [{
-			"model": "refraction:invisible_block"
-		}]
-	}
+  "variants": {
+    "": {
+      "model": "refraction:block/invisible_block"
+    }
+  }
 }

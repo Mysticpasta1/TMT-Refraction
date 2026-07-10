@@ -6,6 +6,7 @@
   "title": "refraction.book.items.screw.title",
   "description": "refraction.book.items.screw.desc",
   "content": [
+    "refraction.book.items.screw.content7",
     "refraction.book.items.screw.content1",
     {
       "type": "recipe",
@@ -14,7 +15,6 @@
     "refraction.book.items.screw.content2",
     "refraction.book.items.screw.content4",
     "refraction.book.items.screw.content5",
-    "refraction.book.items.screw.content6",
-    "refraction.book.items.screw.content7"
+    "refraction.book.items.screw.content6"
   ]
 }

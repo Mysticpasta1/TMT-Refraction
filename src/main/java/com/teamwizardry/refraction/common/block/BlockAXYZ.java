@@ -1,391 +1,288 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.google.common.collect.Lists;
-import com.teamwizardry.librarianlib.features.base.block.BlockMod;
-import com.teamwizardry.librarianlib.features.base.block.ItemModBlock;
-import com.teamwizardry.librarianlib.features.network.PacketHandler;
-import com.teamwizardry.librarianlib.features.utilities.DimWithPos;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
 import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.DimWithPos;
 import com.teamwizardry.refraction.api.IOpticConnectable;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
-import com.teamwizardry.refraction.common.network.PacketAXYZMarks;
 import com.teamwizardry.refraction.init.ModBlocks;
-import gnu.trove.map.hash.TObjectIntHashMap;
-import kotlin.Pair;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockPistonMoving;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyBool;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.resources.I18n;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
-import net.minecraft.item.ItemBlock;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTBase;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagString;
+import com.google.common.collect.Lists;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
-import net.minecraft.world.storage.WorldSavedData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.world.WorldEvent;
-import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.awt.*;
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * @author WireSegal
- *         Created at 9:34 PM on 11/12/16.
+ *
+ * <p>1.20.1 port: {@code BlockMod}->{@link Block}; connection props computed in {@link #updateShape}
+ * (no {@code getActualState}); {@code gnu.trove} maps -> {@link HashMap}; dimensions are
+ * {@link net.minecraft.resources.ResourceKey}s via {@link DimWithPos}; {@code WorldSavedData}->
+ * {@link SavedData} on the owning {@link ServerLevel}; piston moves ride Forge's
+ * {@code PistonEvent.Pre} instead of the 1.12 {@code Blocks.PISTON_EXTENSION} polling. The
+ * {@code PacketAXYZMarks} render is replaced by server-spawned end-rod particles. Random-name
+ * {@code ItemModBlock} dropped (plain BlockItem in ModItems).</p>
  */
-public class BlockAXYZ extends BlockMod implements ILightSink, IOpticConnectable {
+public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticConnectable {
 
-	public static final PropertyBool[] PROPS = new PropertyBool[]{
-			PropertyBool.create("down"),
-			PropertyBool.create("up"),
-			PropertyBool.create("north"),
-			PropertyBool.create("south"),
-			PropertyBool.create("west"),
-			PropertyBool.create("east")
+	public static final BooleanProperty[] PROPS = new BooleanProperty[]{
+			BooleanProperty.create("down"),
+			BooleanProperty.create("up"),
+			BooleanProperty.create("north"),
+			BooleanProperty.create("south"),
+			BooleanProperty.create("west"),
+			BooleanProperty.create("east")
 	};
+
 	// Bindings
 	public final Map<DimWithPos, DimWithPos> mappedPositions = new HashMap<>();
-	private final Set<DimWithPos> removeQueue = new HashSet<>();
-	private final Set<DimWithPos> checkedCoords = new HashSet<>();
-	private final TObjectIntHashMap<DimWithPos> coordsToCheck = new TObjectIntHashMap<>(10, 0.5F, -1);
-	private final AxisAlignedBB AABB = new AxisAlignedBB(3 / 16.0, 3 / 16.0, 3 / 16.0, 13 / 16.0, 13 / 16.0, 13 / 16.0);
-	private boolean harvesting = false;
+	private static final VoxelShape SHAPE = box(3, 3, 3, 13, 13, 13);
 
 	public BlockAXYZ() {
-		super("axyz", Material.GOURD);
-		setHardness(2F);
-		setResistance(10F);
-		setSoundType(SoundType.METAL);
-
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(2F, 10F).sound(SoundType.METAL));
+		BlockState def = defaultBlockState();
+		for (BooleanProperty prop : PROPS) def = def.setValue(prop, false);
+		registerDefaultState(def);
 		MinecraftForge.EVENT_BUS.register(this);
 	}
 
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(PROPS);
+	}
+
+	@Nullable
+	@Override
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new com.teamwizardry.refraction.common.tile.TileAXYZ(pos, state);
+	}
+
+	@Nullable
+	@Override
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		// The binding lives in the tile's NBT; no per-tick work is needed here.
+		return null;
+	}
+
+	/**
+	 * Seeds the six connection flags from the neighbourhood. {@code updateShape} only fires when a
+	 * neighbour changes, so without this an AXYZ placed against an existing fiber never draws its
+	 * dongle (1.12 recomputed the flags every frame in {@code getActualState}).
+	 */
+	@Nullable
+	@Override
+	public BlockState getStateForPlacement(@Nonnull net.minecraft.world.item.context.BlockPlaceContext context) {
+		return Block.updateFromNeighbourShapes(defaultBlockState(), context.getLevel(), context.getClickedPos());
+	}
+
+	@SuppressWarnings("deprecation")
+	@Nonnull
+	@Override
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction, @Nonnull BlockState neighborState, @Nonnull LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+		boolean connected = neighborState.getBlock() instanceof BlockOpticFiber &&
+				neighborState.getValue(BlockOpticFiber.FACING).contains(direction.getOpposite());
+		return state.setValue(PROPS[direction.ordinal()], connected);
+	}
+
+	@Nonnull
+	@Override
+	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+		return SHAPE;
+	}
+
+	@Override
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
+	}
+
+	/**
+	 * A broken (not moved) relay drops its binding, in both directions: the pair is meaningless once
+	 * either end is gone. {@code isMoving} is set while a piston carries the block, and that case is
+	 * handled by {@link #onPistonMove}.
+	 */
 	@SuppressWarnings("deprecation")
 	@Override
-	public IBlockState getActualState(IBlockState state, IBlockAccess worldIn, BlockPos pos) {
-		for (int i = 0; i < PROPS.length; i++) {
-			EnumFacing facing = EnumFacing.VALUES[i];
-			IBlockState fiber = worldIn.getBlockState(pos.offset(facing));
-			state = state.withProperty(PROPS[i], fiber.getBlock() instanceof BlockOpticFiber &&
-					fiber.getValue(BlockOpticFiber.FACING).contains(facing.getOpposite()));
+	public void onRemove(@Nonnull BlockState state, @Nonnull Level world, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
+		if (!world.isClientSide && !isMoving && !state.is(newState.getBlock())) {
+			DimWithPos key = new DimWithPos(world, pos);
+			boolean changed = mappedPositions.remove(key) != null;
+			changed |= mappedPositions.values().removeIf(key::equals);
+			if (changed) save(world);
 		}
-		return state;
+		super.onRemove(state, world, pos, newState, isMoving);
 	}
 
-	@Override
-	public int getMetaFromState(IBlockState state) {
-		return 0;
-	}
-
-	@Override
-	protected BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, PROPS);
-	}
-
-	@Override
-	@SideOnly(Side.CLIENT)
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
-	}
-
-	@Override
-	public void onBlockHarvested(World worldIn, BlockPos pos, IBlockState state, EntityPlayer player) {
-		if (player.isCreative()) return;
-		harvesting = true;
-		dropBlockAsItem(worldIn, pos, state, 0);
-		harvesting = false;
-	}
-
-	@Override
-	public int quantityDropped(IBlockState state, int fortune, @Nonnull Random random) {
-		return harvesting ? 1 : 0;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullBlock(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public @Nonnull AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-		return AABB;
-	}
-
-	@Override
-	public void breakBlock(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull IBlockState state) {
-		if (!world.isRemote)
-			mapCoords(world.provider.getDimension(), pos, 2);
-	}
-
-	private void mapCoords(int world, BlockPos pos, int time) {
-		coordsToCheck.put(new DimWithPos(world, pos), time);
-	}
-
-	private void decrCoords(DimWithPos key) {
-		int time = getTimeInCoords(key);
-
-		if (time <= 0) removeQueue.add(key);
-		else coordsToCheck.adjustValue(key, -1);
-	}
-
-	private int getTimeInCoords(DimWithPos key) {
-		return coordsToCheck.get(key);
-	}
-
-	private Block getBlockAt(DimWithPos key) {
-		return getStateAt(key).getBlock();
-	}
-
-	private IBlockState getStateAt(DimWithPos key) {
-		MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
-		if (server == null)
-			return Blocks.AIR.getDefaultState();
-		return server.getWorld(key.getDim()).getBlockState(key.getPos());
-	}
-
+	/**
+	 * Quantum entanglement: a piston shoves the generator and its bound wormhole mouth travels with
+	 * it, so the pair keeps its separation and the generator acts as a cursor for the far end.
+	 * (A translocator's dispersion push moves the generator <em>alone</em>, which is what pulls the
+	 * two ends apart in the first place — see {@link BlockTranslocator#handleFiberBeam}.)
+	 *
+	 * <p>Vanilla moves the block itself. The 1.12 original hand-placed it out of a
+	 * {@code MOVING_PISTON} check, which in 1.20 races the piston's own two-tick move and dropped
+	 * the generator as an item instead of pushing it. Runs on {@code Pre} because the structure
+	 * resolver reads the world, and by {@code Post} the blocks have left the positions it reports.</p>
+	 */
 	@SubscribeEvent
-	public void onWorldLoad(WorldEvent.Load event) {
-		if (!event.getWorld().isRemote)
-			WorldData.get(event.getWorld());
-	}
+	public void onPistonMove(net.minecraftforge.event.level.PistonEvent.Pre event) {
+		if (mappedPositions.isEmpty() || !(event.getLevel() instanceof ServerLevel level)) return;
+		net.minecraft.world.level.block.piston.PistonStructureResolver resolver = event.getStructureHelper();
+		if (resolver == null || !resolver.resolve()) return;
 
-	@SubscribeEvent
-	public void onWorldUnload(WorldEvent.Unload event) {
-		if (!event.getWorld().isRemote)
-			WorldData.get(event.getWorld()).markDirty();
-	}
+		boolean changed = false;
+		for (BlockPos p : resolver.getToDestroy()) {
+			DimWithPos gone = new DimWithPos(level, p);
+			changed |= mappedPositions.remove(gone) != null;
+			changed |= mappedPositions.values().removeIf(gone::equals);
+		}
+		List<BlockPos> pushed = resolver.getToPush();
+		if (!pushed.isEmpty()) {
+			Direction move = event.getPistonMoveType().isExtend ? event.getDirection() : event.getDirection().getOpposite();
+			Set<DimWithPos> moving = new HashSet<>();
+			for (BlockPos p : pushed) moving.add(new DimWithPos(level, p));
 
-	@SubscribeEvent
-	public void tickEnd(TickEvent event) {
-		if (event.type == TickEvent.Type.SERVER && event.phase == TickEvent.Phase.END) {
-			for (DimWithPos s : coordsToCheck.keySet()) {
-				decrCoords(s);
-				if (checkedCoords.contains(s))
-					continue;
-
-				Block block = getBlockAt(s);
-				if (block == Blocks.PISTON_EXTENSION) {
-					IBlockState state = getStateAt(s);
-					EnumFacing dir = state.getValue(BlockPistonMoving.FACING);
-
-					MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
-
-					if (server != null && getTimeInCoords(s) == 0) {
-						DimWithPos newPos;
-
-						int worldId = s.getDim(), x = s.getPos().getX(), y = s.getPos().getY(), z = s.getPos().getZ();
-						BlockPos pos = s.getPos();
-						World world = server.getWorld(worldId);
-						if (world.isAirBlock(pos.offset(dir)))
-							world.setBlockState(pos.offset(dir), ModBlocks.AXYZ.getDefaultState());
-						else if (!world.isRemote) {
-							ItemStack stack = new ItemStack(ModBlocks.AXYZ);
-							world.spawnEntity(new EntityItem(world, x + dir.getXOffset(), y + dir.getYOffset(), z + dir.getZOffset(), stack));
-						}
-						checkedCoords.add(s);
-						newPos = new DimWithPos(world.provider.getDimension(), pos.offset(dir));
-
-						if (mappedPositions.containsKey(s)) {
-							DimWithPos dPos = mappedPositions.get(s);
-							worldId = dPos.getDim();
-							BlockPos pos2 = dPos.getPos();
-							world = server.getWorld(worldId);
-
-
-							mappedPositions.remove(s);
-							mappedPositions.put(newPos, new DimWithPos(world.provider.getDimension(), pos2.offset(dir)));
-							save(world);
-						}
-					}
-				} else removeQueue.add(s);
-			}
-
-			for (DimWithPos s : removeQueue) {
-				coordsToCheck.remove(s);
-				checkedCoords.remove(s);
-				mappedPositions.remove(s);
-			}
-			removeQueue.clear();
-
-			HashMap<Integer, List<Pair<BlockPos, BlockPos>>> map = new HashMap<>();
-			for (Map.Entry<DimWithPos, DimWithPos> s : mappedPositions.entrySet()) {
-				int dim = s.getKey().getDim();
-				if (!map.containsKey(dim)) map.put(dim, Lists.newArrayList());
-
-				map.get(dim).add(new Pair<>(s.getValue().getPos(), s.getKey().getPos()));
-			}
-
-			for (Integer dim : map.keySet()) {
-				List<Pair<BlockPos, BlockPos>> l = map.get(dim);
-				BlockPos[] arr1 = new BlockPos[l.size()];
-				BlockPos[] arr2 = new BlockPos[l.size()];
-				for (int i = 0; i < arr1.length; i++) {
-					arr1[i] = l.get(i).getFirst();
-					arr2[i] = l.get(i).getSecond();
+			Map<DimWithPos, DimWithPos> shifted = new HashMap<>();
+			for (Map.Entry<DimWithPos, DimWithPos> e : mappedPositions.entrySet()) {
+				DimWithPos generator = e.getKey(), mouth = e.getValue();
+				if (moving.contains(generator)) {
+					generator = new DimWithPos(level, generator.pos().relative(move));
+					mouth = new DimWithPos(mouth.dim(), mouth.pos().relative(move));
+					changed = true;
 				}
+				shifted.put(generator, mouth);
+			}
+			mappedPositions.clear();
+			mappedPositions.putAll(shifted);
+		}
+		if (changed) save(level);
+	}
 
-				PacketHandler.NETWORK.sendToAll(new PacketAXYZMarks(arr1, arr2, dim));
+	@SubscribeEvent
+	public void onWorldLoad(LevelEvent.Load event) {
+		if (event.getLevel() instanceof ServerLevel serverLevel)
+			WorldData.get(serverLevel);
+	}
+
+	@SubscribeEvent
+	public void onWorldUnload(LevelEvent.Unload event) {
+		if (event.getLevel() instanceof ServerLevel serverLevel)
+			WorldData.get(serverLevel).setDirty();
+	}
+
+	@SubscribeEvent
+	public void tickEnd(TickEvent.ServerTickEvent event) {
+		if (event.phase != TickEvent.Phase.END) return;
+		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		if (server == null) return;
+
+		// Decorative binding marks: end-rod sparkles at every bound position pair (replaces the 1.12
+		// PacketAXYZMarks render; ServerLevel.sendParticles broadcasts to tracking clients).
+		if (server.getTickCount() % 20 == 0) {
+			for (java.util.Map.Entry<DimWithPos, DimWithPos> entry : new java.util.HashMap<>(mappedPositions).entrySet()) {
+				spawnMark(server, entry.getKey());
+				spawnMark(server, entry.getValue());
 			}
 		}
 	}
 
-	public void save(World world) {
-		WorldData data = WorldData.get(world);
-		if (data != null)
-			data.markDirty();
+	private void spawnMark(MinecraftServer server, DimWithPos p) {
+		ServerLevel world = server.getLevel(p.dim());
+		if (world != null && world.isLoaded(p.pos()))
+			world.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+					p.pos().getX() + 0.5, p.pos().getY() + 0.5, p.pos().getZ() + 0.5, 3, 0.3, 0.3, 0.3, 0.01);
+	}
+
+	public void save(Level world) {
+		if (world instanceof ServerLevel serverLevel)
+			WorldData.get(serverLevel).setDirty();
 	}
 
 	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
 		handleFiberBeam(world, pos, beam);
 		return true;
 	}
 
 	@Nonnull
 	@Override
-	public List<EnumFacing> getAvailableFacings(@Nonnull IBlockState state, @Nonnull IBlockAccess source, @Nonnull BlockPos pos, @Nonnull EnumFacing facing) {
-		return Lists.newArrayList(EnumFacing.VALUES);
+	public List<Direction> getAvailableFacings(@Nonnull BlockState state, @Nonnull BlockGetter source, @Nonnull BlockPos pos, @Nonnull Direction facing) {
+		return Lists.newArrayList(Direction.values());
 	}
 
 	@Override
-	public void handleFiberBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		int dim = world.provider.getDimension();
-		DimWithPos key = new DimWithPos(dim, pos);
+	public void handleFiberBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		DimWithPos key = new DimWithPos(world, pos);
 		if (mappedPositions.containsKey(key)) {
-			BlockPos mapPos = mappedPositions.get(key).getPos();
-			beam.createSimilarBeam(new Vec3d(mapPos).add(0.5, 0.5, 0.5), beam.slope).setEffect(beam.effect.copy().setPotency((int) (beam.getAlpha() / 1.05))).spawn();
+			BlockPos mapPos = mappedPositions.get(key).pos();
+			beam.createSimilarBeam(Vec3.atLowerCornerOf(mapPos).add(0.5, 0.5, 0.5), beam.slope)
+					.setEffect(beam.effect.copy().setPotency((int) (beam.getAlpha() / 1.05))).spawn();
 		}
 	}
 
-	@Nullable
-	@Override
-	public ItemBlock createItemForm() {
-
-		return new ItemModBlock(this) {
-
-			private int RAND_NAMES = 0;
-			private Random rand = new Random();
-			private long prevTime = 0x80000000L;
-			private int curRand = -1;
-
-			@Nonnull
-			@Override
-			public String getUnlocalizedNameInefficiently(@Nonnull ItemStack par1ItemStack) {
-				if (par1ItemStack.getItemDamage() == 0 && FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
-					if (RAND_NAMES == 0)
-						for (RAND_NAMES = 0; I18n.hasKey(super.getUnlocalizedNameInefficiently(par1ItemStack) + "." + (RAND_NAMES + 1) + ".name"); RAND_NAMES++)
-							;
-
-					StackTraceElement stackTrace[] = (new Throwable()).getStackTrace();
-					if ("net.minecraft.item.Item".equals(stackTrace[1].getClassName())) {
-						long curTime = System.currentTimeMillis();
-						if (curTime - prevTime > 1000L || curRand == -1)
-							curRand = rand.nextInt(RAND_NAMES);
-						prevTime = curTime;
-						return super.getUnlocalizedNameInefficiently(par1ItemStack) + "." + curRand;
-					}
-				}
-				return super.getUnlocalizedNameInefficiently(par1ItemStack);
-			}
-		};
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return Objects.equals(type, "pickaxe") || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
-	}
-
-	@Nullable
-	@Override
-	@SuppressWarnings("NullableProblems")
-	public String getHarvestTool(@Nonnull IBlockState state) {
-		return "pickaxe";
-	}
-
-	public static class WorldData extends WorldSavedData {
+	public static class WorldData extends SavedData {
 
 		private static final String ID = Constants.MOD_ID + "-LaserRelayPairs";
 
-		public WorldData(String id) {
-			super(id);
+		public static WorldData get(ServerLevel level) {
+			return level.getServer().overworld().getDataStorage().computeIfAbsent(
+					WorldData::load, WorldData::new, ID);
 		}
 
-		public static WorldData get(World world) {
-			if (world.getMapStorage() == null)
-				return null;
-
-			WorldData data = (WorldData) world.getMapStorage().getOrLoadData(WorldData.class, ID);
-
-			if (data == null) {
-				data = new WorldData(ID);
-				data.markDirty();
-				world.getMapStorage().setData(ID, data);
+		public static WorldData load(CompoundTag tag) {
+			WorldData data = new WorldData();
+			ModBlocks.AXYZ.get().mappedPositions.clear();
+			for (String key : tag.getAllKeys()) {
+				if (tag.getTagType(key) == Tag.TAG_STRING) {
+					String value = tag.getString(key);
+					ModBlocks.AXYZ.get().mappedPositions.put(DimWithPos.fromString(key), DimWithPos.fromString(value));
+				}
 			}
 			return data;
 		}
 
-		@Override
-		public void readFromNBT(@Nonnull NBTTagCompound nbttagcompound) {
-			ModBlocks.AXYZ.mappedPositions.clear();
-
-			Collection<String> tags = nbttagcompound.getKeySet();
-			for (String key : tags) {
-				NBTBase tag = nbttagcompound.getTag(key);
-				if (tag instanceof NBTTagString) {
-					String value = ((NBTTagString) tag).getString();
-					DimWithPos dimWithPos = DimWithPos.fromString(key);
-					World world = FMLCommonHandler.instance().getMinecraftServerInstance().getWorld(dimWithPos.getDim());
-					if (world.getBlockState(dimWithPos.getPos()).getBlock() == ModBlocks.AXYZ)
-						ModBlocks.AXYZ.mappedPositions.put(DimWithPos.fromString(key), DimWithPos.fromString(value));
-				}
-			}
-		}
-
 		@Nonnull
 		@Override
-		public NBTTagCompound writeToNBT(@Nonnull NBTTagCompound nbttagcompound) {
-			for (DimWithPos s : ModBlocks.AXYZ.mappedPositions.keySet())
-				nbttagcompound.setString(s.toString(), ModBlocks.AXYZ.mappedPositions.get(s).toString());
-			return nbttagcompound;
+		public CompoundTag save(@Nonnull CompoundTag tag) {
+			for (Map.Entry<DimWithPos, DimWithPos> e : ModBlocks.AXYZ.get().mappedPositions.entrySet())
+				tag.putString(e.getKey().toString(), e.getValue().toString());
+			return tag;
 		}
 	}
 }

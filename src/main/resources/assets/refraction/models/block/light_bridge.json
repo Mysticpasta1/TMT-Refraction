@@ -1,22 +1,42 @@
 {
   "ambientocclusion": false,
   "textures": {
-    "particle": "refraction:blocks/light_bridge",
-    "texture": "refraction:blocks/light_bridge"
+    "particle": "refraction:block/light_bridge",
+    "texture": "refraction:block/light_bridge"
   },
   "elements": [
     {
-      "from": [0, 8, 0],
-      "to": [16, 8, 16],
+      "from": [
+        0,
+        8,
+        0
+      ],
+      "to": [
+        16,
+        8,
+        16
+      ],
       "shade": false,
       "faces": {
         "up": {
-          "uv": [0, 0, 16, 16],
-          "texture": "#texture"
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#texture",
+          "tintindex": 0
         },
         "down": {
-          "uv": [0, 0, 16, 16],
-          "texture": "#texture"
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#texture",
+          "tintindex": 0
         }
       }
     }

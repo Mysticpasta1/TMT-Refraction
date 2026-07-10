@@ -1,95 +1,225 @@
 plugins {
-    id 'net.minecraftforge.gradle' version '5.+'
-    id 'wtf.gofancy.fancygradle' version '1.1.2-5'
-    id 'org.jetbrains.gradle.plugin.idea-ext' version '1.1.7'
-    id 'org.jetbrains.kotlin.jvm' version "1.9.0"
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
-version = "$mod_version.$patch_version"
-group = "com.teamwizardry"
-archivesBaseName = "refraction-$mc_version"
+version = "${mod_version}"
+group = "${mod_group_id}"
 
-sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = compileJava.targetCompatibility = '1.8'
+base {
+    archivesName = "refraction-${minecraft_version}"
+}
 
-sourceCompatibility = targetCompatibility = 1.8
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+            property 'forge.enabledGameTestNamespaces', mod_id
+
+            // PRIME render offload: run the client on the dedicated NVIDIA GPU instead of the
+            // Intel iGPU (Linux hybrid-graphics laptop, proprietary driver).
+            environment '__NV_PRIME_RENDER_OFFLOAD', '1'
+            environment '__GLX_VENDOR_LIBRARY_NAME', 'nvidia'
+            environment '__VK_LAYER_NV_optimus', 'NVIDIA_only'
+        }
+
+        server {
+            property 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
+        }
+
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// Every repository below is content-filtered. Without filters Gradle probes each repo in
+// declaration order for every coordinate, so a single dependency costs one network HEAD per
+// repo it misses -- and a flaky host (tterrag) gets disabled mid-resolution, taking unrelated
+// coordinates down with it.
+repositories {
+    mavenCentral()
+
+    // Note: plain content filters, not exclusiveContent. fg.deobf() rewrites these coordinates
+    // into <version>_mapped_<channel>_<mcver> and serves them from a repo ForgeGradle injects,
+    // so pinning the group exclusively to the remote repo breaks resolution of the mapped jars.
+    maven {
+        url "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
+
+    maven {
+        // Tinkers' Construct, Mantle, Mekanism, Patchouli
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
+
+    maven {
+        // Create, Ponder, Flywheel
+        name = "Create"
+        url = "https://maven.createmod.net"
+        content {
+            includeGroup "com.simibubi.create"
+            includeGroup "net.createmod"
+            includeGroupByRegex "dev\\.engine_room.*"
+        }
+    }
+
+    maven {
+        // Botania & JEI
+        name = "BlameJared"
+        url = "https://maven.blamejared.com/"
+        content {
+            includeGroup "mezz.jei"
+            includeGroup "vazkii.botania"
+            includeGroup "vazkii.patchouli"
+        }
+    }
+
+    maven {
+        name = "Progwml6's maven"
+        url = "https://dvs1.progwml6.com/files/maven/"
+        content { includeGroup "mezz.jei" }
+    }
+
+    maven {
+        // Registrate (used by Create)
+        name = "tterrag"
+        url = "https://maven.tterrag.com/"
+        content { includeGroup "com.tterrag.registrate" }
+    }
+
+    maven {
+        // FTB Chunks, FTB Teams, FTB Library
+        name = "FTB"
+        url = "https://maven.ftb.dev/releases"
+        content { includeGroup "dev.ftb.mods" }
+    }
+
+    maven {
+        // Architectury API — a mandatory runtime dependency of FTB Chunks
+        name = "Architectury"
+        url = "https://maven.architectury.dev/"
+        content { includeGroup "dev.architectury" }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+
+    //Colorful Lighting & Embeddium
+    compileOnly(fg.deobf("curse.maven:colorful-lighting-sodium-compat-1373023:8373875"))
+    runtimeOnly(fg.deobf("curse.maven:colorful-lighting-sodium-compat-1373023:8373875"))
+    compileOnly(fg.deobf("curse.maven:embeddium-908741:5681725"))
+    runtimeOnly(fg.deobf("curse.maven:embeddium-908741:5681725"))
+
+    //JEI
+    compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"))
+    compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"))
+    runtimeOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}"))
+
+    //Mixin annotation processor
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Create
+    compileOnly(fg.deobf("com.simibubi.create:create-${minecraft_version}:${create_version}:slim")) { transitive = false }
+    runtimeOnly(fg.deobf("com.simibubi.create:create-${minecraft_version}:${create_version}:all")) { transitive = false }
+
+    // Mekanism
+    compileOnly(fg.deobf("maven.modrinth:mekanism:${mekanism_version}"))
+    runtimeOnly(fg.deobf("maven.modrinth:mekanism:${mekanism_version}"))
+
+    // Tinkers' Construct + Mantle
+    compileOnly(fg.deobf("maven.modrinth:tinkers-construct:${tinkers_version}"))
+    runtimeOnly(fg.deobf("maven.modrinth:tinkers-construct:${tinkers_version}"))
+    compileOnly(fg.deobf("maven.modrinth:mantle:${mantle_version}"))
+    runtimeOnly(fg.deobf("maven.modrinth:mantle:${mantle_version}"))
+
+    // Botania. Patchouli and Curios are mandatory dependencies of the full jar, so the run configs
+    // need both or Botania aborts mod loading.
+    compileOnly(fg.deobf("vazkii.botania:Botania:${botania_version}:api"))
+    runtimeOnly(fg.deobf("vazkii.botania:Botania:${botania_version}"))
+    runtimeOnly(fg.deobf("maven.modrinth:patchouli:${patchouli_version}"))
+    runtimeOnly(fg.deobf("maven.modrinth:curios:${curios_version}"))
+
+    // FTB Chunks. The claim lookup needs ftb-chunks (ClaimedChunk) plus ftb-teams (Team) and
+    // ftb-library (ChunkDimPos); Architectury is only a runtime requirement of FTB Chunks itself.
+    compileOnly(fg.deobf("dev.ftb.mods:ftb-chunks-forge:${ftb_chunks_version}")) { transitive = false }
+    compileOnly(fg.deobf("dev.ftb.mods:ftb-teams-forge:${ftb_teams_version}")) { transitive = false }
+    compileOnly(fg.deobf("dev.ftb.mods:ftb-library-forge:${ftb_library_version}")) { transitive = false }
+    runtimeOnly(fg.deobf("dev.ftb.mods:ftb-chunks-forge:${ftb_chunks_version}")) { transitive = false }
+    runtimeOnly(fg.deobf("dev.ftb.mods:ftb-teams-forge:${ftb_teams_version}")) { transitive = false }
+    runtimeOnly(fg.deobf("dev.ftb.mods:ftb-library-forge:${ftb_library_version}")) { transitive = false }
+    runtimeOnly(fg.deobf("dev.architectury:architectury-forge:${architectury_version}")) { transitive = false }
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties
+    }
+}
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-fancyGradle {
-    patches {
-        coremods
-    }
-}
-
-minecraft {
-    mappings channel: 'stable', version: '39-1.12'
-
-    runs {
-        client {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-            environment 'MC_VERSION', '1.12.2'
-        }
-
-        server {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-            environment 'MC_VERSION', '1.12.2'
-        }
-    }
-}
-
-repositories {
-    mavenCentral()
-    maven { url = "https://maven.bluexin.be/repository/snapshots/" }
-    maven { url = "https://dvs1.progwml6.com/files/maven" }
-    maven { url = "https://maven.tterrag.com/" }
-    maven { url = "https://maven.blamejared.com" }
-    maven { url = 'https://maven.mcmoddev.com' }
-    maven { url = "https://mvnrepository.com/artifact/org.jetbrains/annotations" }
-    maven {
-        url "https://cursemaven.com"
-        content {
-            includeGroup "curse.maven"
-        }
-    }
-    mavenLocal()
-}
-
-dependencies {
-    minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
-
-    implementation 'org.jetbrains:annotations:16.0.2'
-    implementation fg.deobf("com.teamwizardry.librarianlib:librarianlib-1.12.2:$liblib_version-SNAPSHOT:deobf")
-    compileOnly "mezz.jei:jei_1.12.2:$jei_version:api"
-    implementation fg.deobf("curse.maven:forgelin-continuous-456403:4635770")
-    implementation fg.deobf("curse.maven:shadowfacts-forgelin-248453:2785465")
-    implementation fg.deobf("CraftTweaker2:CraftTweaker2-MC1120-Main:1.12-$ct_version")
-    runtimeOnly fg.deobf("CraftTweaker2:CraftTweaker2-MC1120-Main:1.12-$ct_version")
-    implementation fg.deobf("CraftTweaker2:CraftTweaker2-API:$ct_version")
-    runtimeOnly fg.deobf("CraftTweaker2:CraftTweaker2-API:$ct_version")
-    implementation fg.deobf("CraftTweaker2:ZenScript:$ct_version")
-    runtimeOnly fg.deobf("CraftTweaker2:ZenScript:$ct_version")
-    implementation fg.deobf("net.darkhax.tesla:Tesla-1.12.2:$tesla_version")
-    runtimeOnly "mezz.jei:jei_1.12.2:$jei_version"
-}
-
 jar {
+    // No Implementation-Timestamp: a build-time date makes the manifest differ on every run,
+    // so jar (and therefore reobfJar) can never be UP-TO-DATE or served from the build cache.
     manifest {
         attributes([
-                "Specification-Title": "refraction",
-                "Specification-Vendor": "Mysticpasta1",
-                "Specification-Version": "1", // We are version 1 of ourselves
-                "Implementation-Title": project.name,
-                "Implementation-Version": "${version}",
-                "Implementation-Vendor" :"Mysticpasta1",
-                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+                "Specification-Title"   : mod_id,
+                "Specification-Vendor"  : mod_authors,
+                "Specification-Version" : "1",
+                "Implementation-Title"  : project.name,
+                "Implementation-Version": project.jar.archiveVersion,
+                "Implementation-Vendor" : mod_authors,
+                "MixinConfigs"          : "${mod_id}.mixins.json"
         ])
     }
 }
 
-jar.finalizedBy('reobfJar')
+tasks.named('jar', Jar).configure {
+    finalizedBy 'reobfJar'
+}

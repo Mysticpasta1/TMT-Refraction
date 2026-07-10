@@ -1,8 +1,8 @@
 {
   "__comment": "Copyright (c) InsomniaKitten 2016",
   "textures": {
-    "texture": "refraction:items/photon_cannon_base",
-    "overlay": "refraction:items/photon_cannon_overlay"
+    "texture": "refraction:item/photon_cannon_base",
+    "overlay": "refraction:item/photon_cannon_overlay"
   },
   "elements": [
     {

@@ -1,7 +1,7 @@
 {
   "type": "entry",
   "icon": {
-    "item": "refraction:book"
+    "item": "refraction:axyz"
   },
   "title": "refraction.book.blocks.axyz.title",
   "description": "refraction.book.blocks.axyz.desc",
@@ -11,10 +11,12 @@
     "refraction.book.blocks.axyz.content3",
     "refraction.book.blocks.axyz.content4",
     "refraction.book.blocks.axyz.content5",
+    "refraction.book.blocks.axyz.content6",
+    "refraction.book.blocks.axyz.content7",
     {
       "type": "picture",
       "picture": "refraction:textures/gui/tabletimages/wormhole.png",
-      "subtext": "Party Hard"
+      "subtext": "One mouth here, one mouth there"
     }
   ]
 }

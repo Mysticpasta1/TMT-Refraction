@@ -1,51 +1,56 @@
 package com.teamwizardry.refraction.common.item;
 
-import com.teamwizardry.librarianlib.features.base.item.IItemColorProvider;
-import com.teamwizardry.librarianlib.features.base.item.ItemMod;
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
-import com.teamwizardry.librarianlib.features.utilities.client.ColorUtils;
+import com.teamwizardry.refraction.api.ColorUtils;
 import com.teamwizardry.refraction.api.IAmmo;
-import kotlin.jvm.functions.Function2;
-import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.NonNullList;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import com.teamwizardry.refraction.api.RefractionTooltips;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.awt.*;
+import java.awt.Color;
+import java.util.List;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code ItemMod}->{@link Item}; {@code ItemNBTHelper}->{@link ItemStack#getOrCreateTag()};
+ * durability via {@link Item.Properties#durability}; the item colour handler (was
+ * {@code IItemColorProvider}) is registered client-side in {@code ClientSetup} using {@link #getColor}.</p>
  */
-public class ItemLightCartridge extends ItemMod implements IAmmo, IItemColorProvider {
+public class ItemLightCartridge extends Item implements IAmmo {
 
 	public ItemLightCartridge() {
-		super("light_cartridge");
-		setMaxStackSize(1);
-		setMaxDamage(1000);
+		super(new Item.Properties().stacksTo(1).durability(1000));
 	}
 
 	@Override
 	public boolean hasColor(@Nonnull ItemStack stack) {
-		return ItemNBTHelper.verifyExistence(stack, "color");
+		return stack.getOrCreateTag().contains("color");
 	}
 
 	@Override
 	public boolean drain(@Nonnull ItemStack stack, int amount, boolean simulate) {
-		if (stack.getItemDamage() + amount >= stack.getMaxDamage()) return false;
-		if (!simulate) stack.setItemDamage(amount + stack.getItemDamage());
+		if (stack.getDamageValue() + amount >= stack.getMaxDamage()) return false;
+		if (!simulate) stack.setDamageValue(amount + stack.getDamageValue());
 		return true;
 	}
 
 	@Override
 	public float remainingPercentage(@Nonnull ItemStack stack) {
-		return (stack.getMaxDamage() - stack.getItemDamage()) / (float) stack.getMaxDamage();
+		return (stack.getMaxDamage() - stack.getDamageValue()) / (float) stack.getMaxDamage();
+	}
+
+	@Override
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.colorLine(stack, tooltip);
 	}
 
 	public int getColor(@Nonnull ItemStack stack) {
-		Color c = new Color(ItemNBTHelper.getInt(stack, "color", 0xFFFFFF));
+		Color c = new Color(stack.getOrCreateTag().contains("color") ? stack.getOrCreateTag().getInt("color") : 0xFFFFFF);
 		float[] comps = c.getRGBComponents(null);
 		c = new Color(
 				(float) Math.max(comps[0] - 0.12, 0),
@@ -56,23 +61,6 @@ public class ItemLightCartridge extends ItemMod implements IAmmo, IItemColorProv
 
 	@Override
 	public int getInternalColor(@Nonnull ItemStack stack) {
-		return ItemNBTHelper.getInt(stack, "color", 0xFFFFFF);
-	}
-
-	@Override
-	@SideOnly(Side.CLIENT)
-	public void getSubItems(CreativeTabs tab, NonNullList<ItemStack> subItems) {
-		super.getSubItems(tab, subItems);
-		/*for (BlockFilter.EnumFilterType type : BlockFilter.EnumFilterType.values()) {
-			ItemStack stack = new ItemStack(itemIn);
-			ItemNBTHelper.setInt(stack, "color", type.color | 0xFF000000);
-			subItems.add(stack);
-		}*/
-	}
-
-	@Nullable
-	@Override
-	public Function2<ItemStack, Integer, Integer> getItemColorFunction() {
-		return (stack, tintIndex) -> (tintIndex == 1 ? getColor(stack) : 0xFFFFFF);
+		return stack.getOrCreateTag().contains("color") ? stack.getOrCreateTag().getInt("color") : 0xFFFFFF;
 	}
 }

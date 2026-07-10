@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "tag": "forge:glass"
+    }
+  },
+  "result": {
+    "item": "refraction:lens",
+    "count": 3
+  }
+}

@@ -1,33 +1,27 @@
 {
-  "forge_marker": 1,
-  "defaults": {
-    "custom": {
-      "flip-v": true
-    },
-    "model": "refraction:laser.obj",
-    "transform": "forge:default-block",
-    "uvlock": true
-  },
   "variants": {
-    "facing": {
-      "up": {
-        "x": 90
-      },
-      "down": {
-        "x": 270
-      },
-      "north": {
-        "y": 180
-      },
-      "south": {
-      },
-      "west": {
-        "y": 90
-      },
-      "east": {
-        "y": 270
-      }
+    "facing=down": {
+      "model": "refraction:block/laser",
+      "x": 270
     },
-    "inventory": [{}]
+    "facing=up": {
+      "model": "refraction:block/laser",
+      "x": 90
+    },
+    "facing=north": {
+      "model": "refraction:block/laser",
+      "y": 180
+    },
+    "facing=south": {
+      "model": "refraction:block/laser"
+    },
+    "facing=west": {
+      "model": "refraction:block/laser",
+      "y": 90
+    },
+    "facing=east": {
+      "model": "refraction:block/laser",
+      "y": 270
+    }
   }
 }

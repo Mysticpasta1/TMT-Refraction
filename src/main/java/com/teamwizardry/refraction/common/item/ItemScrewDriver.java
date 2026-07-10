@@ -1,90 +1,67 @@
 package com.teamwizardry.refraction.common.item;
 
-import com.teamwizardry.librarianlib.features.base.item.ItemMod;
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
 import com.teamwizardry.refraction.api.IPrecision;
-import net.minecraft.block.Block;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.*;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
 
-import static com.teamwizardry.refraction.api.IPrecision.Helper.*;
+import static com.teamwizardry.refraction.api.IPrecision.Helper.MODE_TAG;
+import static com.teamwizardry.refraction.api.IPrecision.Helper.getRotationIndex;
+import static com.teamwizardry.refraction.api.IPrecision.Helper.multipliers;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: {@code ItemMod}->{@link Item}; {@code onItemUse}->{@link #useOn};
+ * {@code onItemRightClick}->{@link #use}; the screwdriver tool-class harvesting hook is dropped (tool
+ * classes were removed in favour of tags). Mode index is stored in item NBT.</p>
  */
-public class ItemScrewDriver extends ItemMod {
-
-
-	public static final String SCREWDRIVER_TOOL_CLASS = "screwdriver";
-	public static final float EFFICIENCY_ON_PROPER_MATERIAL = 6;
+public class ItemScrewDriver extends Item {
 
 	public ItemScrewDriver() {
-		super("screw_driver");
-		setMaxStackSize(1);
-		setHarvestLevel(SCREWDRIVER_TOOL_CLASS, 3);
+		super(new Item.Properties().stacksTo(1));
 	}
 
 	@Nonnull
 	@Override
-	public EnumActionResult onItemUse(EntityPlayer player, World worldIn, BlockPos pos, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
-		ItemStack stack = player.getHeldItem(hand);
+	public InteractionResult useOn(UseOnContext context) {
+		Level worldIn = context.getLevel();
+		BlockState state = worldIn.getBlockState(context.getClickedPos());
+		Player player = context.getPlayer();
+		ItemStack stack = context.getItemInHand();
+		boolean sneaking = player != null && player.isShiftKeyDown();
 
-		IBlockState state = worldIn.getBlockState(pos);
-		Block block = state.getBlock();
-
-		if (!(block instanceof IPrecision) && block.isToolEffective(SCREWDRIVER_TOOL_CLASS, state) && player.isSneaking()) {
-			block.dropBlockAsItem(worldIn, pos, state, 0);
-			worldIn.setBlockToAir(pos);
-			worldIn.playSound(null, pos, SoundEvents.BLOCK_LEVER_CLICK, SoundCategory.PLAYERS, 1, 1);
-			return EnumActionResult.SUCCESS;
+		if (state.getBlock() instanceof IPrecision precision) {
+			precision.adjust(worldIn, context.getClickedPos(), stack, sneaking, context.getClickedFace());
+			return InteractionResult.SUCCESS;
 		}
-
-		if (block instanceof IPrecision) {
-			((IPrecision) block).adjust(worldIn, pos, stack, player.isSneaking(), facing);
-			return EnumActionResult.SUCCESS;
-		} else {
-			return changeRotationIndex(stack, player);
-		}
+		return changeRotationIndex(stack, sneaking);
 	}
 
 	@Nonnull
 	@Override
-	public ActionResult<ItemStack> onItemRightClick(World worldIn, EntityPlayer playerIn, @Nonnull EnumHand hand) {
-		ItemStack stack = playerIn.getHeldItem(hand);
-		return ActionResult.newResult(changeRotationIndex(stack, playerIn), stack);
+	public InteractionResultHolder<ItemStack> use(@Nonnull Level worldIn, Player playerIn, @Nonnull InteractionHand hand) {
+		ItemStack stack = playerIn.getItemInHand(hand);
+		changeRotationIndex(stack, playerIn.isShiftKeyDown());
+		return InteractionResultHolder.success(stack);
 	}
 
-	private EnumActionResult changeRotationIndex(ItemStack stack, EntityPlayer playerIn) {
+	private InteractionResult changeRotationIndex(ItemStack stack, boolean sneaking) {
 		int ori = getRotationIndex(stack);
-		int i = MathHelper.clamp(playerIn.isSneaking() ? ori - 1 : ori + 1, 0, multipliers.length - 1);
+		int i = Mth.clamp(sneaking ? ori - 1 : ori + 1, 0, multipliers.length - 1);
 
-		if (ori == i) return EnumActionResult.FAIL;
+		if (ori == i) return InteractionResult.FAIL;
 
-		ItemNBTHelper.setInt(stack, MODE_TAG, MathHelper.clamp(i, 0, i));
-		return EnumActionResult.SUCCESS;
-	}
-
-	@NotNull
-	@Override
-	public String getUnlocalizedNameInefficiently(@NotNull ItemStack stack) {
-		int i = getRotationIndex(stack);
-		return super.getUnlocalizedNameInefficiently(stack) + "." + i;
-	}
-
-	@Override
-	public float getDestroySpeed(ItemStack stack, IBlockState state) {
-		for (String type : getToolClasses(stack))
-			if (state.getBlock().isToolEffective(type, state))
-				return EFFICIENCY_ON_PROPER_MATERIAL;
-		return 1.0F;
+		stack.getOrCreateTag().putInt(MODE_TAG, i);
+		return InteractionResult.SUCCESS;
 	}
 }

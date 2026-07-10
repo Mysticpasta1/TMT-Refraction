@@ -1,57 +1,41 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.BlockMod;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.item.ItemBlock;
-import net.minecraft.util.EnumBlockRenderType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code getRenderType(INVISIBLE)}->{@link #getRenderShape}=={@link RenderShape#INVISIBLE};
+ * {@code isCollidable() == false}->empty {@link #getCollisionShape}; the BlockItem is intentionally
+ * <b>not</b> registered (this block has no item form).</p>
  */
-public class BlockInvisible extends BlockMod {
+public class BlockInvisible extends Block {
 
 	public BlockInvisible() {
-		super("invisible_block", Material.IRON);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).noOcclusion().noCollission());
 	}
 
+	@Nonnull
 	@Override
-	public boolean isCollidable() {
-		return false;
+	public RenderShape getRenderShape(@Nonnull BlockState state) {
+		return RenderShape.INVISIBLE;
 	}
 
-	@Nullable
+	@Nonnull
 	@Override
-	public ItemBlock createItemForm() {
-		return null;
-	}
-
-	@Override
-	public int getLightOpacity(IBlockState state, IBlockAccess world, BlockPos pos) {
-		return 0;
-	}
-
-	@Override
-	@Deprecated
-	public @Nonnull
-	EnumBlockRenderType getRenderType(IBlockState state) {
-		return EnumBlockRenderType.INVISIBLE;
-	}
-
-	@Override
-	@Deprecated
-	public boolean isFullBlock(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@Deprecated
-	public boolean isOpaqueCube(IBlockState state) {
-		return false;
+	public VoxelShape getCollisionShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+		return Shapes.empty();
 	}
 }

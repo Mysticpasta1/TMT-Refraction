@@ -1,17 +1,23 @@
 package com.teamwizardry.refraction.api;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.eventbus.api.Event;
 
+/**
+ * Fired when the assembly table finishes crafting.
+ *
+ * <p>1.20.1: {@code World}->{@link Level}, {@code ItemStack}/{@code BlockPos} moved packages, and the
+ * event base class is now {@code net.minecraftforge.eventbus.api.Event}.</p>
+ */
 public class EventAssemblyTableCraft extends Event {
 
 	private final ItemStack output;
-	private final World world;
+	private final Level world;
 	private final BlockPos pos;
 
-	public EventAssemblyTableCraft(World world, BlockPos pos, ItemStack output) {
+	public EventAssemblyTableCraft(Level world, BlockPos pos, ItemStack output) {
 		this.output = output;
 		this.world = world;
 		this.pos = pos;
@@ -21,7 +27,7 @@ public class EventAssemblyTableCraft extends Event {
 		return output;
 	}
 
-	public World getWorld() {
+	public Level getWorld() {
 		return world;
 	}
 

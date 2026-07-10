@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "color=white": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=red": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=orange": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=yellow": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=green": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=cyan": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=blue": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=purple": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=magenta": {
+      "model": "refraction:block/invisible_block"
+    },
+    "color=pink": {
+      "model": "refraction:block/invisible_block"
+    }
+  }
+}

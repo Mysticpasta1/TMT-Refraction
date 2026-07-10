@@ -1,74 +1,80 @@
 package com.teamwizardry.refraction.init.recipies;
 
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
 import com.teamwizardry.refraction.init.ModItems;
-import net.minecraft.inventory.InventoryCrafting;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.IRecipe;
-import net.minecraft.util.NonNullList;
-import net.minecraft.world.World;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.registries.IForgeRegistryEntry;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
-import javax.annotation.Nullable;
+public class RecipeScrewDriver extends CustomRecipe {
 
-/**
- * Created by Saad on 6/13/2016.
- */
-public class RecipeScrewDriver extends IForgeRegistryEntry.Impl<IRecipe> implements IRecipe {
+	public static final RecipeSerializer<RecipeScrewDriver> SERIALIZER = new SimpleCraftingRecipeSerializer<>(RecipeScrewDriver::new);
+
+	public RecipeScrewDriver(ResourceLocation id, CraftingBookCategory category) {
+		super(id, category);
+	}
 
 	@Override
-	public boolean matches(InventoryCrafting inv, World worldIn) {
-		boolean foundBaseItem = false;
-
-		for (int i = 0; i < inv.getSizeInventory(); i++) {
-			ItemStack stack = inv.getStackInSlot(i);
-			if (!stack.isEmpty()) {
-				if (stack.getItem() == ModItems.SCREW_DRIVER) {
-					foundBaseItem = true;
-					break;
-				}
+	public boolean matches(CraftingContainer inv, Level worldIn) {
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (!stack.isEmpty() && stack.getItem() == ModItems.SCREW_DRIVER.get()) {
+				return true;
 			}
 		}
-		return foundBaseItem;
+		return false;
 	}
 
-	@Nullable
 	@Override
-	public ItemStack getCraftingResult(InventoryCrafting inv) {
+	public ItemStack assemble(CraftingContainer inv, net.minecraft.core.RegistryAccess access) {
 		ItemStack baseItem = null;
-
-		for (int i = 0; i < inv.getSizeInventory(); i++) {
-			ItemStack stack = inv.getStackInSlot(i);
-			if (!stack.isEmpty())
-				if (stack.getItem() == ModItems.SCREW_DRIVER) {
-					baseItem = stack;
-					break;
-				}
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (!stack.isEmpty() && stack.getItem() == ModItems.SCREW_DRIVER.get()) {
+				baseItem = stack;
+				break;
+			}
 		}
+		if (baseItem == null) return ItemStack.EMPTY;
 
-		if (baseItem == null) return null;
-
-		ItemStack baseItemCopy = baseItem.copy();
-		ItemNBTHelper.setBoolean(baseItemCopy, "invertX", !ItemNBTHelper.getBoolean(baseItemCopy, "invertX", true));
-
-		return baseItemCopy;
+		ItemStack copy = baseItem.copy();
+		CompoundTag tag = copy.getOrCreateTag();
+		tag.putBoolean("invertX", !tag.getBoolean("invertX"));
+		return copy;
 	}
 
 	@Override
-	public boolean canFit(int width, int height) {
+	public boolean canCraftInDimensions(int width, int height) {
 		return true;
 	}
 
 	@Override
-	public ItemStack getRecipeOutput() {
+	public ItemStack getResultItem(net.minecraft.core.RegistryAccess access) {
 		return ItemStack.EMPTY;
 	}
 
 	@NotNull
 	@Override
-	public NonNullList<ItemStack> getRemainingItems(InventoryCrafting inv) {
-		return ForgeHooks.defaultRecipeGetRemainingItems(inv);
+	public NonNullList<ItemStack> getRemainingItems(CraftingContainer inv) {
+		NonNullList<ItemStack> remaining = NonNullList.withSize(inv.getContainerSize(), ItemStack.EMPTY);
+		for (int i = 0; i < remaining.size(); i++) {
+			ItemStack item = inv.getItem(i);
+			if (item.hasCraftingRemainingItem()) {
+				remaining.set(i, item.getCraftingRemainingItem());
+			}
+		}
+		return remaining;
+	}
+
+	@Override
+	public RecipeSerializer<?> getSerializer() {
+		return SERIALIZER;
 	}
 }

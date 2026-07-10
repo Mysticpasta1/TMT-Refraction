@@ -1,55 +1,40 @@
 package com.teamwizardry.refraction.common.network;
 
-import com.teamwizardry.librarianlib.features.network.PacketBase;
 import com.teamwizardry.refraction.client.render.LaserRenderer;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.awt.*;
+import java.util.function.Supplier;
 
-/**
- * Created by TheCodeWarrior
- */
-public class PacketLaserFX extends PacketBase {
+public record PacketLaserFX(Vec3 start, Vec3 end, Color color) {
 
-	public Vec3d start, end;
-	public Color color;
+    public static void encode(PacketLaserFX msg, FriendlyByteBuf buf) {
+        buf.writeDouble(msg.start.x);
+        buf.writeDouble(msg.start.y);
+        buf.writeDouble(msg.start.z);
+        buf.writeDouble(msg.end.x);
+        buf.writeDouble(msg.end.y);
+        buf.writeDouble(msg.end.z);
+        buf.writeInt(msg.color.getRGB());
+    }
 
-	public PacketLaserFX() {
-	}
+    public static PacketLaserFX decode(FriendlyByteBuf buf) {
+        Vec3 start = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
+        Vec3 end = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
+        Color color = new Color(buf.readInt(), true);
+        return new PacketLaserFX(start, end, color);
+    }
 
-	public PacketLaserFX(Vec3d start, Vec3d end, Color color) {
-		this.start = start;
-		this.end = end;
-		this.color = color;
-	}
-
-	@Override
-	public void handle(MessageContext ctx) {
-		LaserRenderer.add(start, end, color);
-	}
-
-	@Override
-	public void fromBytes(ByteBuf buf) {
-		start = new Vec3d(buf.readFloat(), buf.readFloat(), buf.readFloat());
-		end = new Vec3d(buf.readFloat(), buf.readFloat(), buf.readFloat());
-		color = new Color(buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt());
-	}
-
-	@Override
-	public void toBytes(ByteBuf buf) {
-		buf.writeFloat((float) start.x);
-		buf.writeFloat((float) start.y);
-		buf.writeFloat((float) start.z);
-
-		buf.writeFloat((float) end.x);
-		buf.writeFloat((float) end.y);
-		buf.writeFloat((float) end.z);
-
-		buf.writeInt(color.getRed());
-		buf.writeInt(color.getGreen());
-		buf.writeInt(color.getBlue());
-		buf.writeInt(color.getAlpha());
-	}
+    public static void handle(PacketLaserFX msg, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                LaserRenderer.add(msg.start, msg.end, msg.color);
+            }
+        });
+        ctx.get().setPacketHandled(true);
+    }
 }

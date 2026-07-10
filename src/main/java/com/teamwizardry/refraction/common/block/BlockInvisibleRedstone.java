@@ -1,143 +1,99 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
 import com.teamwizardry.refraction.common.tile.TileInvisibleRedstone;
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.IProperty;
-import net.minecraft.block.properties.PropertyInteger;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemBlock;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumBlockRenderType;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.List;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code POWER} is an {@link IntegerProperty}; {@code canProvidePower}/{@code getWeakPower}
+ * -> {@link #isSignalSource}/{@link #getSignal}; {@code getRenderType(INVISIBLE)}->
+ * {@link #getRenderShape}; no collision/occlusion via {@link BlockBehaviour.Properties}. Redstone
+ * connection is disabled through Forge's {@link #canConnectRedstone}. Not given a BlockItem.</p>
  */
-public class BlockInvisibleRedstone extends BlockModContainer {
+public class BlockInvisibleRedstone extends Block implements EntityBlock {
 
-	public static final PropertyInteger POWER = PropertyInteger.create("power", 0, 15);
+	public static final IntegerProperty POWER = IntegerProperty.create("power", 0, 15);
 
 	public BlockInvisibleRedstone() {
-		super("invisible_redstone", Material.AIR);
-
-		setDefaultState(getDefaultState().withProperty(POWER, 0));
-
-		setLightLevel(15);
-		setLightOpacity(15);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).instabreak().noOcclusion().noCollission().lightLevel(s -> 15));
+		registerDefaultState(defaultBlockState().setValue(POWER, 0));
 	}
 
 	@Override
-	public boolean canConnectRedstone(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(POWER);
+	}
+
+	@Override
+	public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
 		return false;
 	}
 
-	@Nullable
 	@Override
-	public ItemBlock createItemForm() {
-		return null;
+	public boolean getWeakChanges(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
+		return true;
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public @Nonnull
-	IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(POWER, meta);
+	public boolean isSignalSource(@Nonnull BlockState state) {
+		return true;
 	}
 
+	@SuppressWarnings("deprecation")
 	@Override
-	public int getMetaFromState(IBlockState state) {
+	public int getSignal(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull Direction direction) {
 		return state.getValue(POWER);
 	}
 
+	@Nonnull
 	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, POWER);
+	public RenderShape getRenderShape(@Nonnull BlockState state) {
+		return RenderShape.INVISIBLE;
+	}
+
+	@Nonnull
+	@Override
+	public VoxelShape getCollisionShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+		return Shapes.empty();
+	}
+
+	@Override
+	public boolean canBeReplaced(@Nonnull BlockState state, @Nonnull net.minecraft.world.item.context.BlockPlaceContext context) {
+		return true;
 	}
 
 	@Nullable
 	@Override
-	public IProperty<?>[] getIgnoredProperties() {
-		return new IProperty[]{POWER};
-	}
-
-	@Override
-	public boolean getWeakChanges(IBlockAccess world, BlockPos pos) {
-		return true;
-	}
-
-	@Override
-	@Deprecated
-	public boolean canProvidePower(IBlockState state) {
-		return true;
-	}
-
-	@Override
-	@Deprecated
-	public int getWeakPower(IBlockState blockState, IBlockAccess blockAccess, BlockPos pos, EnumFacing side) {
-		return blockState.getValue(POWER);
-	}
-
-	@Override
-	public boolean isCollidable() {
-		return false;
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileInvisibleRedstone(pos, state);
 	}
 
 	@Nullable
 	@Override
-	@Deprecated
-	public AxisAlignedBB getCollisionBoundingBox(IBlockState blockState, @Nonnull IBlockAccess worldIn, @Nonnull BlockPos pos) {
-		return Block.NULL_AABB;
-	}
-
-	@Override
-	@Deprecated
-	public void addCollisionBoxToList(IBlockState state, @Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull AxisAlignedBB entityBox, @Nonnull List<AxisAlignedBB> collidingBoxes, @Nullable Entity entityIn, boolean p_185477_7_) {
-
-	}
-
-	@Override
-	public boolean isReplaceable(IBlockAccess worldIn, BlockPos pos) {
-		return true;
-	}
-
-	@Override
-	public int getLightOpacity(IBlockState state, IBlockAccess world, BlockPos pos) {
-		return 0;
-	}
-
-	@Override
-	@Deprecated
-	public @Nonnull EnumBlockRenderType getRenderType(IBlockState state) {
-		return EnumBlockRenderType.INVISIBLE;
-	}
-
-	@Override
-	@Deprecated
-	public boolean isFullBlock(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@Deprecated
-	public boolean isOpaqueCube(IBlockState state) {
-		return false;
-	}
-
-	@Nullable
-	@Override
-	public TileEntity createTileEntity(@Nonnull World world, @Nonnull IBlockState iBlockState) {
-		return new TileInvisibleRedstone();
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.INVISIBLE_REDSTONE.get() ? (lvl, pos, st, be) -> TileInvisibleRedstone.tick(lvl, pos, st, (TileInvisibleRedstone) be) : null;
 	}
 }

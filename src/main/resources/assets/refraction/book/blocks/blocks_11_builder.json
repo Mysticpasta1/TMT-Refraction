@@ -1,0 +1,17 @@
+{
+  "type": "entry",
+  "icon": {
+    "item": "refraction:builder"
+  },
+  "title": "refraction.book.blocks.builder.title",
+  "description": "refraction.book.blocks.builder.desc",
+  "content": [
+    "refraction.book.blocks.builder.content1",
+    "refraction.book.blocks.builder.content2",
+    "refraction.book.blocks.builder.content3",
+    "refraction.book.blocks.builder.content4",
+    "refraction.book.blocks.builder.content5",
+    "refraction.book.blocks.builder.content6",
+    "refraction.book.blocks.builder.content7"
+  ]
+}

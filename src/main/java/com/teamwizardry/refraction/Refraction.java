@@ -1,44 +1,58 @@
 package com.teamwizardry.refraction;
 
 import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.soundmanager.SoundManager;
+import com.teamwizardry.refraction.common.core.CatChaseHandler;
+import com.teamwizardry.refraction.common.core.EventHandler;
+import com.teamwizardry.refraction.common.network.PacketHandler;
+import com.teamwizardry.refraction.common.core.RefractionConfig;
 import com.teamwizardry.refraction.common.proxy.CommonProxy;
+import com.teamwizardry.refraction.init.*;
+import com.teamwizardry.refraction.integration.IntegrationEvents;
+import com.teamwizardry.refraction.init.recipies.ModRecipes;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.SidedProxy;
-import net.minecraftforge.fml.common.event.FMLInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
-import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
-@Mod(
-		modid = Constants.MOD_ID,
-		name = Constants.MOD_NAME,
-		version = Constants.VERSION,
-		dependencies = Constants.DEPENDENCIES
-)
+@Mod(Constants.MOD_ID)
 public class Refraction {
 
-	@SidedProxy(clientSide = Constants.CLIENT, serverSide = Constants.SERVER)
-	public static CommonProxy proxy;
-	@Mod.Instance
-	public static Refraction instance;
+	public static CommonProxy PROXY = new CommonProxy();
 
-	@Mod.EventHandler
-	public void preInit(FMLPreInitializationEvent event) {
-		proxy.preInit(event);
+	public Refraction() {
+		ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, RefractionConfig.COMMON);
+
+		IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+
+		ModBlocks.BLOCKS.register(modBus);
+		ModItems.ITEMS.register(modBus);
+		ModBlockEntities.BLOCK_ENTITIES.register(modBus);
+		ModCreativeTabs.TABS.register(modBus);
+		ModEntities.ENTITIES.register(modBus);
+		ModSounds.SOUND_EVENTS.register(modBus);
+		ModRecipes.RECIPE_SERIALIZERS.register(modBus);
+		ModRecipes.RECIPE_TYPES.register(modBus);
+		ModMenus.MENUS.register(modBus);
+
+		modBus.addListener(this::commonSetup);
+
+		MinecraftForge.EVENT_BUS.register(this);
 	}
 
-	@Mod.EventHandler
-	public void init(FMLInitializationEvent event) {
-		proxy.init(event);
-	}
-
-	@Mod.EventHandler
-	public void postInit(FMLPostInitializationEvent event) {
-		proxy.postInit(event);
-	}
-
-	@Mod.EventHandler
-	public void serverStarting(FMLServerStartingEvent event) {
-		proxy.serverStarting(event);
+	private void commonSetup(final FMLCommonSetupEvent event) {
+		event.enqueueWork(() -> {
+			PacketHandler.register();
+			PROXY.init();
+			ModEffects.init();
+			ModSounds.init();
+			EventHandler.INSTANCE.getClass();
+			CatChaseHandler.INSTANCE.getClass();
+			SoundManager.INSTANCE.getClass();
+			IntegrationEvents.init();
+		});
 	}
 }

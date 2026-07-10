@@ -1,35 +1,33 @@
 package com.teamwizardry.refraction.common.core;
 
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
 import com.teamwizardry.refraction.api.IPrecision;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockDispenser;
-import net.minecraft.dispenser.BehaviorDefaultDispenseItem;
-import net.minecraft.dispenser.IBlockSource;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.BlockSource;
+import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DispenserBlock;
 
 import javax.annotation.Nonnull;
 
-/**
- * Created by Saad on 10/7/2016.
- */
-public class DispenserScrewDriverBehavior extends BehaviorDefaultDispenseItem {
+public class DispenserScrewDriverBehavior extends DefaultDispenseItemBehavior {
 
 	@Nonnull
 	@Override
-	protected ItemStack dispenseStack(IBlockSource source, ItemStack par2ItemStack) {
-		World world = source.getWorld();
-		EnumFacing facing = world.getBlockState(source.getBlockPos()).getValue(BlockDispenser.FACING);
-		BlockPos pos = source.getBlockPos().offset(facing);
+	protected ItemStack execute(BlockSource source, ItemStack stack) {
+		Level world = source.getLevel();
+		Direction facing = world.getBlockState(source.getPos()).getValue(DispenserBlock.FACING);
+		BlockPos pos = source.getPos().relative(facing);
 		Block block = world.getBlockState(pos).getBlock();
-		if (block instanceof IPrecision) {
-			boolean invert = ItemNBTHelper.getBoolean(par2ItemStack, "invertX", true);
-			((IPrecision) block).adjust(world, pos, par2ItemStack, invert, facing.getOpposite());
-			return par2ItemStack;
+		if (block instanceof IPrecision precision) {
+			CompoundTag tag = stack.getTag();
+			boolean invert = tag != null && tag.getBoolean("invertX");
+			precision.adjust(world, pos, stack, invert, facing.getOpposite());
+			return stack;
 		}
-		return super.dispenseStack(source, par2ItemStack);
+		return super.execute(source, stack);
 	}
 }

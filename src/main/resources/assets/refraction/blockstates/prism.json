@@ -1,28 +1,28 @@
 {
-  "forge_marker": 1,
-  "defaults": {
-    "custom": {
-      "flip-v": true
-    },
-    "model": "refraction:prism.obj",
-    "transform": "forge:default-block",
-    "uvlock": true
-  },
   "variants": {
-    "facing": {
-      "up": {},
-      "down": {},
-      "north": {
-        "y": 270
-      },
-      "south": {
-        "y": 90
-      },
-      "west": {
-        "y": 180
-      },
-      "east": {}
+    "facing=down": {
+      "model": "refraction:block/prism",
+      "x": 90,
+      "y": 90
     },
-    "inventory": [{}]
+    "facing=up": {
+      "model": "refraction:block/prism",
+      "x": 90
+    },
+    "facing=north": {
+      "model": "refraction:block/prism",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "refraction:block/prism",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "refraction:block/prism",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "refraction:block/prism"
+    }
   }
 }

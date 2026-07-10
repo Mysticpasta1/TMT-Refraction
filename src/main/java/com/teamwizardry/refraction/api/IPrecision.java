@@ -1,24 +1,27 @@
 package com.teamwizardry.refraction.api;
 
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Created by Saad on 9/9/2016.
+ * A block whose two rotation axes can be nudged by the screwdriver.
+ *
+ * <p>1.20.1 mapping: {@code World} -> {@link Level}, {@code EnumFacing} -> {@link Direction},
+ * {@code MathHelper} -> {@link Mth}, {@code world.isRemote} -> {@code level.isClientSide}. The
+ * LibrarianLib {@code ItemNBTHelper} is replaced by {@link ItemStack#getOrCreateTag()}.</p>
  */
 public interface IPrecision {
 
-	default void adjust(World worldIn, BlockPos pos, ItemStack stack, boolean sneaking, EnumFacing side) {
-		IBlockState state = worldIn.getBlockState(pos);
-		if (state.getBlock() instanceof IPrecision && !worldIn.isRemote) {
+	default void adjust(Level worldIn, BlockPos pos, ItemStack stack, boolean sneaking, Direction side) {
+		BlockState state = worldIn.getBlockState(pos);
+		if (state.getBlock() instanceof IPrecision && !worldIn.isClientSide) {
 			float jump = Helper.getRotationMultiplier(stack) * (sneaking ? -1 : 1);
 
-			if (side.getAxis() == EnumFacing.Axis.Y) {
+			if (side.getAxis() == Direction.Axis.Y) {
 				setRotY(worldIn, pos, (getRotY(worldIn, pos) + jump) % 360);
 			} else {
 				setRotX(worldIn, pos, (getRotX(worldIn, pos) + jump) % 360);
@@ -26,13 +29,13 @@ public interface IPrecision {
 		}
 	}
 
-	float getRotX(World worldIn, BlockPos pos);
+	float getRotX(Level worldIn, BlockPos pos);
 
-	void setRotX(World worldIn, BlockPos pos, float x);
+	void setRotX(Level worldIn, BlockPos pos, float x);
 
-	float getRotY(World worldIn, BlockPos pos);
+	float getRotY(Level worldIn, BlockPos pos);
 
-	void setRotY(World worldIn, BlockPos pos, float y);
+	void setRotY(Level worldIn, BlockPos pos, float y);
 
 	final class Helper {
 
@@ -44,14 +47,18 @@ public interface IPrecision {
 				5, 22.5f, 45, 90
 		};
 
+		private Helper() {
+		}
+
 		public static float getRotationMultiplier(ItemStack stack) {
 			return multipliers[getRotationIndex(stack)];
 		}
 
 		public static int getRotationIndex(ItemStack stack) {
-			int i = ItemNBTHelper.getInt(stack, MODE_TAG, DEFAULT_MULTIPLIER);
-			return MathHelper.clamp(i, 0, multipliers.length - 1);
+			int i = stack.getOrCreateTag().contains(MODE_TAG)
+					? stack.getOrCreateTag().getInt(MODE_TAG)
+					: DEFAULT_MULTIPLIER;
+			return Mth.clamp(i, 0, multipliers.length - 1);
 		}
 	}
-
 }

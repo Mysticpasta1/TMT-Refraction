@@ -1,67 +1,70 @@
 package com.teamwizardry.refraction.common.item;
 
-import com.teamwizardry.librarianlib.features.base.item.ItemMod;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.common.effect.EffectAesthetic;
 import com.teamwizardry.refraction.common.entity.EntityLaserPointer;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.EnumAction;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.EnumActionResult;
-import net.minecraft.util.EnumHand;
-import net.minecraft.util.EnumHandSide;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
+import java.awt.Color;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: {@code ItemMod}->{@link Item}; {@code EnumAction}->{@link UseAnim};
+ * {@code onItemRightClick}->{@link #use}; {@code onUsingTick}->{@link #onUseTick};
+ * {@code getPrimaryHand}->{@link Player#getMainArm()}.</p>
  */
-public class ItemLaserPen extends ItemMod {
+public class ItemLaserPen extends Item {
 
 	public static final double RANGE = 32;
 
 	public ItemLaserPen() {
-		super("laser_pen");
-		setMaxStackSize(1);
+		super(new Item.Properties().stacksTo(1));
+	}
+
+	@Nonnull
+	@Override
+	public UseAnim getUseAnimation(@Nonnull ItemStack stack) {
+		return UseAnim.BOW;
 	}
 
 	@Override
-	public EnumAction getItemUseAction(ItemStack stack) {
-		return EnumAction.BOW;
-	}
-
-	@Override
-	public int getMaxItemUseDuration(ItemStack stack) {
+	public int getUseDuration(@Nonnull ItemStack stack) {
 		return 1000;
 	}
 
 	@Nonnull
 	@Override
-	public ActionResult<ItemStack> onItemRightClick(World worldIn, EntityPlayer playerIn, @Nonnull EnumHand hand) {
-		ItemStack itemStackIn = playerIn.getHeldItem(hand);
-		playerIn.setActiveHand(hand);
-		if (!worldIn.isRemote) {
-			EntityLaserPointer e = new EntityLaserPointer(worldIn, playerIn, hand == EnumHand.MAIN_HAND ^ playerIn.getPrimaryHand() == EnumHandSide.LEFT);
+	public InteractionResultHolder<ItemStack> use(@Nonnull Level worldIn, Player playerIn, @Nonnull InteractionHand hand) {
+		ItemStack itemStackIn = playerIn.getItemInHand(hand);
+		playerIn.startUsingItem(hand);
+		if (!worldIn.isClientSide) {
+			EntityLaserPointer e = new EntityLaserPointer(worldIn, playerIn, hand == InteractionHand.MAIN_HAND ^ playerIn.getMainArm() == HumanoidArm.LEFT);
 			e.updateRayPos();
-			worldIn.spawnEntity(e);
+			worldIn.addFreshEntity(e);
 		}
-		return new ActionResult<>(EnumActionResult.SUCCESS, itemStackIn);
+		return InteractionResultHolder.success(itemStackIn);
 	}
 
 	@Override
-	public void onUsingTick(ItemStack stack, EntityLivingBase player, int count) {
-		boolean handMod = player.getHeldItemMainhand() == stack ^ player.getPrimaryHand() == EnumHandSide.LEFT;
+	public void onUseTick(@Nonnull Level level, @Nonnull LivingEntity player, @Nonnull ItemStack stack, int count) {
+		boolean handMod = player.getMainHandItem() == stack ^ (player instanceof Player p && p.getMainArm() == HumanoidArm.LEFT);
 
-		Vec3d cross = player.getLook(1).crossProduct(new Vec3d(0, player.getEyeHeight(), 0)).normalize().scale(player.width / 2);
+		Vec3 cross = player.getViewVector(1).cross(new Vec3(0, player.getEyeHeight(), 0)).normalize().scale(player.getBbWidth() / 2);
 		if (!handMod) cross = cross.scale(-1);
-		Vec3d playerVec = new Vec3d(player.posX + cross.x, player.posY + player.getEyeHeight() + cross.y, player.posZ + cross.z);
+		Vec3 playerVec = new Vec3(player.getX() + cross.x, player.getY() + player.getEyeHeight() + cross.y, player.getZ() + cross.z);
 
-		new Beam(player.getEntityWorld(), playerVec, player.getLook(1), (new EffectAesthetic()).setColor(new Color(0x20FF0000, true)))
+		new Beam(player.level(), playerVec, player.getViewVector(1), (new EffectAesthetic()).setColor(new Color(0x20FF0000, true)))
 				.setEntitySkip(player)
 				.spawn();
 	}

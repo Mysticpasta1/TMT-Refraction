@@ -1,7 +1,7 @@
 {
   "variants": {
-    "normal": {
-      "model": "refraction:reflective_alloy_block"
+    "": {
+      "model": "refraction:block/reflective_alloy_block"
     }
   }
 }

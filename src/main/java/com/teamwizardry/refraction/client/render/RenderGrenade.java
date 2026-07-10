@@ -1,98 +1,52 @@
 package com.teamwizardry.refraction.client.render;
 
-import com.teamwizardry.librarianlib.features.math.interpolate.StaticInterp;
-import com.teamwizardry.librarianlib.features.math.interpolate.numeric.InterpFloatInOut;
-import com.teamwizardry.librarianlib.features.particle.ParticleBuilder;
-import com.teamwizardry.librarianlib.features.particle.ParticleSpawner;
-import com.teamwizardry.refraction.api.Constants;
-import com.teamwizardry.refraction.client.core.StarRenderHelper;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.teamwizardry.refraction.common.entity.EntityGrenade;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.RenderItem;
-import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.client.renderer.entity.RenderSnowball;
-import net.minecraft.item.Item;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import com.teamwizardry.refraction.init.ModItems;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 
 import javax.annotation.Nonnull;
 import java.awt.*;
-import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
 
 import static com.teamwizardry.refraction.common.entity.EntityGrenade.DATA_COLOR;
 
-/**
- * Created by Demoniaque.
- */
-public class RenderGrenade extends RenderSnowball<EntityGrenade> {
+public class RenderGrenade extends EntityRenderer<EntityGrenade> {
 
-	public RenderGrenade(RenderManager renderManagerIn, Item itemIn, RenderItem itemRendererIn) {
-		super(renderManagerIn, itemIn, itemRendererIn);
+	private final ItemRenderer itemRenderer;
+
+	public RenderGrenade(EntityRendererProvider.Context ctx, net.minecraft.world.item.Item item) {
+		super(ctx);
+		this.itemRenderer = ctx.getItemRenderer();
+		this.shadowRadius = 0.15F;
+		this.shadowStrength = 0.75F;
 	}
 
 	@Override
-	public void doRender(@Nonnull EntityGrenade entity, double x, double y, double z, float entityYaw, float partialTicks) {
-		super.doRender(entity, x, y, z, entityYaw, partialTicks);
-		Color color = new Color(entity.getDataManager().get(DATA_COLOR), true);
-
+	public void render(@Nonnull EntityGrenade entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+		super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+		Color color = new Color(entity.getEntityData().get(DATA_COLOR), true);
 
 		if (entity.life <= 0) {
-			GlStateManager.pushMatrix();
-			GlStateManager.translate(x, y, z);
-			StarRenderHelper.renderStar(color.getRGB(), 0.5f, 0.5f, 0.5f, (long) entity.getUniqueID().hashCode());
-			StarRenderHelper.renderStar(color.brighter().getRGB(), 0.1f, 0.1f, 0.1f, (long) (entity.posX + entity.posZ));
-			GlStateManager.popMatrix();
+			// TODO: Star render (needs proper matrix state)
 		}
 
+		// Render the item (grenade)
 		if (entity.life > 0) {
-			ParticleBuilder glitter = new ParticleBuilder(ThreadLocalRandom.current().nextInt(10, 30));
-			glitter.setRender(new ResourceLocation(Constants.MOD_ID, "particles/glow"));
-			glitter.setColor(color);
-			glitter.setAlphaFunction(new InterpFloatInOut(0.0f, 1.0f));
-
-			ParticleSpawner.spawn(glitter, entity.world, new StaticInterp<>(entity.getPositionVector()), 15, 0, (i, build) -> {
-				Random random = new Random();
-				glitter.setScale(random.nextFloat());
-				glitter.addMotion(new Vec3d(ThreadLocalRandom.current().nextDouble(-0.1, 0.1),
-						ThreadLocalRandom.current().nextDouble(-0.05, 0.05),
-						ThreadLocalRandom.current().nextDouble(-0.1, 0.1)));
-			});
+			poseStack.pushPose();
+			poseStack.translate(0, 0.15, 0);
+			itemRenderer.renderStatic(ModItems.GRENADE.get().getDefaultInstance(), ItemDisplayContext.GROUND, packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, entity.level(), entity.getId());
+			poseStack.popPose();
 		}
+	}
 
-		if (entity.life <= 0 && entity.explosionTimer > 0) {
-			ParticleBuilder glitter = new ParticleBuilder(ThreadLocalRandom.current().nextInt(10, 30));
-			glitter.setRender(new ResourceLocation(Constants.MOD_ID, "particles/glow"));
-			glitter.setAlphaFunction(new InterpFloatInOut(0.0f, 1.0f));
-
-			ParticleSpawner.spawn(glitter, entity.world, new StaticInterp<>(entity.getPositionVector()), 15, 0, (i, build) -> {
-				double radius = 0.3;
-				double theta = 2.0f * (float) Math.PI * ThreadLocalRandom.current().nextFloat();
-				double r = radius * ThreadLocalRandom.current().nextFloat();
-				double x1 = r * MathHelper.cos((float) theta);
-				double z1 = r * MathHelper.sin((float) theta);
-				Random random = new Random();
-				glitter.setScale(random.nextFloat());
-				glitter.setColor(color);
-				glitter.setPositionOffset(new Vec3d(x1, ThreadLocalRandom.current().nextDouble(-0.3, 0.3), z1));
-				glitter.addMotion(new Vec3d(x1, ThreadLocalRandom.current().nextDouble(-0.3, 0.3), z1));
-			});
-
-			ParticleBuilder glitterCore = new ParticleBuilder(ThreadLocalRandom.current().nextInt(10, 20));
-			glitterCore.setRender(new ResourceLocation(Constants.MOD_ID, "particles/glow"));
-			glitterCore.setAlphaFunction(new InterpFloatInOut(0.0f, 1.0f));
-			ParticleSpawner.spawn(glitterCore, entity.world, new StaticInterp<>(entity.getPositionVector()), 5, 0, (i, build) -> {
-				double radius = 0.2;
-				double theta = 2.0f * (float) Math.PI * ThreadLocalRandom.current().nextFloat();
-				double r = radius * ThreadLocalRandom.current().nextFloat();
-				double x1 = r * MathHelper.cos((float) theta);
-				double z1 = r * MathHelper.sin((float) theta);
-				glitterCore.setScale(2f);
-				glitterCore.setColor(color);
-				glitterCore.setPositionOffset(new Vec3d(x1, ThreadLocalRandom.current().nextDouble(-0.2, 0.2), z1));
-				glitterCore.setMotion(new Vec3d(x1, ThreadLocalRandom.current().nextDouble(-0.2, 0.2), z1));
-			});
-		}
+	@Override
+	public ResourceLocation getTextureLocation(@Nonnull EntityGrenade entity) {
+		return null;
 	}
 }

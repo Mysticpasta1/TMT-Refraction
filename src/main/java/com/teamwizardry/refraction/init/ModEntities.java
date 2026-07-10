@@ -1,23 +1,39 @@
 package com.teamwizardry.refraction.init;
 
-import com.teamwizardry.refraction.Refraction;
 import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.common.entity.EntityGrenade;
 import com.teamwizardry.refraction.common.entity.EntityLaserPointer;
 import com.teamwizardry.refraction.common.entity.EntityPlasma;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.common.registry.EntityRegistry;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
 /**
  * Created by TheCodeWarrior
+ *
+ * <p>1.20.1 port: {@code EntityRegistry.registerModEntity} -> a {@link DeferredRegister} of
+ * {@link EntityType}s. Renderers are bound client-side via {@code EntityRenderersEvent} in the client
+ * milestone.</p>
  */
-public class ModEntities {
+public final class ModEntities {
 
-	public static void init() {
-		int id = 0;
+	public static final DeferredRegister<EntityType<?>> ENTITIES =
+			DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Constants.MOD_ID);
 
-		EntityRegistry.registerModEntity(new ResourceLocation(Constants.MOD_ID, "laser_pointer"), EntityLaserPointer.class, "laser_pointer", ++id, Refraction.instance, 32, 1, false);
-		EntityRegistry.registerModEntity(new ResourceLocation(Constants.MOD_ID, "plasma"), EntityPlasma.class, "plasma", ++id, Refraction.instance, 128, 1, true);
-		EntityRegistry.registerModEntity(new ResourceLocation(Constants.MOD_ID, "grenade"), EntityGrenade.class, "grenade", ++id, Refraction.instance, 32, 1, false);
+	public static final RegistryObject<EntityType<EntityLaserPointer>> LASER_POINTER =
+			ENTITIES.register("laser_pointer", () -> EntityType.Builder.<EntityLaserPointer>of(EntityLaserPointer::new, MobCategory.MISC)
+					.sized(0.1F, 0.1F).clientTrackingRange(32).updateInterval(1).build("laser_pointer"));
+
+	public static final RegistryObject<EntityType<EntityPlasma>> PLASMA =
+			ENTITIES.register("plasma", () -> EntityType.Builder.<EntityPlasma>of(EntityPlasma::new, MobCategory.MISC)
+					.sized(0.1F, 0.1F).clientTrackingRange(128).updateInterval(1).build("plasma"));
+
+	public static final RegistryObject<EntityType<EntityGrenade>> GRENADE =
+			ENTITIES.register("grenade", () -> EntityType.Builder.<EntityGrenade>of(EntityGrenade::new, MobCategory.MISC)
+					.sized(0.25F, 0.25F).clientTrackingRange(32).updateInterval(1).build("grenade"));
+
+	private ModEntities() {
 	}
 }

@@ -1,6 +1,6 @@
 {
   "parent": "item/handheld",
   "textures": {
-    "layer0": "refraction:items/laser_pointer"
+    "layer0": "refraction:item/laser_pointer"
   }
 }

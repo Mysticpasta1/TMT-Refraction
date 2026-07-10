@@ -1,9 +1,9 @@
 {
   "__comment": "Model generated using MrCrayfish's Model Creator (http://mrcrayfish.com/modelcreator/)",
   "textures": {
-    "particle": "refraction:blocks/optic_fiber_strip",
-    "0": "refraction:blocks/optic_fiber_strip",
-    "1": "refraction:blocks/optic_fiber_dot"
+    "particle": "refraction:block/optic_fiber_strip",
+    "0": "refraction:block/optic_fiber_strip",
+    "1": "refraction:block/optic_fiber_dot"
   },
   "elements": [
     {

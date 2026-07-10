@@ -1,24 +1,19 @@
 package com.teamwizardry.refraction.client.gui;
 
 import com.teamwizardry.refraction.client.gui.builder.GuiBuilder;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.network.IGuiHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 
 /**
- * Created by Saad on 10/7/2016.
+ * Client-side screen opener. Only ever call from client-side code paths (the callers guard on
+ * {@code level.isClientSide}); the class lives in the client package and touches client classes.
  */
-public class GuiHandler implements IGuiHandler {
+public class GuiHandler {
 
-	@Override
-	public Object getServerGuiElement(int ID, EntityPlayer player, World world, int x, int y, int z) {
-		return null;
-	}
-
-	@Override
-	public Object getClientGuiElement(int ID, EntityPlayer player, World world, int x, int y, int z) {
-		if (ID == 1) return new GuiBuilder(new BlockPos(x, y, z));
-		return null;
+	public static void openBuilderGui(Player player, BlockPos pos) {
+		if (player.level().isClientSide) {
+			Minecraft.getInstance().setScreen(new GuiBuilder(pos));
+		}
 	}
 }

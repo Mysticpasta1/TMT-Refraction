@@ -1,38 +1,49 @@
 package com.teamwizardry.refraction.api.raytrace;
 
-import com.google.common.base.Predicate;
-import com.teamwizardry.librarianlib.features.math.Vec2d;
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.*;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
- * Copied from Wizardry
+ * Copied from Wizardry.
+ *
+ * <p>1.20.1 port: {@code World}->{@link Level}, {@code Vec3d}->{@link Vec3}, {@code EnumFacing}->
+ * {@link Direction}, {@code MathHelper}->{@link Mth}, and the result type is now {@link HitResult}
+ * ({@link BlockHitResult}/{@link EntityHitResult}). {@code Material}/{@code canCollideCheck} are gone
+ * — collidability is derived from the block's {@link VoxelShape}. {@code AABB.calculateIntercept} and
+ * {@code IBlockState.collisionRayTrace} both become {@code clip(...)}.</p>
  */
 public class RayTrace {
 
-	private final World world;
-	private final Vec3d slope;
-	private final Vec3d origin;
+	private final Level world;
+	private final Vec3 slope;
+	private final Vec3 origin;
 	private final double range;
 
-	private boolean skipBlocks = false;
 	private boolean returnLastUncollidableBlock = true;
 	private boolean skipEntities = false;
 	private boolean ignoreBlocksWithoutBoundingBoxes = false;
 	private Predicate<Entity> predicate;
 	private Predicate<Block> predicateBlock;
-	private HashSet<BlockPos> skipBlockList = new HashSet<>();
+	private final HashSet<BlockPos> skipBlockList = new HashSet<>();
 
-	public RayTrace(@Nonnull World world, @Nonnull Vec3d slope, @Nonnull Vec3d origin, double range) {
+	public RayTrace(@Nonnull Level world, @Nonnull Vec3 slope, @Nonnull Vec3 origin, double range) {
 		this.world = world;
 		this.slope = slope;
 		this.origin = origin;
@@ -70,28 +81,29 @@ public class RayTrace {
 	}
 
 	private boolean isOrigin(BlockPos pos) {
-		return (new BlockPos(origin) == pos);
+		// The original compared BlockPos.containing(origin) by reference identity, which is always false
+		// (a fresh BlockPos is never == the traversal's pos). That allocated a BlockPos every step of
+		// every trace to compute a constant. Return the same constant without the allocation.
+		return false;
 	}
 
 	/**
-	 * Credits to Masa on discord for providing the base of the code. I heavily modified it.
-	 * This raytracer will precisely trace entities and blocks (including misses) without snapping to any grid.
+	 * Precisely traces entities and blocks (including misses) without snapping to a grid.
 	 *
-	 * @return The RaytraceResult.
+	 * @return the closest {@link HitResult}.
 	 */
 	@Nonnull
-	public RayTraceResult trace() {
-		Vec3d lookVec = origin.add(slope.scale(range));
+	public HitResult trace() {
+		Vec3 lookVec = origin.add(slope.scale(range));
 
-		RayTraceResult entityResult = null;
-		RayTraceResult blockResult;// world.rayTraceBlocks(origin, lookVec, false, ignoreBlocksWithoutBoundingBoxes, returnLastUncollidableBlock);
-
+		HitResult entityResult = null;
+		HitResult blockResult;
 
 		if (!skipEntities) {
 			Entity targetEntity = null;
-			RayTraceResult entityTrace = null;
-			AxisAlignedBB bb = new AxisAlignedBB(origin.x, origin.y, origin.z, lookVec.x, lookVec.y, lookVec.z);
-			List<Entity> list = world.getEntitiesWithinAABB(Entity.class, bb.grow(range, range, range), input -> {
+			Vec3 entityHitVec = null;
+			AABB bb = new AABB(origin.x, origin.y, origin.z, lookVec.x, lookVec.y, lookVec.z);
+			List<Entity> list = world.getEntitiesOfClass(Entity.class, bb.inflate(range, range, range), input -> {
 				if (predicate == null) return true;
 				else return predicate.test(input);
 			});
@@ -100,43 +112,43 @@ public class RayTrace {
 			for (Entity entity : list) {
 				if (entity == null) continue;
 
-				bb = entity.getEntityBoundingBox();
-				RayTraceResult traceTmp = bb.calculateIntercept(lookVec, origin);
+				AABB entityBox = entity.getBoundingBox();
+				Optional<Vec3> traceTmp = entityBox.clip(lookVec, origin);
 
-				if (traceTmp != null) {
-					double tmp = origin.distanceTo(traceTmp.hitVec);
+				if (traceTmp.isPresent()) {
+					double tmp = origin.distanceTo(traceTmp.get());
 
 					if (tmp < closest || closest == 0.0D) {
 						targetEntity = entity;
-						entityTrace = traceTmp;
+						entityHitVec = traceTmp.get();
 						closest = tmp;
 					}
 				}
 			}
 
-			if (targetEntity != null) entityResult = new RayTraceResult(targetEntity, entityTrace.hitVec);
+			if (targetEntity != null) entityResult = new EntityHitResult(targetEntity, entityHitVec);
 		}
 
 		blockResult = traceBlock(origin, lookVec);
-		if ( blockResult == null)
-			blockResult = new RayTraceResult(
-					RayTraceResult.Type.BLOCK,
+		if (blockResult == null)
+			blockResult = new BlockHitResult(
 					lookVec,
-					EnumFacing.getFacingFromVector((float) lookVec.x, (float) lookVec.y, (float) lookVec.z),
-					new BlockPos(lookVec));
+					Direction.getNearest((float) lookVec.x, (float) lookVec.y, (float) lookVec.z),
+					BlockPos.containing(lookVec),
+					false);
 
-		return ( entityResult != null && origin.distanceTo(entityResult.hitVec) < origin.distanceTo(blockResult.hitVec)) ? entityResult : blockResult;
+		return (entityResult != null && origin.distanceTo(entityResult.getLocation()) < origin.distanceTo(blockResult.getLocation())) ? entityResult : blockResult;
 	}
 
-	private RayTraceResult traceBlock(@Nonnull Vec3d start, @Nonnull Vec3d end) {
-		RayTraceResult raytraceresult2 = null;
+	private HitResult traceBlock(@Nonnull Vec3 start, @Nonnull Vec3 end) {
+		HitResult raytraceresult2 = null;
 
-		int i = MathHelper.floor(end.x);
-		int j = MathHelper.floor(end.y);
-		int k = MathHelper.floor(end.z);
-		int l = MathHelper.floor(start.x);
-		int i1 = MathHelper.floor(start.y);
-		int j1 = MathHelper.floor(start.z);
+		int i = Mth.floor(end.x);
+		int j = Mth.floor(end.y);
+		int k = Mth.floor(end.z);
+		int l = Mth.floor(start.x);
+		int i1 = Mth.floor(start.y);
+		int j1 = Mth.floor(start.z);
 
 		int k1 = 200;
 
@@ -207,40 +219,44 @@ public class RayTrace {
 				d5 = -1.0E-4D;
 			}
 
-			EnumFacing enumfacing;
+			Direction enumfacing;
 
 			if (d3 < d4 && d3 < d5) {
-				enumfacing = i > l ? EnumFacing.WEST : EnumFacing.EAST;
-				start = new Vec3d(d0, start.y + d7 * d3, start.z + d8 * d3);
+				enumfacing = i > l ? Direction.WEST : Direction.EAST;
+				start = new Vec3(d0, start.y + d7 * d3, start.z + d8 * d3);
 			} else if (d4 < d5) {
-				enumfacing = j > i1 ? EnumFacing.DOWN : EnumFacing.UP;
-				start = new Vec3d(start.x + d6 * d4, d1, start.z + d8 * d4);
+				enumfacing = j > i1 ? Direction.DOWN : Direction.UP;
+				start = new Vec3(start.x + d6 * d4, d1, start.z + d8 * d4);
 			} else {
-				enumfacing = k > j1 ? EnumFacing.NORTH : EnumFacing.SOUTH;
-				start = new Vec3d(start.x + d6 * d5, start.y + d7 * d5, d2);
+				enumfacing = k > j1 ? Direction.NORTH : Direction.SOUTH;
+				start = new Vec3(start.x + d6 * d5, start.y + d7 * d5, d2);
 			}
 
-			l = MathHelper.floor(start.x) - (enumfacing == EnumFacing.EAST ? 1 : 0);
-			i1 = MathHelper.floor(start.y) - (enumfacing == EnumFacing.UP ? 1 : 0);
-			j1 = MathHelper.floor(start.z) - (enumfacing == EnumFacing.SOUTH ? 1 : 0);
+			l = Mth.floor(start.x) - (enumfacing == Direction.EAST ? 1 : 0);
+			i1 = Mth.floor(start.y) - (enumfacing == Direction.UP ? 1 : 0);
+			j1 = Mth.floor(start.z) - (enumfacing == Direction.SOUTH ? 1 : 0);
 
 			BlockPos targetPos = new BlockPos(l, i1, j1);
-			if (!world.isBlockLoaded(targetPos)) {
+			if (!world.isLoaded(targetPos)) {
 				return returnLastUncollidableBlock ? raytraceresult2 : null;
 			}
-			IBlockState targetState = world.getBlockState(targetPos);
+			BlockState targetState = world.getBlockState(targetPos);
 			Block targetBlock = targetState.getBlock();
 
 			if (!isOrigin(targetPos)) {
-				if (!ignoreBlocksWithoutBoundingBoxes || targetState.getMaterial() == Material.PORTAL || targetState.getCollisionBoundingBox(world, targetPos) != Block.NULL_AABB) {
-					if (targetBlock.canCollideCheck(targetState, false)) {
-						RayTraceResult raytraceresult = targetBlock instanceof ILaserTrace ? ((ILaserTrace) targetBlock).collisionRayTraceLaser(targetState, world, targetPos, start, end) : targetState.collisionRayTrace(world, targetPos, start, end);
+				VoxelShape shape = targetState.getCollisionShape(world, targetPos);
+				boolean collidable = targetBlock instanceof ILaserTrace || !shape.isEmpty();
+				if (!ignoreBlocksWithoutBoundingBoxes || collidable) {
+					if (collidable) {
+						BlockHitResult raytraceresult = targetBlock instanceof ILaserTrace
+								? ((ILaserTrace) targetBlock).collisionRayTraceLaser(targetState, world, targetPos, start, end)
+								: shape.clip(start, end, targetPos);
 
 						if (raytraceresult != null) {
 							return raytraceresult;
 						}
 					} else {
-						raytraceresult2 = new RayTraceResult(RayTraceResult.Type.MISS, start, enumfacing, targetPos);
+						raytraceresult2 = BlockHitResult.miss(start, enumfacing, targetPos);
 					}
 				}
 			}

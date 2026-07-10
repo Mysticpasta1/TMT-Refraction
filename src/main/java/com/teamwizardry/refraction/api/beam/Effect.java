@@ -1,25 +1,28 @@
 package com.teamwizardry.refraction.api.beam;
 
-import com.google.common.collect.HashMultimap;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.PosUtils;
-import com.teamwizardry.refraction.common.effect.EffectAesthetic;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.MobEffects;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
-import java.util.*;
+import java.awt.Color;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: {@code World}->{@link Level}, {@code EntityLivingBase}->{@link LivingEntity},
+ * {@code EntityPlayer}->{@link Player}, {@code net.minecraft.init.MobEffects}->
+ * {@code net.minecraft.world.effect.MobEffects}, {@code getActivePotionEffect}->{@link LivingEntity#getEffect},
+ * {@code getArmorInventoryList()}->{@link LivingEntity#getArmorSlots()},
+ * {@code getPosition()}->{@link Entity#blockPosition()}.</p>
  */
 public abstract class Effect implements Cloneable {
 
@@ -35,7 +38,7 @@ public abstract class Effect implements Cloneable {
 	protected abstract Color getEffectColor();
 
 	public Effect setPotency(int potency) {
-		this.color = new Color(color.getRed(),color.getGreen(), color.getBlue(), potency);
+		this.color = new Color(color.getRed(), color.getGreen(), color.getBlue(), potency);
 		return this;
 	}
 
@@ -57,116 +60,66 @@ public abstract class Effect implements Cloneable {
 		return EffectType.SINGLE;
 	}
 
-	/**
-	 * The entity that the beam intersects with. If it's a beam slot, it'll run on all the entities it's
-	 * traversed through. If it's a single slot, it'll only run on the one entity it hit.
-	 *
-	 * @param world   The world object.
-	 * @param entity  The entity intersected.
-	 * @param potency The strength of the beam.
-	 */
-	public void runEntity(World world, Entity entity, int potency) {
+	public void runEntity(Level world, Entity entity, int potency) {
 	}
 
-	/**
-	 * The block that the beam intersects with. If it's a beam slot, it'll run on all the gravityProtection it's
-	 * traversed through. If it's a single slot, it'll only run on that one block.
-	 *
-	 * @param world   The world object.
-	 * @param pos     The position of the block intersected.
-	 * @param potency The strength of the beam.
-	 */
-	public void runBlock(World world, BlockPos pos, int potency) {
+	public void runBlock(Level world, BlockPos pos, int potency) {
 	}
 
-	/**
-	 * The general run method. Runs when the effect happens.
-	 *
-	 * @param world The world object.
-	 */
-	public void run(World world) {
+	public void run(Level world) {
 	}
 
-	/**
-	 * The run method when a beam is spawned from a gun.
-	 *
-	 * @param world   The world object.
-	 * @param caster  The entity casting the beam.
-	 * @param potency The strength of the beam.
-	 */
-	public void specialRunBlock(World world, BlockPos pos, EntityLivingBase caster, int potency) {
+	public void specialRunBlock(Level world, BlockPos pos, LivingEntity caster, int potency) {
 		runBlock(world, pos, potency);
 	}
 
-	/**
-	 * The run method when a beam is spawned from a gun.
-	 *
-	 * @param world   The world object.
-	 * @param caster  The entity casting the beam.
-	 * @param potency The strength of the beam.
-	 */
-	public void specialRunFinalBlock(World world, BlockPos pos, EntityLivingBase caster, int potency) {
+	public void specialRunFinalBlock(Level world, BlockPos pos, LivingEntity caster, int potency) {
 		runFinalBlock(world, pos, potency);
 	}
 
-	/**
-	 * The run method when a beam is spawned from a gun.
-	 *
-	 * @param world   The world object.
-	 * @param caster  The entity casting the beam.
-	 * @param entity  The entity intersected with
-	 * @param potency The strength of the beam.
-	 */
-	public void specialRunEntity(@Nonnull World world, Entity entity, EntityLivingBase caster, int potency) {
+	public void specialRunEntity(@Nonnull Level world, Entity entity, LivingEntity caster, int potency) {
 		runEntity(world, entity, potency);
 	}
 
-	/**
-	 * The block that the beam intersects with at the end of the raycast.
-	 *
-	 * @param world   The world object.
-	 * @param pos     The position of the block intersected.
-	 * @param potency The strength of the beam.
-	 */
-	public void runFinalBlock(World world, BlockPos pos, int potency) {
+	public void runFinalBlock(Level world, BlockPos pos, int potency) {
 	}
 
-	void addEntity(@Nonnull World world, @Nonnull Entity entity) {
+	void addEntity(@Nonnull Level world, @Nonnull Entity entity) {
 		int potency = calculateEntityPotency(entity);
 		if (doesTrigger(potency) && !stillFail()) {
 			runEntity(world, entity, potency);
 		}
 	}
 
-	void addBlock(@Nonnull World world, @Nonnull BlockPos pos) {
+	void addBlock(@Nonnull Level world, @Nonnull BlockPos pos) {
 		int potency = calculateBlockPotency(pos);
 		if (doesTrigger(potency) && !stillFail()) {
 			runBlock(world, pos, potency);
 		}
 	}
 
-	void addFinalBlock(@Nonnull World world, @Nonnull BlockPos pos) {
+	void addFinalBlock(@Nonnull Level world, @Nonnull BlockPos pos) {
 		int potency = calculateBlockPotency(pos);
 		if (doesTrigger(potency) && !stillFail()) {
 			runFinalBlock(world, pos, potency);
 		}
 	}
 
-	void specialAddBlock(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull EntityLivingBase caster) {
+	void specialAddBlock(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull LivingEntity caster) {
 		int potency = calculateBlockPotency(pos);
 		if (doesTrigger(potency) && !stillFail()) {
 			specialRunBlock(world, pos, caster, potency);
 		}
 	}
 
-	void specialAddFinalBlock(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull EntityLivingBase caster) {
+	void specialAddFinalBlock(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull LivingEntity caster) {
 		int potency = calculateBlockPotency(pos);
 		if (doesTrigger(potency) && !stillFail()) {
 			specialRunFinalBlock(world, pos, caster, potency);
 		}
 	}
 
-	void specialAddEntity(@Nonnull World world, @Nonnull Entity entity, @Nonnull EntityLivingBase caster) {
+	void specialAddEntity(@Nonnull Level world, @Nonnull Entity entity, @Nonnull LivingEntity caster) {
 		int potency = calculateEntityPotency(entity);
 		if (doesTrigger(potency) && !stillFail()) {
 			specialRunEntity(world, entity, caster, potency);
@@ -177,10 +130,10 @@ public abstract class Effect implements Cloneable {
 		entityList.removeIf(entity -> getPotency() < 1
 				|| (beam.entityToSkip != null
 				&& beam.entityToSkip.equals(entity))
-				|| (entity instanceof EntityLivingBase
-				&& ((EntityLivingBase) entity).getActivePotionEffect(MobEffects.INVISIBILITY) != null)
-				|| (entity instanceof EntityPlayer
-				&& ((EntityPlayer) entity).isSpectator()));
+				|| (entity instanceof LivingEntity
+				&& ((LivingEntity) entity).getEffect(MobEffects.INVISIBILITY) != null)
+				|| (entity instanceof Player
+				&& ((Player) entity).isSpectator()));
 		return entityList;
 	}
 
@@ -189,15 +142,18 @@ public abstract class Effect implements Cloneable {
 	}
 
 	private int calculateEntityPotency(Entity entity) {
-		int potency = Math.max(0, this.getPotency() - PosUtils.getDistance(beam.initLoc, beam.slope, entity.getPosition()) * ConfigValues.DISTANCE_LOSS);
-		for (ItemStack armor : entity.getArmorInventoryList())
-			if (armor != null && armor.getItem() instanceof IReflectiveArmor)
-				potency /= ((IReflectiveArmor) armor.getItem()).reflectionDampeningConstant(armor, this);
+		int potency = Math.max(0, this.getPotency() - PosUtils.getDistance(beam.initLoc, beam.slope, entity.blockPosition()) * ConfigValues.DISTANCE_LOSS);
+		// getArmorSlots() moved from Entity to LivingEntity in 1.20.1.
+		if (entity instanceof LivingEntity living) {
+			for (ItemStack armor : living.getArmorSlots())
+				if (armor != null && !armor.isEmpty() && armor.getItem() instanceof IReflectiveArmor)
+					potency /= ((IReflectiveArmor) armor.getItem()).reflectionDampeningConstant(armor, this);
+		}
 		return potency;
 	}
 
 	public boolean doesTrigger(int potency) {
-		return potency > 0 && ThreadLocalRandom.current().nextInt(( 255 * ConfigValues.BEAM_EFFECT_TRIGGER_CHANCE ) / potency) == 0;
+		return potency > 0 && ThreadLocalRandom.current().nextInt((255 * ConfigValues.BEAM_EFFECT_TRIGGER_CHANCE) / potency) == 0;
 	}
 
 	public boolean stillFail() {

@@ -1,39 +1,21 @@
 package com.teamwizardry.refraction.client.core;
 
-import com.teamwizardry.librarianlib.core.client.ClientTickHandler;
-import com.teamwizardry.librarianlib.features.sprite.Sprite;
-import com.teamwizardry.librarianlib.features.sprite.Texture;
-import com.teamwizardry.refraction.api.Constants;
+import com.mojang.blaze3d.vertex.*;
 import com.teamwizardry.refraction.api.IAmmo;
 import com.teamwizardry.refraction.api.IAmmoConsumer;
-import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.init.ModItems;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.MathHelper;
-import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import org.lwjgl.opengl.GL11;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.awt.*;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-
-/**
- * Created by Demoniaque.
- */
 public class GunOverlay {
 
 	public static final GunOverlay INSTANCE = new GunOverlay();
@@ -43,39 +25,23 @@ public class GunOverlay {
 	private static final int SELECTOR_SHIFT = 3;
 	private static final float SELECTOR_ALPHA = 0.7F;
 
-	private static Texture texBox;
-	private static Texture texHandleVignette;
-	private static Sprite sprBox;
-	private static Sprite sprHandleVignette;
-
-	static {
-		Utils.HANDLER.runIfClient(() -> {
-			texBox = new Texture(new ResourceLocation(Constants.MOD_ID, "textures/gui/ammoselector/gun_box.png"));
-			texHandleVignette = new Texture(new ResourceLocation(Constants.MOD_ID, "textures/gui/ammoselector/gun_vignette.png"));
-
-			sprBox = texBox.getSprite("box", 28, 135);
-			sprHandleVignette = texHandleVignette.getSprite("box", 28, 135);
-		});
-	}
-
 	public GunOverlay() {
 		MinecraftForge.EVENT_BUS.register(this);
 	}
 
 	@SubscribeEvent
-	public void overlay(RenderGameOverlayEvent.Post event) {
-		ItemStack stack = getItemInHand(ModItems.PHOTON_CANNON);
-		if (event.getType() != RenderGameOverlayEvent.ElementType.HOTBAR) return;
+	public void overlay(RenderGuiOverlayEvent.Post event) {
+		ItemStack stack = getItemInHand(ModItems.PHOTON_CANNON.get());
+		if (event.getOverlay().id().getPath().contains("hotbar")) return;
 		if (stack == null) return;
 
-		ScaledResolution res = new ScaledResolution(Minecraft.getMinecraft());
+		var res = Minecraft.getInstance().getWindow();
+		int posX = res.getGuiScaledWidth();
+		int posY = res.getGuiScaledHeight();
 
-		int posX = res.getScaledWidth();
-		int posY = res.getScaledHeight();
-
-		NBTTagCompound compound = stack.getTagCompound();
-		EntityPlayer player = Minecraft.getMinecraft().player;
-		if (player.isSneaking()) {
+		CompoundTag compound = stack.getTag();
+		var player = Minecraft.getInstance().player;
+		if (player.isShiftKeyDown()) {
 			List<ItemStack> ammoList = IAmmoConsumer.findAllAmmo(player);
 			Set<Color> colors = new HashSet<>();
 			for (ItemStack item : ammoList) {
@@ -85,89 +51,44 @@ public class GunOverlay {
 
 			int numSegmentsPerArc = (int) Math.ceil(360d / colors.size());
 			float anglePerColor = (float) (2 * Math.PI / colors.size());
-			float anglePerSegment = anglePerColor / (numSegmentsPerArc);
+			float anglePerSegment = anglePerColor / numSegmentsPerArc;
 			float angle = 0;
 
 			Color gunColor = Color.WHITE;
-			if (compound != null)
-				if (compound.hasKey("color"))
-					gunColor = new Color(compound.getInteger("color"));
+			if (compound != null && compound.contains("color"))
+				gunColor = new Color(compound.getInt("color"));
 
-			GlStateManager.pushMatrix();
-			GlStateManager.enableAlpha();
-			GlStateManager.enableBlend();
-			GlStateManager.disableTexture2D();
-			GlStateManager.translate(posX / 2, posY / 2, 0);
+			var poseStack = event.getGuiGraphics().pose();
+			poseStack.pushPose();
+			poseStack.translate(posX / 2f, posY / 2f, 0);
 
-			Tessellator tess = Tessellator.getInstance();
-			BufferBuilder bb = tess.getBuffer();
+			Tesselator tess = Tesselator.getInstance();
+			BufferBuilder bb = tess.getBuilder();
 			for (Color color : colors) {
 				float[] colorVals = color.getRGBColorComponents(null);
-				bb.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+				bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 				for (int i = 0; i < numSegmentsPerArc; i++) {
 					int currentRadius = SELECTOR_RADIUS + (gunColor.equals(color) ? SELECTOR_SHIFT : 0);
 					float currentAngle = i * anglePerSegment + angle;
-					bb.pos((currentRadius - SELECTOR_WIDTH / 2) * MathHelper.cos(currentAngle), (currentRadius - SELECTOR_WIDTH / 2) * MathHelper.sin(currentAngle), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
-					bb.pos((currentRadius - SELECTOR_WIDTH / 2) * MathHelper.cos(currentAngle + anglePerSegment), (currentRadius - SELECTOR_WIDTH / 2) * MathHelper.sin(currentAngle + anglePerSegment), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
-					bb.pos((currentRadius + SELECTOR_WIDTH / 2) * MathHelper.cos(currentAngle + anglePerSegment), (currentRadius + SELECTOR_WIDTH / 2) * MathHelper.sin(currentAngle + anglePerSegment), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
-					bb.pos((currentRadius + SELECTOR_WIDTH / 2) * MathHelper.cos(currentAngle), (currentRadius + SELECTOR_WIDTH / 2) * MathHelper.sin(currentAngle), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
+					bb.vertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
+					bb.vertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
+					bb.vertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
+					bb.vertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
 				}
-				tess.draw();
-
+				tess.end();
 				angle += anglePerColor;
 			}
 
-			GlStateManager.enableTexture2D();
-			GlStateManager.disableBlend();
-			GlStateManager.disableAlpha();
-			GlStateManager.popMatrix();
+			poseStack.popPose();
 		}
-
-
-		// RIGHT SIDEBAR //
-		GlStateManager.pushMatrix();
-		GlStateManager.enableAlpha();
-		GlStateManager.enableBlend();
-		GlStateManager.translate(posX, posY / 2, 0);
-		GlStateManager.color(1f, 1f, 1f);
-
-		if (compound != null) {
-			if (compound.hasKey("color")) {
-				texBox.bind();
-				sprBox.draw(ClientTickHandler.getTicks(), -28, -sprBox.getHeight() / 2);
-
-				Color color = new Color(compound.getInteger("color"));
-				GlStateManager.color(color.getRed(), color.getGreen(), color.getBlue());
-
-				int width = 0;
-				List<ItemStack> ammoList = IAmmoConsumer.findAllAmmo(Minecraft.getMinecraft().player, color);
-				for (ItemStack ammo : ammoList) {
-					IAmmo ammoItem = (IAmmo) ammo.getItem();
-					width = Math.min(28, width + (int) (ammoItem.remainingPercentage(ammo) * 28));
-				}
-
-				texHandleVignette.bind();
-				GlStateManager.translate(-posX, -posY / 2, 0);
-				GlStateManager.rotate(180, 0, 0, 1);
-				GlStateManager.translate(-28, -sprHandleVignette.getHeight() / 2, 0);
-				GlStateManager.translate(-posX, -posY / 2, 0);
-				GlStateManager.translate(28, -1, 0);
-				texHandleVignette.bind();
-				sprHandleVignette.drawClipped(ClientTickHandler.getTicks(), 0, 0, width, 135);
-			}
-		}
-
-		GlStateManager.translate(-posX, -posY / 2, 0);
-		GlStateManager.popMatrix();
-		// RIGHT SIDEBAR //
 	}
 
-	private ItemStack getItemInHand(Item item) {
-		ItemStack stack = Minecraft.getMinecraft().player.getHeldItemMainhand();
-		if (stack == ItemStack.EMPTY)
-			stack = Minecraft.getMinecraft().player.getHeldItemOffhand();
+	private ItemStack getItemInHand(net.minecraft.world.item.Item item) {
+		ItemStack stack = Minecraft.getInstance().player.getMainHandItem();
+		if (stack.isEmpty())
+			stack = Minecraft.getInstance().player.getOffhandItem();
 
-		if (stack == ItemStack.EMPTY)
+		if (stack.isEmpty())
 			return null;
 		if (stack.getItem() != item)
 			return null;

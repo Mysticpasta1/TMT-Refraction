@@ -1,126 +1,188 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
-import com.teamwizardry.refraction.Refraction;
-import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
+import com.teamwizardry.refraction.client.gui.GuiHandler;
 import com.teamwizardry.refraction.common.tile.TileBuilder;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumHand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code BlockModContainer}->{@link Block}+{@link EntityBlock}; the LibrarianLib GUI
+ * ({@code playerIn.openGui}) is opened client-side through {@code ClientProxy} (the builder GUI is a
+ * pure client screen, reimplemented in the client milestone).</p>
  */
-public class BlockBuilder extends BlockModContainer implements ILightSink {
+public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 
-	public static final PropertyEnum<EnumFacing> FACING = PropertyEnum.create("facing", EnumFacing.class);
+	public static final DirectionProperty FACING = BlockStateProperties.FACING;
+	/**
+	 * True while this builder is part of a fully formed 2³/3³ cube bank. Formed members render no
+	 * static model at all — the bank's anchor renderer draws one builder model scaled to the whole
+	 * bank instead. Maintained from {@link TileBuilder#serverTick()}.
+	 */
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty FORMED =
+			net.minecraft.world.level.block.state.properties.BooleanProperty.create("formed");
+	/**
+	 * True while this builder touches at least one other builder. Connected members render a
+	 * hollow "shell" (panel faces on their exposed sides, edge trims at corners) so a row/stack of
+	 * builders reads as one joined machine; a lone builder (or a bank member whose model is hidden
+	 * by {@link #FORMED}) uses the full builder model instead. Maintained from
+	 * {@link TileBuilder#serverTick()}.
+	 */
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty CONNECTED =
+			net.minecraft.world.level.block.state.properties.BooleanProperty.create("connected");
+	/**
+	 * Per-face "connected" flags (true when a builder occupies that neighbour). The blockstate's
+	 * shell parts render a panel/edge on every face whose flag is false, so a connected bank reads
+	 * as one joined machine. Maintained from {@link TileBuilder#serverTick()}.
+	 */
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty NORTH = BlockStateProperties.NORTH;
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty SOUTH = BlockStateProperties.SOUTH;
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty EAST = BlockStateProperties.EAST;
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty WEST = BlockStateProperties.WEST;
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty UP = BlockStateProperties.UP;
+	public static final net.minecraft.world.level.block.state.properties.BooleanProperty DOWN = BlockStateProperties.DOWN;
 
 	public BlockBuilder() {
-		super("builder", Material.IRON);
-		setHardness(1F);
-		setSoundType(SoundType.METAL);
-		setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion());
+		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH)
+				.setValue(FORMED, false).setValue(CONNECTED, false)
+				.setValue(NORTH, false).setValue(SOUTH, false).setValue(EAST, false)
+				.setValue(WEST, false).setValue(UP, false).setValue(DOWN, false));
 	}
 
-	private TileBuilder getTE(World world, BlockPos pos) {
-		return (TileBuilder) world.getTileEntity(pos);
-	}
-
-	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		if(beam.isAesthetic()) return true;
-		TileBuilder te = getTE(world, pos);
-		if (te != null)
-			te.handleBeam(beam);
-		return true;
-	}
-
+	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public BlockRenderLayer getRenderLayer() {
-		return BlockRenderLayer.TRANSLUCENT;
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction dir, @Nonnull BlockState neighborState,
+								  @Nonnull net.minecraft.world.level.LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+		// A neighbour changed: the cached group shape (bank membership/cube tier) may be stale.
+		if (level.getBlockEntity(pos) instanceof TileBuilder te) te.invalidateGroupShape();
+		return state;
+	}
+
+	@Nullable
+	private TileBuilder getTE(Level world, BlockPos pos) {
+		BlockEntity be = world.getBlockEntity(pos);
+		return be instanceof TileBuilder ? (TileBuilder) be : null;
 	}
 
 	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
-	}
-
-	@Override
-	public boolean onBlockActivated(@Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull IBlockState state, @Nonnull EntityPlayer playerIn, @Nonnull EnumHand hand, @Nonnull EnumFacing facing, float hitX, float hitY, float hitZ) {
-		if (worldIn.isRemote)
-			playerIn.openGui(Refraction.instance, 1, playerIn.world, pos.getX(), pos.getY(), pos.getZ());
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		if (beam.isAesthetic()) return true;
+		TileBuilder te = getTE(world, pos);
+		if (te != null) te.handleBeam(beam);
 		return true;
 	}
 
 	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.CUTOUT;
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
 	}
 
-	@Override
 	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
+	@Nonnull
 	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
-	}
+	public InteractionResult use(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
+		// Sneak + use opens the blueprint editor (pure client screen); plain use opens the
+		// material inventory. A full cube bank acts as one machine, so both route to the group
+		// anchor: one shared blueprint and one shared (expanded) inventory.
+		if (playerIn.isShiftKeyDown()) {
+			if (worldIn.isClientSide) {
+				TileBuilder te = getTE(worldIn, pos);
+				BlockPos target = te != null && te.groupCube() >= 2 ? te.groupAnchor() : pos;
+				// Called straight (see ClientScreens): a DistExecutor lambda would pin GuiBuilder
+				// into this class's constant pool and break dedicated-server loading.
+				if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT)
+					com.teamwizardry.refraction.client.ClientScreens.openBuilder(target);
+			}
+			return InteractionResult.sidedSuccess(worldIn.isClientSide);
+		}
+		if (!worldIn.isClientSide && playerIn instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+			TileBuilder te = getTE(worldIn, pos);
+			if (te != null) {
+				TileBuilder target = te.groupCube() >= 2 && worldIn.getBlockEntity(te.groupAnchor()) instanceof TileBuilder anchor
+						? anchor : te;
+				int size = target.activeInventorySize();
+				net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer, new net.minecraft.world.MenuProvider() {
+					@Nonnull
+					@Override
+					public Component getDisplayName() {
+						return Component.translatable("gui.refraction.builder");
+					}
 
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return super.isToolEffective(type, state) || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
+					@Override
+					public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id, @Nonnull net.minecraft.world.entity.player.Inventory playerInv, @Nonnull Player p) {
+						return new com.teamwizardry.refraction.common.container.BuilderMenu(id, playerInv, target.inventory, size);
+					}
+				}, buf -> buf.writeVarInt(size));
+			}
+		}
+		return InteractionResult.sidedSuccess(worldIn.isClientSide);
 	}
 
 	@Nullable
 	@Override
-	public TileEntity createTileEntity(@Nonnull World world, @Nonnull IBlockState iBlockState) {
-		return new TileBuilder();
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		// Horizontal directional placement: the front faces the player, the build region extends
+		// out of the back face.
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+	}
+
+	@Override
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING, FORMED, CONNECTED, NORTH, SOUTH, EAST, WEST, UP, DOWN);
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public @Nonnull IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
-		return this.getStateFromMeta(meta).withProperty(FACING, facing);
+	public void onRemove(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
+		if (!state.is(newState.getBlock())) {
+			TileBuilder te = getTE(worldIn, pos);
+			if (te != null) net.minecraft.world.Containers.dropContents(worldIn, pos, te.inventory);
+		}
+		super.onRemove(state, worldIn, pos, newState, isMoving);
 	}
 
-	@SuppressWarnings("deprecation")
+	@Nullable
 	@Override
-	public @Nonnull IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta & 7));
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileBuilder(pos, state);
 	}
 
+	@Nullable
 	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(FACING).getIndex();
-	}
-
-	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, FACING);
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.BUILDER.get() ? (lvl, pos, st, be) -> com.teamwizardry.refraction.api.MultipleBeamTile.tick(lvl, pos, st, (com.teamwizardry.refraction.api.MultipleBeamTile) be) : null;
 	}
 }

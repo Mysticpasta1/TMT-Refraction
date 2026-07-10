@@ -1,55 +1,65 @@
 package com.teamwizardry.refraction.api.beam;
 
 import com.google.common.collect.HashMultimap;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.lang.ref.WeakReference;
 import java.util.HashSet;
 
+/**
+ * Tracks which block positions a beam passes through so per-block "beam" effects can run.
+ *
+ * <p>1.20.1 port: {@code AxisAlignedBB}->{@link AABB}, {@code Vec3d}->{@link Vec3},
+ * {@code World}->{@link Level}, {@code BlockPos.getAllInBox}->{@link BlockPos#betweenClosed}
+ * (whose cursor must be {@link BlockPos#immutable() copied} before storing), and
+ * {@code new BlockPos(Vec3d)}->{@link BlockPos#containing(Vec3)}.</p>
+ */
 public class BlockTracker {
 	public HashMultimap<BlockPos, Beam> locations;
-	public WeakReference<World> world;
+	public WeakReference<Level> world;
 
-	public BlockTracker(World world) {
+	public BlockTracker(Level world) {
 		this.world = new WeakReference<>(world);
 		locations = HashMultimap.create();
 	}
 
 	public void addBeam(Beam beam) {
 		HashSet<BlockPos> possible = new HashSet<>();
-		Vec3d slope = beam.slope;
-		Vec3d curPos = beam.initLoc;
+		Vec3 slope = beam.slope;
+		Vec3 curPos = beam.initLoc;
 		boolean finished = false;
 		while (!finished) {
-			Vec3d nextPos = curPos.add(slope);
-			for (BlockPos pos : BlockPos.getAllInBox(new BlockPos(curPos), new BlockPos(nextPos)))
-				possible.add(pos);
+			Vec3 nextPos = curPos.add(slope);
+			for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(curPos), BlockPos.containing(nextPos)))
+				possible.add(pos.immutable());
 			if (curPos.distanceTo(beam.finalLoc) <= curPos.distanceTo(nextPos))
 				finished = true;
 			curPos = nextPos;
 		}
 
-		Vec3d invSlope = new Vec3d(1 / slope.x, 1 / slope.y, 1 / slope.z);
+		Vec3 invSlope = new Vec3(1 / slope.x, 1 / slope.y, 1 / slope.z);
 
 		for (BlockPos pos : possible) {
 			if (collides(beam, pos, invSlope))
 				locations.put(pos, beam);
 		}
 
-		locations.remove(new BlockPos(beam.initLoc), beam);
-		locations.remove(beam.trace.getBlockPos(), beam);
+		locations.remove(BlockPos.containing(beam.initLoc), beam);
+		if (beam.trace instanceof BlockHitResult blockHit)
+			locations.remove(blockHit.getBlockPos(), beam);
 	}
 
-	private boolean collides(Beam beam, BlockPos pos, Vec3d invSlope) {
+	private boolean collides(Beam beam, BlockPos pos, Vec3 invSlope) {
 		boolean signX = invSlope.x < 0;
 		boolean signY = invSlope.y < 0;
 		boolean signZ = invSlope.z < 0;
 
 		double txMin, txMax, tyMin, tyMax, tzMin, tzMax;
-		AxisAlignedBB axis = new AxisAlignedBB(pos);
+		AABB axis = new AABB(pos);
 
 		txMin = ((signX ? axis.maxX : axis.minX) - beam.initLoc.x) * invSlope.x;
 		txMax = ((signX ? axis.minX : axis.maxX) - beam.initLoc.x) * invSlope.x;
@@ -75,10 +85,11 @@ public class BlockTracker {
 	}
 
 	public void generateEffects() {
-		if (world.get() != null) {
+		Level level = world.get();
+		if (level != null) {
 			for (BlockPos pos : locations.keySet()) {
 				for (Beam beam : locations.get(pos)) {
-					EffectTracker.addEffect(world.get(), new Vec3d(pos), beam.effect);
+					EffectTracker.addEffect(level, Vec3.atLowerCornerOf(pos), beam.effect);
 				}
 			}
 		}

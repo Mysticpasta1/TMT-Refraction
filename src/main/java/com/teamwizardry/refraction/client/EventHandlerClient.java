@@ -1,19 +1,20 @@
 package com.teamwizardry.refraction.client;
 
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
-import com.teamwizardry.librarianlib.features.network.PacketHandler;
 import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.api.IAmmo;
 import com.teamwizardry.refraction.api.IAmmoConsumer;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.common.network.PacketAmmoColorChange;
+import com.teamwizardry.refraction.common.network.PacketHandler;
 import net.minecraft.client.Minecraft;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.client.event.MouseEvent;
-import net.minecraftforge.client.event.TextureStitchEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
+
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -21,9 +22,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Created by TheCodeWarrior
- */
 public class EventHandlerClient {
 	public static final EventHandlerClient INSTANCE = new EventHandlerClient();
 	public static int index = 0;
@@ -33,20 +31,12 @@ public class EventHandlerClient {
 	}
 
 	@SubscribeEvent
-	public void stitch(TextureStitchEvent.Pre event) {
-		event.getMap().registerSprite(new ResourceLocation(Constants.MOD_ID, "particles/glow"));
-		event.getMap().registerSprite(new ResourceLocation(Constants.MOD_ID, "particles/star"));
-		event.getMap().registerSprite(new ResourceLocation(Constants.MOD_ID, "particles/sparkle_blurred"));
-		event.getMap().registerSprite(new ResourceLocation(Constants.MOD_ID, "particles/lens_flare_1"));
-	}
-
-	@SubscribeEvent
-	public void onMouseEvent(MouseEvent event) {
-		if (event.getDwheel() != 0 && Minecraft.getMinecraft().player.isSneaking()) {
-			ItemStack stack = Minecraft.getMinecraft().player.getHeldItemMainhand();
+	public void onMouseEvent(InputEvent.MouseScrollingEvent event) {
+		if (event.getScrollDelta() != 0 && Minecraft.getInstance().player.isShiftKeyDown()) {
+			ItemStack stack = Minecraft.getInstance().player.getMainHandItem();
 			if (stack.getItem() instanceof IAmmoConsumer) {
 
-				List<ItemStack> ammoList = IAmmoConsumer.findAllAmmo(Minecraft.getMinecraft().player);
+				List<ItemStack> ammoList = IAmmoConsumer.findAllAmmo(Minecraft.getInstance().player);
 				if (ammoList.size() <= 0) {
 					event.setCanceled(true);
 					return;
@@ -54,7 +44,8 @@ public class EventHandlerClient {
 				Set<Color> colorSet = ammoList.stream().map(ammo -> new Color(((IAmmo) ammo.getItem()).getInternalColor(ammo), true)).collect(Collectors.toSet());
 				List<Color> colors = new ArrayList<>(colorSet);
 
-				Color gunColor = new Color(ItemNBTHelper.getInt(stack, "color", 0xFFFFFF), true);
+				CompoundTag tag = stack.getTag();
+				Color gunColor = new Color(tag != null ? tag.getInt("color") : 0xFFFFFF, true);
 				int slot = -1;
 				for (Color color : colors)
 					if (Utils.doColorsMatchNoAlpha(color, gunColor)) {
@@ -63,16 +54,16 @@ public class EventHandlerClient {
 					}
 				if (slot == -1) slot = 0;
 
-				if (event.getDwheel() > 0) {
+				if (event.getScrollDelta() > 0) {
 					if (colors.size() - 1 >= slot + 1)
-						PacketHandler.NETWORK.sendToServer(new PacketAmmoColorChange(Minecraft.getMinecraft().player.inventory.getSlotFor(stack), colors.get(slot + 1)));
+						PacketHandler.CHANNEL.sendToServer(new PacketAmmoColorChange(Minecraft.getInstance().player.getInventory().findSlotMatchingItem(stack), colors.get(slot + 1)));
 					else
-						PacketHandler.NETWORK.sendToServer(new PacketAmmoColorChange(Minecraft.getMinecraft().player.inventory.getSlotFor(stack), colors.get(0)));
-				} else if (event.getDwheel() < 0) {
+						PacketHandler.CHANNEL.sendToServer(new PacketAmmoColorChange(Minecraft.getInstance().player.getInventory().findSlotMatchingItem(stack), colors.get(0)));
+				} else if (event.getScrollDelta() < 0) {
 					if (slot - 1 >= 0)
-						PacketHandler.NETWORK.sendToServer(new PacketAmmoColorChange(Minecraft.getMinecraft().player.inventory.getSlotFor(stack), colors.get(slot - 1)));
+						PacketHandler.CHANNEL.sendToServer(new PacketAmmoColorChange(Minecraft.getInstance().player.getInventory().findSlotMatchingItem(stack), colors.get(slot - 1)));
 					else
-						PacketHandler.NETWORK.sendToServer(new PacketAmmoColorChange(Minecraft.getMinecraft().player.inventory.getSlotFor(stack), colors.get(colors.size() - 1)));
+						PacketHandler.CHANNEL.sendToServer(new PacketAmmoColorChange(Minecraft.getInstance().player.getInventory().findSlotMatchingItem(stack), colors.get(colors.size() - 1)));
 				}
 				event.setCanceled(true);
 			}

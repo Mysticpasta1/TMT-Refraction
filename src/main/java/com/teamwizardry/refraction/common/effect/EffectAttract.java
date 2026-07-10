@@ -3,22 +3,22 @@ package com.teamwizardry.refraction.common.effect;
 import com.teamwizardry.refraction.api.CapsUtils;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.api.beam.Effect;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
+import java.awt.Color;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static com.teamwizardry.refraction.api.beam.EffectTracker.gravityReset;
@@ -26,6 +26,11 @@ import static com.teamwizardry.refraction.api.beam.EffectTracker.gravityReset;
 /**
  * Created by Demoniaque
  * Will attract any entities that intersect with the beam. < 128 only attracts item entities.
+ *
+ * <p>1.20.1 port: motion setters ({@code motionX/Y/Z}) -> {@link Entity#setDeltaMovement},
+ * {@code velocityChanged}->{@code hurtMarked}, {@code TileEntity}->{@link BlockEntity},
+ * {@code IInventory}->{@link Container}, {@code EntityItem}->{@link ItemEntity}, capability access via
+ * {@link ForgeCapabilities#ITEM_HANDLER}.</p>
  */
 public class EffectAttract extends Effect {
 
@@ -40,69 +45,65 @@ public class EffectAttract extends Effect {
 	}
 
 	private void setEntityMotion(Entity entity, double potency) {
-		Vec3d pullDir;
 		if (beam.finalLoc != null) {
-			pullDir = beam.initLoc.subtract(beam.finalLoc).normalize();
+			Vec3 pullDir = beam.initLoc.subtract(beam.finalLoc).normalize();
 			entity.setNoGravity(true);
-			entity.motionY = pullDir.y * potency / 255.0;
-			entity.motionZ = pullDir.z * potency / 255.0;
-			entity.motionX = pullDir.x * potency / 255.0;
+			entity.setDeltaMovement(pullDir.x * potency / 255.0, pullDir.y * potency / 255.0, pullDir.z * potency / 255.0);
 			entity.fallDistance = 0;
 		}
 	}
 
 	@Override
-	public void runEntity(World world, Entity entity, int potency) {
-		if(entity instanceof EntityLivingBase && Utils.entityWearsFullReflective((EntityLivingBase)entity)) return;
-		if(entity instanceof EntityPlayer && ((EntityPlayer)entity).isCreative()) return;
+	public void runEntity(Level world, Entity entity, int potency) {
+		if (entity instanceof LivingEntity && Utils.entityWearsFullReflective((LivingEntity) entity)) return;
+		if (entity instanceof Player player && player.isCreative()) return;
 		setEntityMotion(entity, potency);
 		gravityReset.put(entity, 10);
-		if (entity instanceof EntityPlayer)
-			((EntityPlayer) entity).velocityChanged = true;
+		if (entity instanceof Player player)
+			player.hurtMarked = true;
 	}
 
 	@Override
-	public void runBlock(World world, BlockPos pos, int potency) {
-		if (beam.trace == null || beam.trace.getBlockPos() == null) return;
-		TileEntity tile = world.getTileEntity(beam.trace.getBlockPos());
+	public void runBlock(Level world, BlockPos pos, int potency) {
+		if (!(beam.trace instanceof BlockHitResult hit)) return;
+		BlockPos tracePos = hit.getBlockPos();
+		BlockEntity tile = world.getBlockEntity(tracePos);
 		if (tile == null) return;
-		if (!EffectBurn.burnedTileTracker.contains(beam.trace.getBlockPos())) return;
-		EffectBurn.burnedTileTracker.remove(beam.trace.getBlockPos());
-		if (ThreadLocalRandom.current().nextInt(potency > 0 ? 10 * potency : 1) == 0) return;
+		// Cyan pulls straight out of any inventory it shines into — no burn-a-hole step. Paced by
+		// potency so weak beams trickle and strong beams stream.
+		if (ThreadLocalRandom.current().nextInt(4) != 0) return;
+		int amount = Math.max(1, potency / 50);
 
-		if (tile instanceof IInventory) {
-			IInventory inv = (IInventory) tile;
-
+		if (tile instanceof Container inv) {
 			int lastSlot = 0;
-			for (int i = inv.getSizeInventory() - 1; i > 0; i--) {
-				if (!inv.getStackInSlot(i).isEmpty()) {
+			for (int i = inv.getContainerSize() - 1; i > 0; i--) {
+				if (!inv.getItem(i).isEmpty()) {
 					lastSlot = i;
 					break;
 				}
 			}
-			ItemStack slotStack = inv.getStackInSlot(lastSlot);
+			ItemStack slotStack = inv.getItem(lastSlot);
 			if (slotStack.isEmpty()) return;
 
-			ItemStack stack = inv.decrStackSize(lastSlot, slotStack.getCount() < potency / 50 ? slotStack.getCount() : potency / 50);
-			if (!stack.isEmpty()) extractItem(world, beam.trace, stack);
-		} else if (tile.hasCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, beam.trace.sideHit)) {
-			IItemHandler cap = tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, beam.trace.sideHit);
+			ItemStack stack = inv.removeItem(lastSlot, Math.min(slotStack.getCount(), amount));
+			if (!stack.isEmpty()) extractItem(world, hit, stack);
+		} else {
+			IItemHandler cap = tile.getCapability(ForgeCapabilities.ITEM_HANDLER, hit.getDirection()).orElse(null);
+			if (cap == null) return;
 			int lastSlot = CapsUtils.getLastOccupiedSlot(cap);
 			if (CapsUtils.getOccupiedSlotCount(cap) > 0) {
-				ItemStack stack = cap.extractItem(lastSlot, cap.getStackInSlot(lastSlot).getCount() < potency / 50 ? cap.getStackInSlot(lastSlot).getCount() : potency / 50, false);
-				if (!stack.isEmpty()) extractItem(world, beam.trace, stack);
+				ItemStack stack = cap.extractItem(lastSlot, Math.min(cap.getStackInSlot(lastSlot).getCount(), amount), false);
+				if (!stack.isEmpty()) extractItem(world, hit, stack);
 			}
 		}
 	}
 
-	private static void extractItem(World world, RayTraceResult trace, ItemStack stack)
-	{
-		Vec3d posVec = new Vec3d(trace.getBlockPos().getX() + 0.5, trace.getBlockPos().getY() + 0.5, trace.getBlockPos().getZ() + 0.5);
-		Vec3d popVec = posVec.add(trace.hitVec.subtract(posVec).scale(1.5));
-		EntityItem item = new EntityItem(world, popVec.x, popVec.y, popVec.z, stack);
-		item.motionX = 0;
-		item.motionY = 0;
-		item.motionZ = 0;
-		world.spawnEntity(item);
+	private static void extractItem(Level world, BlockHitResult trace, ItemStack stack) {
+		BlockPos pos = trace.getBlockPos();
+		Vec3 posVec = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+		Vec3 popVec = posVec.add(trace.getLocation().subtract(posVec).scale(1.5));
+		ItemEntity item = new ItemEntity(world, popVec.x, popVec.y, popVec.z, stack);
+		item.setDeltaMovement(Vec3.ZERO);
+		world.addFreshEntity(item);
 	}
 }

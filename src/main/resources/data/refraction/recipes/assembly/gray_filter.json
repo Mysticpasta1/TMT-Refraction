@@ -1,0 +1,53 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    }
+  ],
+  "result": {
+    "item": "refraction:filter",
+    "nbt": {
+      "Damage": 11
+    }
+  },
+  "min_color": [
+    128,
+    128,
+    128,
+    128
+  ],
+  "max_color": [
+    128,
+    128,
+    128,
+    255
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:lens_glass",
+      "count": 3
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy",
+      "count": 4
+    },
+    {
+      "tag": "forge:storage_blocks/iron"
+    },
+    {
+      "tag": "forge:dusts/redstone",
+      "count": 2
+    },
+    {
+      "tag": "forge:gems/diamond"
+    }
+  ],
+  "result": {
+    "item": "refraction:builder"
+  },
+  "min_color": [
+    0,
+    255,
+    0,
+    64
+  ],
+  "max_color": [
+    0,
+    255,
+    0,
+    192
+  ]
+}

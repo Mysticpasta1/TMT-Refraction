@@ -1,0 +1,28 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "forge:gems/diamond",
+      "count": 4
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy",
+      "count": 3
+    }
+  ],
+  "result": {
+    "item": "refraction:disco_ball"
+  },
+  "min_color": [
+    255,
+    0,
+    255,
+    64
+  ],
+  "max_color": [
+    255,
+    0,
+    255,
+    128
+  ]
+}

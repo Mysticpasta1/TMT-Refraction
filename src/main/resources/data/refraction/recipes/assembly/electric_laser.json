@@ -1,0 +1,45 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:optic_fiber",
+      "count": 4
+    },
+    {
+      "tag": "forge:storage_blocks/iron"
+    },
+    {
+      "tag": "forge:dusts/redstone",
+      "count": 3
+    },
+    {
+      "tag": "forge:ingots/iron"
+    },
+    {
+      "tag": "forge:ingots/netherite"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy",
+      "count": 6
+    },
+    {
+      "tag": "refraction:lens_glass",
+      "count": 3
+    }
+  ],
+  "result": {
+    "item": "refraction:electric_laser"
+  },
+  "min_color": [
+    0,
+    96,
+    255,
+    54
+  ],
+  "max_color": [
+    0,
+    160,
+    255,
+    128
+  ]
+}

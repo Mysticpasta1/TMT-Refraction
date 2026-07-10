@@ -1,0 +1,33 @@
+{
+  "__comment": "Single outer face of a connected builder bank (side panel).",
+  "textures": {
+    "particle": "refraction:block/builder_shell",
+    "t": "refraction:block/builder_shell"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#t",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "cullface": "north"
+        }
+      }
+    }
+  ]
+}

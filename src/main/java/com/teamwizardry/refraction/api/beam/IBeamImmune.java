@@ -1,14 +1,16 @@
 package com.teamwizardry.refraction.api.beam;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
 
 /**
  * @author WireSegal
- *         Created at 9:53 PM on 12/9/16.
+ *
+ * <p>1.20.1: {@code net.minecraft.world.World} is now {@link Level}, and {@code BlockPos} moved to
+ * {@code net.minecraft.core}.</p>
  */
 public interface IBeamImmune {
-	boolean isImmune(@Nonnull World world, @Nonnull BlockPos pos);
+	boolean isImmune(@Nonnull Level world, @Nonnull BlockPos pos);
 }

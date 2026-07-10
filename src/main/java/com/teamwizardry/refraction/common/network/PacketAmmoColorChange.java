@@ -1,46 +1,37 @@
 package com.teamwizardry.refraction.common.network;
 
-import com.teamwizardry.librarianlib.features.helpers.ItemNBTHelper;
-import com.teamwizardry.librarianlib.features.network.PacketBase;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.item.ItemStack;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.awt.*;
+import java.util.function.Supplier;
 
-/**
- * Created by Demoniaque.
- */
-public class PacketAmmoColorChange extends PacketBase {
+public record PacketAmmoColorChange(int slot, Color color) {
 
-	public int slot;
-	public Color color;
+    public static void encode(PacketAmmoColorChange msg, FriendlyByteBuf buf) {
+        buf.writeInt(msg.slot);
+        buf.writeInt(msg.color.getRGB());
+    }
 
-	public PacketAmmoColorChange() {
+    public static PacketAmmoColorChange decode(FriendlyByteBuf buf) {
+        int slot = buf.readInt();
+        Color color = new Color(buf.readInt(), true);
+        return new PacketAmmoColorChange(slot, color);
+    }
 
-	}
-
-	public PacketAmmoColorChange(int slot, Color color) {
-		this.slot = slot;
-		this.color = color;
-	}
-
-	@Override
-	public void toBytes(ByteBuf buf) {
-		buf.writeInt(slot);
-		buf.writeInt(color.getRGB());
-	}
-
-	@Override
-	public void fromBytes(ByteBuf buf) {
-		slot = buf.readInt();
-		color = new Color(buf.readInt(), true);
-	}
-
-	@Override
-	public void handle(MessageContext messageContext) {
-		ItemStack stack = messageContext.getServerHandler().player.inventory.getStackInSlot(slot);
-		if (stack.isEmpty()) return;
-		ItemNBTHelper.setInt(stack, "color", color.getRGB());
-	}
+    public static void handle(PacketAmmoColorChange msg, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            var player = ctx.get().getSender();
+            if (player != null) {
+                ItemStack stack = player.getInventory().getItem(msg.slot);
+                if (!stack.isEmpty()) {
+                    CompoundTag tag = stack.getOrCreateTag();
+                    tag.putInt("color", msg.color.getRGB());
+                }
+            }
+        });
+        ctx.get().setPacketHandled(true);
+    }
 }

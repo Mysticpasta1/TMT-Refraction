@@ -9,4 +9,4 @@ Ks 0.800000 0.800000 0.800000
 Ni 1.000000
 d 1.000000
 illum 2
-map_Kd refraction:blocks/reflection_chamber
+map_Kd refraction:block/reflection_chamber

@@ -1,39 +1,63 @@
 package com.teamwizardry.refraction.common.tile;
 
-import com.teamwizardry.librarianlib.features.autoregister.TileRegister;
-import com.teamwizardry.librarianlib.features.saving.Save;
 import com.teamwizardry.refraction.api.MultipleBeamTile;
 import com.teamwizardry.refraction.api.Utils;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.state.BlockState;
 
-import java.awt.*;
+import javax.annotation.Nonnull;
+import java.awt.Color;
 
 /**
  * Created by Saad on 9/11/2016.
+ *
+ * <p>1.20.1 port: extends the ported {@link MultipleBeamTile}; {@code @Save Color} is persisted as
+ * its packed ARGB int; {@code world.isRemote}->{@code level.isClientSide},
+ * {@code markDirty()}->{@code setChanged()}.</p>
  */
-@TileRegister("spectrometer")
 public class TileSpectrometer extends MultipleBeamTile {
 
-	@Save
 	public Color currentColor = new Color(0, 0, 0, 0);
-	@Save
 	public int alpha = 0;
 
-	@Override
-	public void update() {
-		super.update();
+	public TileSpectrometer(BlockPos pos, BlockState state) {
+		super(ModBlockEntities.SPECTROMETER.get(), pos, state);
+	}
 
-		if (world.isRemote) return;
+	@Override
+	public void serverTick() {
+		super.serverTick();
+
+		if (level.isClientSide) return;
 		if (outputBeam == null && !Utils.doColorsMatch(currentColor, new Color(0, 0, 0, 0))) {
 			currentColor = Utils.mixColors(currentColor, new Color(0, 0, 0, 0), 0.9);
 			alpha = currentColor.getAlpha();
-			markDirty();
+			setChanged();
+			sync();
 			return;
 		}
 
 		if (outputBeam != null && !Utils.doColorsMatch(currentColor, outputBeam.getColor())) {
 			currentColor = Utils.mixColors(currentColor, outputBeam.getColor(), 0.9);
 			alpha = currentColor.getAlpha();
-			markDirty();
+			setChanged();
+			sync();
 		}
+	}
+
+	@Override
+	protected void saveAdditional(@Nonnull CompoundTag tag) {
+		super.saveAdditional(tag);
+		tag.putInt("currentColor", currentColor.getRGB());
+		tag.putInt("alpha", alpha);
+	}
+
+	@Override
+	public void load(@Nonnull CompoundTag tag) {
+		super.load(tag);
+		if (tag.contains("currentColor")) currentColor = new Color(tag.getInt("currentColor"), true);
+		alpha = tag.getInt("alpha");
 	}
 }

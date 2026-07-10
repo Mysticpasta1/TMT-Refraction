@@ -1,43 +1,45 @@
 package com.teamwizardry.refraction.common.tile;
 
-import com.teamwizardry.librarianlib.features.autoregister.TileRegister;
-import com.teamwizardry.librarianlib.features.base.block.tile.TileMod;
-import com.teamwizardry.librarianlib.features.base.block.tile.TileModTickable;
-import com.teamwizardry.librarianlib.features.math.Matrix4;
-import com.teamwizardry.librarianlib.features.saving.Save;
 import com.teamwizardry.refraction.api.beam.Beam;
-import net.minecraft.util.ITickable;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import com.teamwizardry.refraction.api.math.Matrix4;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
-
+import javax.annotation.Nullable;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: mirrors {@link TileMirror} (see it for the shared eased-rotation idiom). Splits an
+ * incoming beam into a reflected and a transmitted half-strength beam.</p>
  */
-@TileRegister("splitter")
-public class TileSplitter extends TileModTickable {
+public class TileSplitter extends BlockEntity {
 
-	@Save
 	public float rotXUnpowered, rotYUnpowered, rotXPowered = Float.NaN, rotYPowered = Float.NaN;
-	@Save
 	public float rotDestX, rotPrevX, rotDestY, rotPrevY;
-	@Save
 	public boolean transitionX = false, transitionY = false, powered = false;
-	@Save
 	public long worldTime = 0;
 
-	public TileSplitter() {
+	public TileSplitter(BlockPos pos, BlockState state) {
+		super(ModBlockEntities.SPLITTER.get(), pos, state);
 	}
 
 	@Nonnull
-	@SideOnly(Side.CLIENT)
 	@Override
-	public net.minecraft.util.math.AxisAlignedBB getRenderBoundingBox() {
-		return INFINITE_EXTENT_AABB;
+	public AABB getRenderBoundingBox() {
+		return new AABB(getBlockPos()).inflate(256);
 	}
 
 	public float getRotX() {
@@ -50,8 +52,9 @@ public class TileSplitter extends TileModTickable {
 		rotPrevX = rotDestX;
 		rotDestX = rotX;
 		transitionX = true;
-		worldTime = world.getTotalWorldTime();
-		markDirty();
+		worldTime = level.getGameTime();
+		setChanged();
+		sync();
 	}
 
 	public float getRotY() {
@@ -64,8 +67,28 @@ public class TileSplitter extends TileModTickable {
 		rotPrevY = rotDestY;
 		rotDestY = rotY;
 		transitionY = true;
-		worldTime = world.getTotalWorldTime();
-		markDirty();
+		worldTime = level.getGameTime();
+		setChanged();
+		sync();
+	}
+
+	/** Pushes rotation/transition state to tracking clients so the rendered head tracks the angle. */
+	private void sync() {
+		if (level != null && !level.isClientSide)
+			level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+	}
+
+	@Override
+	public CompoundTag getUpdateTag() {
+		CompoundTag tag = super.getUpdateTag();
+		saveAdditional(tag);
+		return tag;
+	}
+
+	@Nullable
+	@Override
+	public Packet<ClientGamePacketListener> getUpdatePacket() {
+		return ClientboundBlockEntityDataPacket.create(this);
 	}
 
 	public void handle(Beam beam) {
@@ -79,57 +102,59 @@ public class TileSplitter extends TileModTickable {
 		}
 
 		Matrix4 matrix = new Matrix4();
-		matrix.rotate(Math.toRadians(y), new Vec3d(0, 1, 0));
-		matrix.rotate(Math.toRadians(x), new Vec3d(1, 0, 0));
+		matrix.rotate(Math.toRadians(y), new Vec3(0, 1, 0));
+		matrix.rotate(Math.toRadians(x), new Vec3(1, 0, 0));
 
-		Vec3d normal = matrix.apply(new Vec3d(0, 1, 0));
+		Vec3 normal = matrix.apply(new Vec3(0, 1, 0));
 
-		Vec3d incomingDir = beam.finalLoc.subtract(beam.initLoc).normalize();
-		Vec3d outgoingDir = incomingDir.subtract(normal.scale(incomingDir.dotProduct(normal) * 2));
+		Vec3 incomingDir = beam.finalLoc.subtract(beam.initLoc).normalize();
+		Vec3 outgoingDir = incomingDir.subtract(normal.scale(incomingDir.dot(normal) * 2));
 
 		beam.createSimilarBeam(outgoingDir).setEffect(beam.effect.copy().setPotency(beam.getColor().getAlpha() / 2)).spawn();
 		beam.createSimilarBeam(incomingDir).setEffect(beam.effect.copy().setPotency(beam.getColor().getAlpha() / 2)).spawn();
 	}
 
-	@Override
-	public void tick() {
-		double transitionTimeMaxX = Math.max(3, Math.min(Math.abs((rotPrevX - rotDestX) / 2.0), 10)),
-				transitionTimeMaxY = Math.max(3, Math.min(Math.abs((rotPrevY - rotDestY) / 2.0), 10));
-		double worldTimeTransition = (world.getTotalWorldTime() - worldTime);
+	public static void tick(Level level, BlockPos pos, BlockState state, TileSplitter tile) {
+		boolean wasTransitioning = tile.transitionX || tile.transitionY;
+		double transitionTimeMaxX = Math.max(3, Math.min(Math.abs((tile.rotPrevX - tile.rotDestX) / 2.0), 10)),
+				transitionTimeMaxY = Math.max(3, Math.min(Math.abs((tile.rotPrevY - tile.rotDestY) / 2.0), 10));
+		double worldTimeTransition = (level.getGameTime() - tile.worldTime);
 
 		float rotX, rotY;
-		if (transitionX) {
+		if (tile.transitionX) {
 			if (worldTimeTransition < transitionTimeMaxX) {
-				if (Math.round(rotDestX) > Math.round(rotPrevX))
-					rotX = -((rotDestX - rotPrevX) / 2) * MathHelper.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxX)) + (rotDestX + rotPrevX) / 2;
+				if (Math.round(tile.rotDestX) > Math.round(tile.rotPrevX))
+					rotX = -((tile.rotDestX - tile.rotPrevX) / 2) * Mth.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxX)) + (tile.rotDestX + tile.rotPrevX) / 2;
 				else
-					rotX = ((rotPrevX - rotDestX) / 2) * MathHelper.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxX)) + (rotDestX + rotPrevX) / 2;
-				if (powered) rotXPowered = rotX;
-				else rotXUnpowered = rotX;
+					rotX = ((tile.rotPrevX - tile.rotDestX) / 2) * Mth.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxX)) + (tile.rotDestX + tile.rotPrevX) / 2;
+				if (tile.powered) tile.rotXPowered = rotX;
+				else tile.rotXUnpowered = rotX;
 			} else {
-				rotX = rotDestX;
-				if (powered) rotXPowered = rotX;
-				else rotXUnpowered = rotX;
-				transitionX = false;
+				rotX = tile.rotDestX;
+				if (tile.powered) tile.rotXPowered = rotX;
+				else tile.rotXUnpowered = rotX;
+				tile.transitionX = false;
 			}
-			markDirty();
+			tile.setChanged();
 		}
-		if (transitionY) {
+		if (tile.transitionY) {
 			if (worldTimeTransition < transitionTimeMaxY) {
-				if (Math.round(rotDestY) > Math.round(rotPrevY))
-					rotY = -((rotDestY - rotPrevY) / 2) * MathHelper.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxY)) + (rotDestY + rotPrevY) / 2;
+				if (Math.round(tile.rotDestY) > Math.round(tile.rotPrevY))
+					rotY = -((tile.rotDestY - tile.rotPrevY) / 2) * Mth.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxY)) + (tile.rotDestY + tile.rotPrevY) / 2;
 				else
-					rotY = ((rotPrevY - rotDestY) / 2) * MathHelper.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxY)) + (rotDestY + rotPrevY) / 2;
-				if (powered) rotYPowered = rotY;
-				else rotYUnpowered = rotY;
+					rotY = ((tile.rotPrevY - tile.rotDestY) / 2) * Mth.cos((float) (worldTimeTransition * Math.PI / transitionTimeMaxY)) + (tile.rotDestY + tile.rotPrevY) / 2;
+				if (tile.powered) tile.rotYPowered = rotY;
+				else tile.rotYUnpowered = rotY;
 			} else {
-				rotY = rotDestY;
-				if (powered) rotYPowered = rotY;
-				else rotYUnpowered = rotY;
-				transitionY = false;
+				rotY = tile.rotDestY;
+				if (tile.powered) tile.rotYPowered = rotY;
+				else tile.rotYUnpowered = rotY;
+				tile.transitionY = false;
 			}
-			markDirty();
+			tile.setChanged();
 		}
+
+		if (wasTransitioning) tile.sync();
 	}
 
 	public boolean isPowered() {
@@ -146,6 +171,41 @@ public class TileSplitter extends TileModTickable {
 				if (!Float.isNaN(rotXUnpowered) && rotDestX != rotXUnpowered) setRotX(rotXUnpowered);
 				if (!Float.isNaN(rotYUnpowered) && rotDestY != rotYUnpowered) setRotY(rotYUnpowered);
 			}
+			sync();
 		}
+	}
+
+	@Override
+	protected void saveAdditional(@Nonnull CompoundTag tag) {
+		super.saveAdditional(tag);
+		tag.putFloat("rotXUnpowered", rotXUnpowered);
+		tag.putFloat("rotYUnpowered", rotYUnpowered);
+		tag.putFloat("rotXPowered", rotXPowered);
+		tag.putFloat("rotYPowered", rotYPowered);
+		tag.putFloat("rotDestX", rotDestX);
+		tag.putFloat("rotPrevX", rotPrevX);
+		tag.putFloat("rotDestY", rotDestY);
+		tag.putFloat("rotPrevY", rotPrevY);
+		tag.putBoolean("transitionX", transitionX);
+		tag.putBoolean("transitionY", transitionY);
+		tag.putBoolean("powered", powered);
+		tag.putLong("worldTime", worldTime);
+	}
+
+	@Override
+	public void load(@Nonnull CompoundTag tag) {
+		super.load(tag);
+		rotXUnpowered = tag.getFloat("rotXUnpowered");
+		rotYUnpowered = tag.getFloat("rotYUnpowered");
+		rotXPowered = tag.getFloat("rotXPowered");
+		rotYPowered = tag.getFloat("rotYPowered");
+		rotDestX = tag.getFloat("rotDestX");
+		rotPrevX = tag.getFloat("rotPrevX");
+		rotDestY = tag.getFloat("rotDestY");
+		rotPrevY = tag.getFloat("rotPrevY");
+		transitionX = tag.getBoolean("transitionX");
+		transitionY = tag.getBoolean("transitionY");
+		powered = tag.getBoolean("powered");
+		worldTime = tag.getLong("worldTime");
 	}
 }

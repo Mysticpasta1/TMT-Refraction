@@ -5,7 +5,7 @@
         "facing": "up"
       },
       "apply": {
-        "model": "refraction:electron_exciter",
+        "model": "refraction:block/electron_exciter",
         "x": 270
       }
     },
@@ -14,7 +14,7 @@
         "facing": "down"
       },
       "apply": {
-        "model": "refraction:electron_exciter",
+        "model": "refraction:block/electron_exciter",
         "x": 90
       }
     },
@@ -23,7 +23,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "refraction:electron_exciter"
+        "model": "refraction:block/electron_exciter"
       }
     },
     {
@@ -31,7 +31,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "refraction:electron_exciter",
+        "model": "refraction:block/electron_exciter",
         "y": 180
       }
     },
@@ -40,7 +40,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "refraction:electron_exciter",
+        "model": "refraction:block/electron_exciter",
         "y": 270
       }
     },
@@ -49,7 +49,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "refraction:electron_exciter",
+        "model": "refraction:block/electron_exciter",
         "y": 90
       }
     },
@@ -59,7 +59,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_up",
+        "model": "refraction:block/electron_beam_up",
         "x": 270
       }
     },
@@ -69,7 +69,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_up",
+        "model": "refraction:block/electron_beam_up",
         "x": 90
       }
     },
@@ -79,7 +79,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_up"
+        "model": "refraction:block/electron_beam_up"
       }
     },
     {
@@ -88,7 +88,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_up",
+        "model": "refraction:block/electron_beam_up",
         "y": 180
       }
     },
@@ -98,7 +98,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_up",
+        "model": "refraction:block/electron_beam_up",
         "y": 270
       }
     },
@@ -108,7 +108,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_up",
+        "model": "refraction:block/electron_beam_up",
         "y": 90
       }
     },
@@ -118,7 +118,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_left",
+        "model": "refraction:block/electron_beam_left",
         "x": 270
       }
     },
@@ -128,7 +128,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_left",
+        "model": "refraction:block/electron_beam_left",
         "x": 90
       }
     },
@@ -138,7 +138,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_left"
+        "model": "refraction:block/electron_beam_left"
       }
     },
     {
@@ -147,7 +147,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_left",
+        "model": "refraction:block/electron_beam_left",
         "y": 180
       }
     },
@@ -157,7 +157,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_left",
+        "model": "refraction:block/electron_beam_left",
         "y": 270
       }
     },
@@ -167,7 +167,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_left",
+        "model": "refraction:block/electron_beam_left",
         "y": 90
       }
     },
@@ -177,7 +177,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_right",
+        "model": "refraction:block/electron_beam_right",
         "x": 270
       }
     },
@@ -187,7 +187,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_right",
+        "model": "refraction:block/electron_beam_right",
         "x": 90
       }
     },
@@ -197,7 +197,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_right"
+        "model": "refraction:block/electron_beam_right"
       }
     },
     {
@@ -206,7 +206,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_right",
+        "model": "refraction:block/electron_beam_right",
         "y": 180
       }
     },
@@ -216,7 +216,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_right",
+        "model": "refraction:block/electron_beam_right",
         "y": 270
       }
     },
@@ -226,7 +226,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_right",
+        "model": "refraction:block/electron_beam_right",
         "y": 90
       }
     },
@@ -236,7 +236,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_down",
+        "model": "refraction:block/electron_beam_down",
         "x": 270
       }
     },
@@ -246,7 +246,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_down",
+        "model": "refraction:block/electron_beam_down",
         "x": 90
       }
     },
@@ -256,7 +256,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_down"
+        "model": "refraction:block/electron_beam_down"
       }
     },
     {
@@ -265,7 +265,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_down",
+        "model": "refraction:block/electron_beam_down",
         "y": 180
       }
     },
@@ -275,7 +275,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_down",
+        "model": "refraction:block/electron_beam_down",
         "y": 270
       }
     },
@@ -285,7 +285,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:electron_beam_down",
+        "model": "refraction:block/electron_beam_down",
         "y": 90
       }
     }

@@ -1,44 +1,37 @@
 package com.teamwizardry.refraction.client.render;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.*;
 import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.common.entity.EntityLaserPointer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.VertexBuffer;
-import net.minecraft.client.renderer.entity.Render;
-import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
-/**
- * Created by TheCodeWarrior
- */
-public class RenderLaserPoint extends Render<EntityLaserPointer> {
+import javax.annotation.Nonnull;
 
-	ResourceLocation loc = new ResourceLocation(Constants.MOD_ID, "textures/laser_dot.png");
+public class RenderLaserPoint extends EntityRenderer<EntityLaserPointer> {
 
-	public RenderLaserPoint(RenderManager renderManager) {
-		super(renderManager);
+	private static final ResourceLocation LOC = new ResourceLocation(Constants.MOD_ID, "textures/laser_dot.png");
+
+	public RenderLaserPoint(EntityRendererProvider.Context ctx) {
+		super(ctx);
+		this.shadowRadius = 0.0F;
 	}
 
 	@Override
-	protected ResourceLocation getEntityTexture(EntityLaserPointer entity) {
-		return loc;
-	}
-
-	@Override
-	public void doRender(EntityLaserPointer entity, double x, double y, double z, float entityYaw, float partialTicks) {
-		Minecraft.getMinecraft().entityRenderer.disableLightmap();
+	public void render(@Nonnull EntityLaserPointer entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+		super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
 
 		double margin = 0.01;
-
-
 		boolean isX = false, isY = false, isZ = false;
 
-		byte axis = entity.getDataManager().get(EntityLaserPointer.AXIS_HIT);
+		byte axis = entity.getEntityData().get(EntityLaserPointer.AXIS_HIT);
 		if (axis < 3) {
 			isX = axis == 0;
 			isY = axis == 1;
@@ -47,83 +40,78 @@ public class RenderLaserPoint extends Render<EntityLaserPointer> {
 
 		boolean all = !(isX || isY || isZ);
 
-		GlStateManager.pushMatrix();
-		GlStateManager.translate(x, y, z);
+		poseStack.pushPose();
 
+		RenderSystem.enableBlend();
+		RenderSystem.defaultBlendFunc();
+		RenderSystem.depthFunc(GL11.GL_GEQUAL);
 
-		GlStateManager.depthFunc(GL11.GL_GEQUAL);
-//		GlStateManager.depthMask(true);
-		GlStateManager.color(1, 0, 0, 1);
+		RenderSystem.setShader(GameRenderer::getPositionTexShader);
+		// The 1.12 render bound this texture via the TextureManager; without it the manual draw
+		// samples whatever texture was last bound, so the dot renders "off looking".
+		RenderSystem.setShaderTexture(0, LOC);
+		RenderSystem.setShaderColor(1, 0, 0, 1);
 
-		Minecraft.getMinecraft().getTextureManager().bindTexture(loc);
+		Tesselator t = Tesselator.getInstance();
+		BufferBuilder bb = t.getBuilder();
 
-		Tessellator t = Tessellator.getInstance();
-		BufferBuilder bb = t.getBuffer();
-
-		bb.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+		Matrix4f mat = poseStack.last().pose();
+		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 
 		double M = 0.1;
 		double m = -0.1;
 		double o = -margin;
 
 		if (isX || all) {
-			bb.pos(-o, m, m).tex(0, 0).endVertex();
-			bb.pos(-o, m, M).tex(1, 0).endVertex();
-			bb.pos(-o, M, M).tex(1, 1).endVertex();
-			bb.pos(-o, M, m).tex(0, 1).endVertex();
+			bb.vertex(mat, (float) -o, (float) m, (float) m).uv(0, 0).endVertex();
+			bb.vertex(mat, (float) -o, (float) m, (float) M).uv(1, 0).endVertex();
+			bb.vertex(mat, (float) -o, (float) M, (float) M).uv(1, 1).endVertex();
+			bb.vertex(mat, (float) -o, (float) M, (float) m).uv(0, 1).endVertex();
 
-			bb.pos(o, M, m).tex(0, 1).endVertex();
-			bb.pos(o, M, M).tex(1, 1).endVertex();
-			bb.pos(o, m, M).tex(1, 0).endVertex();
-			bb.pos(o, m, m).tex(0, 0).endVertex();
+			bb.vertex(mat, (float) o, (float) M, (float) m).uv(0, 1).endVertex();
+			bb.vertex(mat, (float) o, (float) M, (float) M).uv(1, 1).endVertex();
+			bb.vertex(mat, (float) o, (float) m, (float) M).uv(1, 0).endVertex();
+			bb.vertex(mat, (float) o, (float) m, (float) m).uv(0, 0).endVertex();
 		}
 
 		if (isY || all) {
-			bb.pos(m, -o, m).tex(0, 0).endVertex();
-			bb.pos(M, -o, m).tex(1, 0).endVertex();
-			bb.pos(M, -o, M).tex(1, 1).endVertex();
-			bb.pos(m, -o, M).tex(0, 1).endVertex();
+			bb.vertex(mat, (float) m, (float) -o, (float) m).uv(0, 0).endVertex();
+			bb.vertex(mat, (float) M, (float) -o, (float) m).uv(1, 0).endVertex();
+			bb.vertex(mat, (float) M, (float) -o, (float) M).uv(1, 1).endVertex();
+			bb.vertex(mat, (float) m, (float) -o, (float) M).uv(0, 1).endVertex();
 
-			bb.pos(m, o, M).tex(0, 1).endVertex();
-			bb.pos(M, o, M).tex(1, 1).endVertex();
-			bb.pos(M, o, m).tex(1, 0).endVertex();
-			bb.pos(m, o, m).tex(0, 0).endVertex();
+			bb.vertex(mat, (float) m, (float) o, (float) M).uv(0, 1).endVertex();
+			bb.vertex(mat, (float) M, (float) o, (float) M).uv(1, 1).endVertex();
+			bb.vertex(mat, (float) M, (float) o, (float) m).uv(1, 0).endVertex();
+			bb.vertex(mat, (float) m, (float) o, (float) m).uv(0, 0).endVertex();
 		}
 
 		if (isZ || all) {
-			bb.pos(m, m, o).tex(0, 0).endVertex();
-			bb.pos(M, m, o).tex(1, 0).endVertex();
-			bb.pos(M, M, o).tex(1, 1).endVertex();
-			bb.pos(m, M, o).tex(0, 1).endVertex();
+			bb.vertex(mat, (float) m, (float) m, (float) o).uv(0, 0).endVertex();
+			bb.vertex(mat, (float) M, (float) m, (float) o).uv(1, 0).endVertex();
+			bb.vertex(mat, (float) M, (float) M, (float) o).uv(1, 1).endVertex();
+			bb.vertex(mat, (float) m, (float) M, (float) o).uv(0, 1).endVertex();
 
-			bb.pos(m, M, -o).tex(0, 1).endVertex();
-			bb.pos(M, M, -o).tex(1, 1).endVertex();
-			bb.pos(M, m, -o).tex(1, 0).endVertex();
-			bb.pos(m, m, -o).tex(0, 0).endVertex();
+			bb.vertex(mat, (float) m, (float) M, (float) -o).uv(0, 1).endVertex();
+			bb.vertex(mat, (float) M, (float) M, (float) -o).uv(1, 1).endVertex();
+			bb.vertex(mat, (float) M, (float) m, (float) -o).uv(1, 0).endVertex();
+			bb.vertex(mat, (float) m, (float) m, (float) -o).uv(0, 0).endVertex();
 		}
 
-		t.draw();
+		t.end();
 
-		GlStateManager.depthFunc(GL11.GL_LEQUAL);
-//		GlStateManager.depthMask(false);
+		// Restore shared render state. RenderSystem.setShaderColor is a global uniform that persists
+		// until changed (unlike 1.12's GlStateManager.color); leaving it red bled into the later
+		// LaserRenderer beam pass, which relies on the default white colour, tinting every beam red.
+		RenderSystem.setShaderColor(1, 1, 1, 1);
+		RenderSystem.depthFunc(GL11.GL_LEQUAL);
+		RenderSystem.disableBlend();
 
-		GlStateManager.popMatrix();
-
-		Minecraft.getMinecraft().entityRenderer.enableLightmap();
+		poseStack.popPose();
 	}
 
-	/*
-
-	Vec3d playerEyes = Minecraft.getMinecraft().player.getPositionEyes(partialTicks);
-		Vec3d pos = entity.getPositionVector();
-		
-		Vec3d v = playerEyes.subtract(pos).normalize();
-		Vec3d ref = new Vec3d(0, 1, 0);
-		
-		Vec3d rotDir = Geometry.getNormal(Vec3d.ZERO, v, ref).scale(-1);
-		double angle = Math.toDegrees( Math.acos(v.dotProduct(ref)) );
-		GlStateManager.rotate((float)angle, (float)rotDir.xCoord, (float)rotDir.yCoord, (float)rotDir.zCoord);
-	
-	
-	 */
+	@Override
+	public ResourceLocation getTextureLocation(@Nonnull EntityLaserPointer entity) {
+		return LOC;
+	}
 }

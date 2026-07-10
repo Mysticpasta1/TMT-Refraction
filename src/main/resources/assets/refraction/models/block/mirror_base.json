@@ -1,43 +1,202 @@
 {
   "__comment": "Model generated using MrCrayfish's Model Creator (http://mrcrayfish.com/modelcreator/)",
   "textures": {
-    "0": "refraction:blocks/mirror_normal",
-    "particle": "refraction:blocks/mirror_normal"
+    "0": "refraction:block/mirror_normal",
+    "particle": "refraction:block/mirror_normal"
   },
   "elements": [
     {
       "name": "Cube",
-      "from": [6.0, 0.0, 6.0],
-      "to": [10.0, 1.0, 10.0],
+      "from": [
+        6.0,
+        0.0,
+        6.0
+      ],
+      "to": [
+        10.0,
+        1.0,
+        10.0
+      ],
       "faces": {
         "north": {
           "texture": "#0",
-          "uv": [11.0, 0.0, 13.0, 0.5000000000000001]
+          "uv": [
+            11.0,
+            0.0,
+            13.0,
+            0.5000000000000001
+          ]
         },
         "east": {
           "texture": "#0",
-          "uv": [13.0, 0.5, 13.500000000000002, 2.5],
+          "uv": [
+            13.0,
+            0.5,
+            13.500000000000002,
+            2.5
+          ],
           "rotation": 90
         },
         "south": {
           "texture": "#0",
-          "uv": [11.0, 2.5000000000000004, 13.0, 3.0]
+          "uv": [
+            11.0,
+            2.5000000000000004,
+            13.0,
+            3.0
+          ]
         },
         "west": {
           "texture": "#0",
-          "uv": [10.499999999999998, 0.5, 11.0, 2.5000000000000004],
+          "uv": [
+            10.499999999999998,
+            0.5,
+            11.0,
+            2.5000000000000004
+          ],
           "rotation": 270
         },
         "up": {
           "texture": "#0",
-          "uv": [11.0, 0.5, 13.0, 2.4999999999999996]
+          "uv": [
+            11.0,
+            0.5,
+            13.0,
+            2.4999999999999996
+          ]
         },
         "down": {
           "texture": "#0",
-          "uv": [11.0, 0.5, 13.0, 2.4999999999999996],
+          "uv": [
+            11.0,
+            0.5,
+            13.0,
+            2.4999999999999996
+          ],
           "rotation": 180
         }
       }
     }
-  ]
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  }
 }

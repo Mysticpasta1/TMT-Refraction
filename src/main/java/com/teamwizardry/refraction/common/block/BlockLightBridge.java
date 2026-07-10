@@ -3,38 +3,38 @@ package com.teamwizardry.refraction.common.block;
 import com.teamwizardry.refraction.api.beam.Effect;
 import com.teamwizardry.refraction.common.effect.EffectAttract;
 import com.teamwizardry.refraction.init.ModBlocks;
-import net.minecraft.block.material.Material;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
 
 /**
  * Created by Saad on 8/16/2016.
+ *
+ * <p>1.20.1 port: unbreakable, full light level; {@code setLightLevel(1f)}->{@code lightLevel(s -> 15)}.</p>
  */
 public class BlockLightBridge extends BlockLightBridgeBase {
 
 	public BlockLightBridge() {
-		super("light_bridge", Material.GLASS);
-		setLightLevel(1f);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(-1.0F, 3600000.0F)
+				.sound(SoundType.GLASS).noOcclusion().lightLevel(s -> 15).noLootTable());
 	}
 
 	@Override
-	protected boolean checkEffect(Effect effect){
+	protected boolean checkEffect(Effect effect) {
 		return effect instanceof EffectAttract;
 	}
+
 	@Override
 	protected BlockLightBridgeBase getBridgeBlock() {
-		return ModBlocks.LIGHT_BRIDGE;
+		return (BlockLightBridgeBase) ModBlocks.LIGHT_BRIDGE.get();
 	}
 
 	@Override
-	public boolean shouldEmit(@Nonnull World world, @Nonnull BlockPos pos) {
+	public boolean shouldEmit(@Nonnull Level world, @Nonnull BlockPos pos) {
 		return true;
-	}
-
-	@Override
-	public String getTranslationKey() {
-		return "tile." + getRegistryName();
 	}
 }

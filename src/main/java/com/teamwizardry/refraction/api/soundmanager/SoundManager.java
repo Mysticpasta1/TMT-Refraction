@@ -1,16 +1,16 @@
 package com.teamwizardry.refraction.api.soundmanager;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.world.BlockEvent;
-import net.minecraftforge.event.world.WorldEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -20,6 +20,11 @@ import java.util.Set;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code World}->{@link Level}, {@code IBlockState}->{@link BlockState},
+ * {@code SoundCategory}->{@link SoundSource}, {@code WorldTickEvent}->{@link TickEvent.LevelTickEvent},
+ * {@code WorldEvent.Load}->{@link LevelEvent.Load}, {@code BlockEvent} moved to
+ * {@code net.minecraftforge.event.level}, dimension comparison via {@link Level#dimension()}.</p>
  */
 public class SoundManager {
 
@@ -41,13 +46,13 @@ public class SoundManager {
 	 * @param pos   The blockpos the block spawned in.
 	 * @param block The Block class
 	 */
-	public void addSpeakerNode(World world, BlockPos pos, Block block) {
+	public void addSpeakerNode(Level world, BlockPos pos, Block block) {
 		for (Speaker speaker : speakers) {
 			if (speaker.block == block) {
 
 				boolean match = true;
 				for (SpeakerNode node : speakerNodes) {
-					if (node.pos == pos && node.world.provider.getDimension() == world.provider.getDimension())
+					if (node.pos.equals(pos) && node.world.dimension() == world.dimension())
 						match = false;
 				}
 				if (match) addSpeakerNode(speaker, world, pos);
@@ -55,8 +60,8 @@ public class SoundManager {
 		}
 	}
 
-	public void addSpeakerNode(Speaker speaker, World world, BlockPos pos) {
-		speakerNodes.add(new SpeakerNode(speaker, pos, world));
+	public void addSpeakerNode(Speaker speaker, Level world, BlockPos pos) {
+		speakerNodes.add(new SpeakerNode(speaker, pos.immutable(), world));
 		WorldSavedDataSound.markDirty();
 	}
 
@@ -67,43 +72,13 @@ public class SoundManager {
 	}
 
 	@SubscribeEvent
-	public void tick(TickEvent.WorldTickEvent event) {
+	public void tick(TickEvent.LevelTickEvent event) {
+		if (event.phase != TickEvent.Phase.END) return;
 		speakerNodes.removeIf(node -> {
-			IBlockState state = node.world.getBlockState(node.pos);
-			if (event.world.provider.getDimension() != node.world.provider.getDimension()) return false;
+			if (node.world == null) return false;
+			BlockState state = node.world.getBlockState(node.pos);
+			if (event.level.dimension() != node.world.dimension()) return false;
 			if (state.getBlock() == node.speaker.block) {
-
-				// DEBUG //
-				/*if (!node.active) {
-					ParticleBuilder builder = new ParticleBuilder(1);
-					builder.setAlphaFunction(new InterpFadeInOut(0.1f, 0.3f));
-					builder.setColorFunction(new InterpColorFade(Color.RED, 1, 255, 1));
-					builder.setRenderNormalLayer(new ResourceLocation(Refraction.MOD_ID, "particles/glow"));
-					ParticleSpawner.spawn(builder, node.world, new StaticInterp<>(new Vec3d(node.pos).addVector(0.5, 1.5, 0.5)), 4, 0, (aFloat, particleBuilder) -> {
-
-						builder.setPositionOffset(new Vec3d(0, ThreadLocalRandom.current().nextDouble(-0.1, 0.1), 0));
-						builder.setScale(ThreadLocalRandom.current().nextFloat());
-						builder.setMotion(new Vec3d(ThreadLocalRandom.current().nextDouble(-0.01, 0.01),
-								ThreadLocalRandom.current().nextDouble(-0.01, 0.01),
-								ThreadLocalRandom.current().nextDouble(-0.01, 0.01)));
-						builder.setLifetime(ThreadLocalRandom.current().nextInt(20, 30));
-					});
-				} else {
-					ParticleBuilder builder = new ParticleBuilder(1);
-					builder.setAlphaFunction(new InterpFadeInOut(0.1f, 0.3f));
-					builder.setColorFunction(new InterpColorFade(Color.GREEN, 1, 255, 1));
-					builder.setRenderNormalLayer(new ResourceLocation(Refraction.MOD_ID, "particles/glow"));
-					ParticleSpawner.spawn(builder, node.world, new StaticInterp<>(new Vec3d(node.pos).addVector(0.5, 1.5, 0.5)), 4, 0, (aFloat, particleBuilder) -> {
-
-						builder.setPositionOffset(new Vec3d(0, ThreadLocalRandom.current().nextDouble(-0.1, 0.1), 0));
-						builder.setScale(ThreadLocalRandom.current().nextFloat());
-						builder.setMotion(new Vec3d(ThreadLocalRandom.current().nextDouble(-0.01, 0.01),
-								ThreadLocalRandom.current().nextDouble(-0.01, 0.01),
-								ThreadLocalRandom.current().nextDouble(-0.01, 0.01)));
-						builder.setLifetime(ThreadLocalRandom.current().nextInt(20, 30));
-					});
-				}*/
-				// DEBUG //
 
 				boolean shouldEmit = shouldEmit(node.world, node.pos);
 				if (shouldEmit && !node.active) {
@@ -123,7 +98,7 @@ public class SoundManager {
 						node.tick = 0;
 						WorldSavedDataSound.markDirty();
 
-						node.world.playSound(null, node.pos, node.speaker.sounds.get(node.queue), SoundCategory.BLOCKS, node.speaker.volume, node.speaker.pitch);
+						node.world.playSound(null, node.pos, node.speaker.sounds.get(node.queue), SoundSource.BLOCKS, node.speaker.volume, node.speaker.pitch);
 
 						if (node.queue >= node.speaker.sounds.size() - 1) {
 							if (!node.speaker.loopOnce) {
@@ -148,16 +123,15 @@ public class SoundManager {
 		});
 	}
 
-	public boolean shouldEmit(World world, BlockPos pos) {
-		IBlockState state = world.getBlockState(pos);
-		if (state.getBlock() instanceof ISoundEmitter) {
-			ISoundEmitter soundEmitter = (ISoundEmitter) state.getBlock();
+	public boolean shouldEmit(Level world, BlockPos pos) {
+		BlockState state = world.getBlockState(pos);
+		if (state.getBlock() instanceof ISoundEmitter soundEmitter) {
 			return soundEmitter.shouldEmit(world, pos);
 		}
 		return false;
 	}
 
-	public boolean activateNearbyNode(@Nonnull World world, @Nonnull Block block, @Nonnull BlockPos pos) {
+	public boolean activateNearbyNode(@Nonnull Level world, @Nonnull Block block, @Nonnull BlockPos pos) {
 		if (searchForActiveNode(world, block, pos) == null) {
 			SpeakerNode node = searchForInertNode(world, block, pos);
 			if (node != null && shouldEmit(world, node.pos)) {
@@ -170,10 +144,11 @@ public class SoundManager {
 	}
 
 	@Nullable
-	public SpeakerNode searchForInertNode(@Nonnull World world, @Nonnull Block block, @Nonnull BlockPos pos) {
+	public SpeakerNode searchForInertNode(@Nonnull Level world, @Nonnull Block block, @Nonnull BlockPos pos) {
 		for (SpeakerNode node : speakerNodes) {
 			if (!node.active
-					&& node.world.provider.getDimension() == world.provider.getDimension()
+					&& node.world != null
+					&& node.world.dimension() == world.dimension()
 					&& node.speaker.block == block)
 				if (Math.abs(node.pos.compareTo(pos)) < soundRange &&
 						Math.abs(node.pos.compareTo(pos)) > 0) return node;
@@ -182,10 +157,11 @@ public class SoundManager {
 	}
 
 	@Nullable
-	public SpeakerNode searchForActiveNode(@Nonnull World world, @Nonnull Block block, @Nonnull BlockPos pos) {
+	public SpeakerNode searchForActiveNode(@Nonnull Level world, @Nonnull Block block, @Nonnull BlockPos pos) {
 		for (SpeakerNode node : speakerNodes) {
 			if (node.active
-					&& node.world.provider.getDimension() == world.provider.getDimension()
+					&& node.world != null
+					&& node.world.dimension() == world.dimension()
 					&& node.speaker.block == block)
 				if (Math.abs(node.pos.compareTo(pos)) < soundRange &&
 						Math.abs(node.pos.compareTo(pos)) > 0) return node;
@@ -195,9 +171,10 @@ public class SoundManager {
 
 	@SubscribeEvent
 	public void blockBreak(BlockEvent.BreakEvent event) {
+		if (!(event.getLevel() instanceof Level level)) return;
 		speakerNodes.removeIf(node -> {
-			if (node.world.provider.getDimension() != event.getWorld().provider.getDimension()) return false;
-			if (node.pos.toLong() == event.getPos().toLong()) {
+			if (node.world == null || node.world.dimension() != level.dimension()) return false;
+			if (node.pos.asLong() == event.getPos().asLong()) {
 				activateNearbyNode(node.world, node.speaker.block, node.pos);
 				return true;
 			} else return false;
@@ -205,16 +182,17 @@ public class SoundManager {
 	}
 
 	@SubscribeEvent
-	public void place(BlockEvent.PlaceEvent event) {
+	public void place(BlockEvent.EntityPlaceEvent event) {
+		if (!(event.getLevel() instanceof Level level)) return;
 		for (Speaker speaker : speakers)
 			if (speaker.block == event.getPlacedBlock().getBlock()) {
-				addSpeakerNode(speaker, event.getWorld(), event.getPos());
+				addSpeakerNode(speaker, level, event.getPos());
 				return;
 			}
 	}
 
 	@SubscribeEvent
-	public void load(WorldEvent.Load event) {
+	public void load(LevelEvent.Load event) {
 		WorldSavedDataSound.getSaveData();
 	}
 }

@@ -1,14 +1,15 @@
 package com.teamwizardry.refraction.api.internal;
 
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * @author WireSegal
- *         Created at 10:17 PM on 12/20/16.
+ *
+ * <p>1.20.1: {@code @SideOnly(Side.CLIENT)} -> {@code @OnlyIn(Dist.CLIENT)}.</p>
  */
 @FunctionalInterface
 public interface ClientRunnable {
-	@SideOnly(Side.CLIENT)
+	@OnlyIn(Dist.CLIENT)
 	void run();
 }

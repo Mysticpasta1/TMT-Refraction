@@ -1,205 +1,198 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
-import com.teamwizardry.librarianlib.features.math.Matrix4;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
-import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.api.IPrecision;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
+import com.teamwizardry.refraction.api.math.Matrix4;
 import com.teamwizardry.refraction.api.raytrace.ILaserTrace;
-import com.teamwizardry.refraction.client.render.RenderMirror;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
 import com.teamwizardry.refraction.common.tile.TileMirror;
-import net.minecraft.block.Block;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.client.registry.ClientRegistry;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.List;
-import java.util.Objects;
-import java.util.Random;
+import java.util.Optional;
 
 /**
- * Created by Demoniaque
+ * Mirror block. <b>Reference port</b> demonstrating the 1.20.1 {@link Block} + {@link EntityBlock}
+ * idioms every other Refraction block follows:
+ *
+ * <ul>
+ *   <li>{@code Material} is gone; construction takes a {@link BlockBehaviour.Properties} chain
+ *       ({@code .strength(...)}, {@code .sound(...)}, {@code .noOcclusion()}, {@code .randomTicks()}).</li>
+ *   <li>{@code createTileEntity} -> {@link #newBlockEntity(BlockPos, BlockState)}; ticking comes
+ *       from {@link #getTicker}.</li>
+ *   <li>{@code neighborChanged} redstone checks use {@link Level#hasNeighborSignal} /
+ *       {@link Level#getBestNeighborSignal}; {@code updateTick} -> {@link #randomTick}.</li>
+ *   <li>The render layer (CUTOUT) is registered client-side in {@code ClientSetup} via
+ *       {@code ItemBlockRenderTypes.setRenderLayer}, not on the block.</li>
+ *   <li>Tooltips move to {@code appendHoverText}; place logic to {@link #setPlacedBy}.</li>
+ * </ul>
  */
-public class BlockMirror extends BlockModContainer implements ILaserTrace, IPrecision, ILightSink {
+public class BlockMirror extends Block implements EntityBlock, ILaserTrace, IPrecision, ILightSink {
 
 	public BlockMirror() {
-		super("mirror", Material.IRON);
-		setHardness(1F);
-		setSoundType(SoundType.METAL);
-		setTickRandomly(true);
+		super(BlockBehaviour.Properties.of()
+				.strength(1F)
+				.sound(SoundType.METAL)
+				.noOcclusion()
+				.randomTicks());
 	}
 
-	@SideOnly(Side.CLIENT)
-	public void initModel() {
-		ClientRegistry.bindTileEntitySpecialRenderer(TileMirror.class, new RenderMirror());
+	@Nullable
+	private TileMirror getTE(Level world, BlockPos pos) {
+		BlockEntity be = world.getBlockEntity(pos);
+		return be instanceof TileMirror ? (TileMirror) be : null;
 	}
 
-	private TileMirror getTE(World world, BlockPos pos) {
-		return (TileMirror) world.getTileEntity(pos);
+	@Nullable
+	@Override
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileMirror(pos, state);
+	}
+
+	@Nullable
+	@Override
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.MIRROR.get() ? (lvl, pos, st, be) -> TileMirror.tick(lvl, pos, st, (TileMirror) be) : null;
 	}
 
 	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		getTE(world, pos).handle(beam);
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		TileMirror te = getTE(world, pos);
+		if (te == null) return true;
+		te.handle(beam);
 		return true;
 	}
 
 	@Override
-	public float getRotX(World worldIn, BlockPos pos) {
-		return getTE(worldIn, pos).getRotX();
+	public float getRotX(Level worldIn, BlockPos pos) {
+		TileMirror te = getTE(worldIn, pos);
+		return te == null ? 0 : te.getRotX();
 	}
 
 	@Override
-	public void setRotX(World worldIn, BlockPos pos, float x) {
-		getTE(worldIn, pos).setRotX(x);
+	public void setRotX(Level worldIn, BlockPos pos, float x) {
+		TileMirror te = getTE(worldIn, pos);
+		if (te != null) te.setRotX(x);
 	}
 
 	@Override
-	public float getRotY(World worldIn, BlockPos pos) {
-		return getTE(worldIn, pos).getRotY();
+	public float getRotY(Level worldIn, BlockPos pos) {
+		TileMirror te = getTE(worldIn, pos);
+		return te == null ? 0 : te.getRotY();
 	}
 
 	@Override
-	public void setRotY(World worldIn, BlockPos pos, float y) {
-		getTE(worldIn, pos).setRotY(y);
-	}
-
-	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
+	public void setRotY(Level worldIn, BlockPos pos, float y) {
+		TileMirror te = getTE(worldIn, pos);
+		if (te != null) te.setRotY(y);
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void neighborChanged(IBlockState state, World worldIn, BlockPos pos, Block blockIn, BlockPos fromPos) {
+	public void neighborChanged(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Block blockIn, @Nonnull BlockPos fromPos, boolean isMoving) {
 		TileMirror mirror = getTE(worldIn, pos);
 		if (mirror == null) return;
 
 		if (mirror.isPowered()) {
-			if (!worldIn.isBlockPowered(pos) || worldIn.getRedstonePowerFromNeighbors(pos) == 0) {
+			if (!worldIn.hasNeighborSignal(pos) || worldIn.getBestNeighborSignal(pos) == 0) {
 				mirror.setPowered(false);
 			}
 		} else {
-			if (worldIn.isBlockPowered(pos) || worldIn.getRedstonePowerFromNeighbors(pos) > 0)
+			if (worldIn.hasNeighborSignal(pos) || worldIn.getBestNeighborSignal(pos) > 0)
 				mirror.setPowered(true);
 		}
 	}
 
+	@SuppressWarnings("deprecation")
 	@Override
-	public void updateTick(World worldIn, BlockPos pos, IBlockState state, Random rand) {
-		if (!worldIn.isRemote) {
-			TileMirror mirror = getTE(worldIn, pos);
-			if (mirror == null) return;
-			if (mirror.isPowered() && !worldIn.isBlockPowered(pos)) {
-				mirror.setPowered(false);
-			}
+	public void randomTick(@Nonnull BlockState state, @Nonnull net.minecraft.server.level.ServerLevel worldIn, @Nonnull BlockPos pos, @Nonnull net.minecraft.util.RandomSource rand) {
+		TileMirror mirror = getTE(worldIn, pos);
+		if (mirror == null) return;
+		if (mirror.isPowered() && !worldIn.hasNeighborSignal(pos)) {
+			mirror.setPowered(false);
 		}
 	}
 
-	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.CUTOUT;
-	}
-
-	@Override
 	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
+	@Nullable
 	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public RayTraceResult collisionRayTraceLaser(@Nonnull IBlockState blockState, @Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull Vec3d startRaw, @Nonnull Vec3d endRaw) {
+	public BlockHitResult collisionRayTraceLaser(@Nonnull BlockState blockState, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Vec3 startRaw, @Nonnull Vec3 endRaw) {
 		double p = 1.0 / 16.0;
 
-		AxisAlignedBB aabb = new AxisAlignedBB(p, 0, p, 1 - p, p, 1 - p).offset(-0.5, -p / 2, -0.5);
+		AABB aabb = new AABB(p, 0, p, 1 - p, p, 1 - p).move(-0.5, -p / 2, -0.5);
 
+		BlockHitResult superResult = blockState.getCollisionShape(worldIn, pos).clip(startRaw, endRaw, pos);
 
-		RayTraceResult superResult = blockState.collisionRayTrace(worldIn, pos, startRaw, endRaw);
-
-		TileMirror tile = (TileMirror) worldIn.getTileEntity(pos);
+		TileMirror tile = getTE(worldIn, pos);
 		if (tile == null) return null;
 
-		Vec3d start = startRaw.subtract((double) pos.getX(), (double) pos.getY(), (double) pos.getZ());
-		Vec3d end = endRaw.subtract((double) pos.getX(), (double) pos.getY(), (double) pos.getZ());
-
-		start = start.subtract(0.5, 0.5, 0.5);
-		end = end.subtract(0.5, 0.5, 0.5);
+		Vec3 start = startRaw.subtract(pos.getX(), pos.getY(), pos.getZ()).subtract(0.5, 0.5, 0.5);
+		Vec3 end = endRaw.subtract(pos.getX(), pos.getY(), pos.getZ()).subtract(0.5, 0.5, 0.5);
 
 		Matrix4 matrix = new Matrix4();
-		matrix.rotate(-Math.toRadians(tile.getRotX()), new Vec3d(1, 0, 0));
-		matrix.rotate(-Math.toRadians(tile.getRotY()), new Vec3d(0, 1, 0));
+		matrix.rotate(-Math.toRadians(tile.getRotX()), new Vec3(1, 0, 0));
+		matrix.rotate(-Math.toRadians(tile.getRotY()), new Vec3(0, 1, 0));
 
 		Matrix4 inverse = new Matrix4();
-		inverse.rotate(Math.toRadians(tile.getRotY()), new Vec3d(0, 1, 0));
-		inverse.rotate(Math.toRadians(tile.getRotX()), new Vec3d(1, 0, 0));
+		inverse.rotate(Math.toRadians(tile.getRotY()), new Vec3(0, 1, 0));
+		inverse.rotate(Math.toRadians(tile.getRotX()), new Vec3(1, 0, 0));
 
 		start = matrix.apply(start);
 		end = matrix.apply(end);
-		RayTraceResult result = aabb.calculateIntercept(start, end);
-		if (result == null)
+		Optional<Vec3> result = aabb.clip(start, end);
+		if (result.isEmpty())
 			return null;
-		Vec3d a = result.hitVec;
 
-		a = inverse.apply(a);
-		a = a.add(0.5, 0.5, 0.5);
+		Vec3 a = inverse.apply(result.get()).add(0.5, 0.5, 0.5);
 
-
-		return new RayTraceResult(a.add(new Vec3d(pos)), superResult == null ? EnumFacing.UP : superResult.sideHit, pos);
+		Direction side = superResult == null ? Direction.UP : superResult.getDirection();
+		return new BlockHitResult(a.add(Vec3.atLowerCornerOf(pos)), side, pos, false);
 	}
 
 	@Override
-	public void onBlockPlacedBy(World worldIn, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-		EnumFacing facing = EnumFacing.getFacingFromVector((float) placer.getLook(0).x, (float) placer.getLook(0).y, (float) placer.getLook(0).z);
+	public void setPlacedBy(@Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState state, @Nullable LivingEntity placer, @Nonnull ItemStack stack) {
 		TileMirror mirror = getTE(worldIn, pos);
+		if (mirror == null || placer == null) return;
+
+		Vec3 look = placer.getViewVector(1.0F);
+		Direction facing = Direction.getNearest((float) look.x, (float) look.y, (float) look.z);
 
 		float x = 0, y = 0;
-
 		switch (facing) {
-			case WEST: {
+			case WEST -> {
 				x = -90;
 				y = 270;
-				break;
 			}
-			case EAST: {
+			case EAST -> {
 				x = 270;
 				y = 90;
-				break;
 			}
-			case NORTH: {
+			case NORTH -> {
 				x = 90;
 				y = 0;
-				break;
 			}
-			case SOUTH: {
+			case SOUTH -> {
 				x = 90;
 				y = 180;
-				break;
+			}
+			default -> {
 			}
 		}
 
@@ -211,16 +204,5 @@ public class BlockMirror extends BlockModContainer implements ILaserTrace, IPrec
 		mirror.rotYPowered = y;
 		mirror.rotXUnpowered = x;
 		mirror.rotYUnpowered = y;
-	}
-
-	@Nullable
-	@Override
-	public TileEntity createTileEntity(@Nonnull World world, @Nonnull IBlockState iBlockState) {
-		return new TileMirror();
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return super.isToolEffective(type, state) || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
 	}
 }

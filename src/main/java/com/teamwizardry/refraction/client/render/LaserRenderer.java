@@ -1,30 +1,24 @@
 package com.teamwizardry.refraction.client.render;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.client.core.RenderLaserUtil;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.GlStateManager.DestFactor;
-import net.minecraft.client.renderer.GlStateManager.SourceFactor;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.world.WorldEvent;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
-import org.lwjgl.opengl.GL11;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import org.joml.Matrix4f;
 
 import java.awt.Color;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Created by TheCodeWarrior
- */
 public class LaserRenderer {
 	public static final LaserRenderer INSTANCE = new LaserRenderer();
 
@@ -34,77 +28,78 @@ public class LaserRenderer {
 		MinecraftForge.EVENT_BUS.register(this);
 	}
 
-	public static void add(Vec3d start, Vec3d end, Color color) {
+	public static void add(Vec3 start, Vec3 end, Color color) {
 		INSTANCE.lasers.put(new LaserRenderInfo(start, end, color), ConfigValues.BEAM_PARTICLE_LIFE);
 	}
 
 	@SubscribeEvent
-	public void unload(WorldEvent.Unload event) {
+	public void unload(LevelEvent.Unload event) {
 		lasers.clear();
 	}
 
 	@SubscribeEvent
-	public void load(WorldEvent.Load event) {
+	public void load(LevelEvent.Load event) {
 		lasers.clear();
 	}
 
 	@SubscribeEvent
-	public void renderWorldLast(RenderWorldLastEvent event) {
-		EntityPlayer rootPlayer = Minecraft.getMinecraft().player;
-		double x = rootPlayer.lastTickPosX + (rootPlayer.posX - rootPlayer.lastTickPosX) * event.getPartialTicks();
-		double y = rootPlayer.lastTickPosY + (rootPlayer.posY - rootPlayer.lastTickPosY) * event.getPartialTicks();
-		double z = rootPlayer.lastTickPosZ + (rootPlayer.posZ - rootPlayer.lastTickPosZ) * event.getPartialTicks();
+	public void renderWorldLast(RenderLevelStageEvent event) {
+		// AFTER_WEATHER runs after vanilla draws clouds; rendering there (still depth-tested
+		// against terrain) keeps beams visible in front of clouds instead of clouds overdrawing
+		// the depth-write-free beam quads.
+		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+		if (lasers.isEmpty()) return;
 
-		GlStateManager.disableCull();
-		GlStateManager.depthMask(false);
-		GlStateManager.enableBlend();
-		GlStateManager.enableAlpha();
-		GlStateManager.alphaFunc(GL11.GL_GEQUAL, 1f / 255f);
+		Vec3 camPos = event.getCamera().getPosition();
+
+		// At AFTER_WEATHER vanilla has already pushed the camera rotation onto the GLOBAL
+		// RenderSystem model-view stack (it wraps clouds/weather in
+		// getModelViewStack().mulPoseMatrix(poseStack.last().pose())), and the shader applies that
+		// on top of our vertices. So bake ONLY the -camera translation here — reusing the event's
+		// pose stack (which also holds the rotation) would apply the rotation twice and glue the
+		// beams to the camera.
+		Matrix4f matrix = new Matrix4f().translation((float) -camPos.x, (float) -camPos.y, (float) -camPos.z);
+
+		RenderSystem.disableCull();
+		RenderSystem.depthMask(false);
+		RenderSystem.enableBlend();
+		RenderSystem.enableDepthTest();
+		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+		RenderSystem.setShaderTexture(0, RenderLaserUtil.getLaserTexture());
+
 		if (ConfigValues.ADDITIVE_BLENDING) {
-			GlStateManager.blendFunc(SourceFactor.SRC_ALPHA, DestFactor.ONE);
+			RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
+		} else {
+			RenderSystem.defaultBlendFunc();
 		}
-		Tessellator tessellator = Tessellator.getInstance();
-		BufferBuilder bb = tessellator.getBuffer();
-		bb.setTranslation(-x, -y, -z);
-		bb.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
 
-		// vvv actual rendering stuff vvv
+		Tesselator tessellator = Tesselator.getInstance();
+		BufferBuilder bb = tessellator.getBuilder();
+		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
 		for (LaserRenderInfo info : lasers.keySet())
-			RenderLaserUtil.renderLaser(info.color, info.start, info.end, bb);
+			RenderLaserUtil.renderLaser(info.color, info.start, info.end, matrix, bb);
 
-		tessellator.draw();
-		bb.setTranslation(0, 0, 0);
+		Tesselator.getInstance().end();
+
 		if (ConfigValues.ADDITIVE_BLENDING) {
-			GlStateManager.blendFunc(SourceFactor.SRC_ALPHA, DestFactor.ONE_MINUS_SRC_ALPHA);
+			RenderSystem.defaultBlendFunc();
 		}
-		GlStateManager.enableCull();
-		GlStateManager.disableBlend();
-		GlStateManager.depthMask(true);
-	}
-
-	@SubscribeEvent
-	public void tick(TickEvent.ClientTickEvent event) {
-		if (event.phase == TickEvent.Phase.START) {
-//			update();
-		}
+		RenderSystem.enableCull();
+		RenderSystem.disableBlend();
+		RenderSystem.depthMask(true);
 	}
 
 	public void update() {
-		for(LaserRenderInfo info : lasers.keySet()) {
-			if (lasers.get(info) <= 0) {
-				lasers.remove(info);
-			} else {
-				lasers.put(info, lasers.get(info) - 1);
-			}
-		}
+		lasers.entrySet().removeIf(entry -> entry.getValue() <= 0);
+		lasers.replaceAll((info, val) -> val - 1);
 	}
 
 	public static class LaserRenderInfo {
-		public Vec3d start, end;
+		public Vec3 start, end;
 		public Color color;
 
-		public LaserRenderInfo(Vec3d start, Vec3d end, Color color) {
+		public LaserRenderInfo(Vec3 start, Vec3 end, Color color) {
 			this.start = start;
 			this.end = end;
 			this.color = color == null ? Color.WHITE : color;
@@ -120,7 +115,6 @@ public class LaserRenderer {
 			if (!start.equals(that.start)) return false;
 			if (!end.equals(that.end)) return false;
 			return color.equals(that.color);
-
 		}
 
 		@Override

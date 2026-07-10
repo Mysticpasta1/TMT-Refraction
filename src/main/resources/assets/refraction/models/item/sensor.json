@@ -1,3 +1,4 @@
 {
-	"parent": "refraction:block/sensor"
+  "__comment": "Parented to the OBJ block model (same as laser/prism/spectrometer items) — hand-converted element models sample garbage from the 32x32 OBJ UV atlas.",
+  "parent": "refraction:block/sensor"
 }

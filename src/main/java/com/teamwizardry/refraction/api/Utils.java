@@ -3,34 +3,44 @@ package com.teamwizardry.refraction.api;
 import com.teamwizardry.refraction.api.beam.IReflectiveArmor;
 import com.teamwizardry.refraction.api.internal.DummyInternalHandler;
 import com.teamwizardry.refraction.api.internal.IInternalHandler;
-import net.minecraft.block.Block;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.EnumDyeColor;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
-import net.minecraftforge.oredict.OreDictionary;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.awt.*;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Created by Saad on 10/9/2016.
+ *
+ * <p>1.20.1 notes: {@code EnumDyeColor}->{@link DyeColor} ({@code SILVER}->{@code LIGHT_GRAY}),
+ * {@code RayTraceResult}->{@link HitResult}/{@link BlockHitResult}, {@code World}->Level,
+ * {@code getArmorInventoryList()}->{@link LivingEntity#getArmorSlots()}. The old
+ * {@code OreDictionary}/item-metadata recipe-matching helpers were removed — recipe comparison in
+ * 1.20.1 is tag/ingredient based and belongs in the (data-driven) recipe layer.</p>
  */
 public final class Utils {
 
 	// DO NOT MODIFY
 	public static IInternalHandler HANDLER = new DummyInternalHandler();
 
-	public static Color getColorFromDyeEnum(EnumDyeColor dye) {
+	private Utils() {
+	}
+
+	public static Color getColorFromDyeEnum(DyeColor dye) {
 		switch (dye) {
 			case WHITE:
 				return Color.WHITE;
@@ -48,7 +58,7 @@ public final class Utils {
 				return Color.PINK;
 			case GRAY:
 				return Color.GRAY;
-			case SILVER:
+			case LIGHT_GRAY:
 				return new Color(0xd3d3d3);
 			case CYAN:
 				return Color.CYAN;
@@ -78,7 +88,6 @@ public final class Utils {
 	}
 
 	public static Color mixColors(Color color1, Color color2, double percent) {
-
 		float r = ((color1.getRed() / 255f) + (color2.getRed() / 255f)) / 2f;
 		float g = ((color1.getGreen() / 255f) + (color2.getGreen() / 255f)) / 2f;
 		float b = ((color1.getBlue() / 255f) + (color2.getBlue() / 255f)) / 2f;
@@ -93,139 +102,25 @@ public final class Utils {
 	}
 
 	/**
-	 * Returns whatever side of a block that the given {@code Beam} is hitting.
+	 * Returns whatever side of a block that the given beam is hitting.
 	 *
-	 * @param trace The RaytraceResult to be checked
-	 * @return The {@link EnumFacing} of the {@code Beam} - {@link BlockPos} collision
+	 * @param trace the {@link HitResult} to be checked
+	 * @return the {@link Direction} of the beam-block collision, or {@code null}
 	 */
-	public static EnumFacing getCollisionSide(RayTraceResult trace) {
-		if (trace != null && trace.typeOfHit == RayTraceResult.Type.BLOCK) {
-			BlockPos pos = trace.getBlockPos();
-			Vec3d hitPos = trace.hitVec;
-			Vec3d center = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-			Vec3d dir = hitPos.subtract(center);
-			return EnumFacing.getFacingFromVector((float) dir.x, (float) dir.y, (float) dir.z);
+	@Nullable
+	public static Direction getCollisionSide(HitResult trace) {
+		if (trace != null && trace.getType() == HitResult.Type.BLOCK) {
+			BlockPos pos = ((BlockHitResult) trace).getBlockPos();
+			Vec3 hitPos = trace.getLocation();
+			Vec3 center = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+			Vec3 dir = hitPos.subtract(center);
+			return Direction.getNearest((float) dir.x, (float) dir.y, (float) dir.z);
 		}
 		return null;
 	}
 
-	public static boolean matchItemStackLists(List<ItemStack> items, List<Object> required) {
-		List<Object> inputsMissing = new ArrayList<>(required);
-		for (ItemStack i : items) {
-			loop:
-			for (int j = 0; j < inputsMissing.size(); j++) {
-				Object inp = inputsMissing.get(j);
-				if (inp == null) continue;
-				if (inp instanceof ItemStack && ((ItemStack) inp).getItemDamage() == OreDictionary.WILDCARD_VALUE)
-					((ItemStack) inp).setItemDamage(i.getItemDamage());
-				if (inp instanceof List) {
-					for (Object obj : (List<?>) inp) {
-						if (obj instanceof ItemStack && ((ItemStack) obj).getItemDamage() == OreDictionary.WILDCARD_VALUE)
-							((ItemStack) obj).setItemDamage(i.getItemDamage());
-						if (itemEquals(i, obj)) {
-							inputsMissing.remove(j);
-							break loop;
-						}
-					}
-				}
-				if (itemEquals(i, inp)) {
-					inputsMissing.remove(j);
-					break;
-				}
-			}
-		}
-		return inputsMissing.isEmpty();
-	}
-
-	public static boolean matchItemLists(List<ItemStack> items, List<Object> required) {
-		List<Object> inputsMissing = new ArrayList<>(required);
-		for (ItemStack i : items) {
-			loop:
-			for (int j = 0; j < inputsMissing.size(); j++) {
-				Object inp = inputsMissing.get(j);
-				if (inp == null) continue;
-				if (inp instanceof ItemStack && ((ItemStack) inp).getItemDamage() == OreDictionary.WILDCARD_VALUE)
-					((ItemStack) inp).setItemDamage(i.getItemDamage());
-				if (inp instanceof List) {
-					for (Object obj : (List<?>) inp) {
-						if (obj instanceof ItemStack && ((ItemStack) obj).getItemDamage() == OreDictionary.WILDCARD_VALUE)
-							((ItemStack) obj).setItemDamage(i.getItemDamage());
-						if (itemEqualsItemsOnly(i, obj)) {
-							inputsMissing.remove(j);
-							break loop;
-						}
-					}
-				}
-				if (itemEqualsItemsOnly(i, inp)) {
-					inputsMissing.remove(j);
-					break;
-				}
-			}
-		}
-		return inputsMissing.isEmpty();
-	}
-
-	public static boolean itemEqualsItemsOnly(ItemStack stack, Object stack2) {
-		if (stack2 instanceof String) {
-			for (ItemStack orestack : OreDictionary.getOres((String) stack2)) {
-				ItemStack cstack = orestack.copy();
-
-				if (cstack.getItemDamage() == 32767)
-					cstack.setItemDamage(stack.getItemDamage());
-				if (stack.isItemEqual(cstack))
-					return true;
-			}
-
-		} else if (stack2 instanceof ItemStack) {
-			for (int oreID : OreDictionary.getOreIDs((ItemStack) stack2)) {
-				for (ItemStack orestack : OreDictionary.getOres(OreDictionary.getOreName(oreID))) {
-					ItemStack cstack = orestack.copy();
-
-					if (cstack.getItemDamage() == 32767)
-						cstack.setItemDamage(stack.getItemDamage());
-					if (stack.isItemEqual(cstack))
-						return true;
-				}
-			}
-			return simpleAreItemsEqual(stack, (ItemStack) stack2);
-		}
-		return false;
-	}
-
-
-	public static boolean itemEquals(ItemStack stack, Object stack2) {
-		if (stack2 instanceof String) {
-			for (ItemStack orestack : OreDictionary.getOres((String) stack2)) {
-				ItemStack cstack = orestack.copy();
-
-				if (cstack.getItemDamage() == 32767)
-					cstack.setItemDamage(stack.getItemDamage());
-				if (stack.isItemEqual(cstack))
-					return true;
-			}
-
-		} else if (stack2 instanceof ItemStack) {
-			for (int oreID : OreDictionary.getOreIDs((ItemStack) stack2)) {
-				for (ItemStack orestack : OreDictionary.getOres(OreDictionary.getOreName(oreID))) {
-					ItemStack cstack = orestack.copy();
-
-					if (cstack.getItemDamage() == 32767)
-						cstack.setItemDamage(stack.getItemDamage());
-					if (stack.isItemEqual(cstack))
-						return true;
-				}
-			}
-			return simpleAreStacksEqual(stack, (ItemStack) stack2);
-		}
-		return false;
-	}
-
-	public static boolean simpleAreItemsEqual(ItemStack stack, ItemStack stack2) {
-		return stack.getItem() == stack2.getItem();
-	}
-
 	public static boolean simpleAreStacksEqual(ItemStack stack, ItemStack stack2) {
-		return stack.getItem() == stack2.getItem() && stack.getItemDamage() == stack2.getItemDamage();
+		return stack.getItem() == stack2.getItem();
 	}
 
 	public static double getColorDistance(Color one, Color two) {
@@ -257,14 +152,34 @@ public final class Utils {
 		return stack;
 	}
 
-	public static boolean entityWearsFullReflective(EntityLivingBase entity) {
-		boolean flag = true;
-		for (ItemStack armor : entity.getArmorInventoryList()) {
-			if (armor == null || !(armor.getItem() instanceof IReflectiveArmor)) {
-				flag = false;
-				break;
+	/**
+	 * Greedy bijection match: every {@code input} stack must be consumed by exactly one of the
+	 * {@code required} ingredients, and every ingredient must be satisfied. Replaces the 1.12
+	 * {@code OreDictionary}-based {@code matchItemLists}/{@code itemEquals} helpers.
+	 */
+	public static boolean matchIngredients(List<ItemStack> input, List<Ingredient> required) {
+		if (input.size() != required.size()) return false;
+		List<Ingredient> remaining = new ArrayList<>(required);
+		for (ItemStack stack : input) {
+			boolean matched = false;
+			for (int j = 0; j < remaining.size(); j++) {
+				if (remaining.get(j).test(stack)) {
+					remaining.remove(j);
+					matched = true;
+					break;
+				}
+			}
+			if (!matched) return false;
+		}
+		return remaining.isEmpty();
+	}
+
+	public static boolean entityWearsFullReflective(LivingEntity entity) {
+		for (ItemStack armor : entity.getArmorSlots()) {
+			if (armor == null || armor.isEmpty() || !(armor.getItem() instanceof IReflectiveArmor)) {
+				return false;
 			}
 		}
-		return flag;
+		return true;
 	}
 }

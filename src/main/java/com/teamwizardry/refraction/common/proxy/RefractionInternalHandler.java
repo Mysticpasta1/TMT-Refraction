@@ -1,28 +1,29 @@
 package com.teamwizardry.refraction.common.proxy;
 
-import com.teamwizardry.librarianlib.features.network.PacketHandler;
-import com.teamwizardry.refraction.Refraction;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.internal.ClientRunnable;
 import com.teamwizardry.refraction.api.internal.IInternalHandler;
+import com.teamwizardry.refraction.common.network.PacketHandler;
 import com.teamwizardry.refraction.common.network.PacketLaserFX;
-import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
 
-/**
- * @author WireSegal
- *         Created at 11:57 PM on 12/7/16.
- */
-public final class RefractionInternalHandler implements IInternalHandler {
+public class RefractionInternalHandler implements IInternalHandler {
 	@Override
 	public void fireLaserPacket(@Nonnull Beam beam) {
-		PacketHandler.NETWORK.sendToAllAround(new PacketLaserFX(beam.initLoc, beam.finalLoc, beam.getColor()), new NetworkRegistry.TargetPoint(beam.world.provider.getDimension(), beam.initLoc.x, beam.initLoc.y, beam.initLoc.z, 256));
+		if (beam.world instanceof ServerLevel serverLevel) {
+			// Target the beam's ORIGIN chunk: it is the laser's own chunk, which nearby players always
+			// track. Targeting the far end (finalLoc) would miss when the beam shoots into open air.
+			PacketHandler.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() ->
+					serverLevel.getChunkAt(BlockPos.containing(beam.initLoc))), new PacketLaserFX(beam.initLoc, beam.finalLoc, beam.getColor()));
+		}
 	}
 
 	@Override
 	public void runIfClient(@Nonnull ClientRunnable runnable) {
-		Refraction.proxy.runIfClient(runnable);
+		// NO-OP on server
 	}
 }

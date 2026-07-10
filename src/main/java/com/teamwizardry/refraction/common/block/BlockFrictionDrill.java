@@ -1,40 +1,52 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
 import com.teamwizardry.refraction.common.tile.TileFrictionDrill;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code BlockModContainer}->{@link Block}+{@link EntityBlock}.</p>
  */
-public class BlockFrictionDrill extends BlockModContainer implements ILightSink {
+public class BlockFrictionDrill extends Block implements EntityBlock, ILightSink {
 
 	public BlockFrictionDrill() {
-		super("friction_drill", Material.IRON);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL));
 	}
 
 	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		if(beam.isAesthetic()) return true;
-		TileFrictionDrill drill = (TileFrictionDrill) world.getTileEntity(pos);
-		if (drill == null) return true;
-
-		drill.handleBeam(beam);
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		if (beam.isAesthetic()) return true;
+		BlockEntity be = world.getBlockEntity(pos);
+		if (be instanceof TileFrictionDrill drill) drill.handleBeam(beam);
 		return true;
 	}
 
 	@Nullable
 	@Override
-	public TileEntity createTileEntity(@Nonnull World world, @Nonnull IBlockState iBlockState) {
-		return new TileFrictionDrill();
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileFrictionDrill(pos, state);
+	}
+
+	@Nullable
+	@Override
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.FRICTION_DRILL.get() ? (lvl, pos, st, be) -> TileFrictionDrill.tick(lvl, pos, st, (TileFrictionDrill) be) : null;
 	}
 }

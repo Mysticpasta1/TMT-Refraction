@@ -39,12 +39,17 @@
       "entries": [
         "refraction:blocks/blocks_1_laser",
         "refraction:blocks/blocks_2_mirror",
+        "refraction:blocks/blocks_12_projector",
         "refraction:blocks/blocks_3_disco",
         "refraction:blocks/blocks_4_sensor",
         "refraction:blocks/blocks_5_fiber",
         "refraction:blocks/blocks_6_spectro",
         "refraction:blocks/blocks_7_exciter",
-        "refraction:blocks/blocks_8_axyz"
+        "refraction:blocks/blocks_13_translocator",
+        "refraction:blocks/blocks_8_axyz",
+        "refraction:blocks/blocks_9_friction_drill",
+        "refraction:blocks/blocks_10_wormhole",
+        "refraction:blocks/blocks_11_builder"
       ]
     },
     {

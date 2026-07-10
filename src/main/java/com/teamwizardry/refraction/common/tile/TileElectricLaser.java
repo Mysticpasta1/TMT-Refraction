@@ -1,75 +1,105 @@
 package com.teamwizardry.refraction.common.tile;
 
-import com.teamwizardry.librarianlib.features.autoregister.TileRegister;
-import com.teamwizardry.librarianlib.features.base.block.tile.TileModTickable;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.PosUtils;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.EffectTracker;
+import com.teamwizardry.refraction.api.beam.IBeamOwner;
 import com.teamwizardry.refraction.common.caps.DualEnergyStorage;
-import net.minecraft.block.BlockDirectional;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.energy.CapabilityEnergy;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import org.jetbrains.annotations.NotNull;
 
-import java.awt.*;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.awt.Color;
+import java.util.UUID;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: Tesla is gone; energy is exposed as a Forge Energy capability
+ * ({@link ForgeCapabilities#ENERGY}) via a {@link LazyOptional} instead of the old
+ * {@code hasCapability}/{@code getCapability} pair keyed on {@code CapabilityEnergy}. The tile still
+ * implements {@link IEnergyStorage} (delegating to {@link DualEnergyStorage}) for convenience.</p>
  */
-@TileRegister("electric_laser")
-public class TileElectricLaser extends TileModTickable implements IEnergyStorage {
+public class TileElectricLaser extends BlockEntity implements IEnergyStorage, IBeamOwner {
 
 	public DualEnergyStorage energy = new DualEnergyStorage(ConfigValues.MAX_TESLA, ConfigValues.TESLA_PER_TICK * 2, ConfigValues.TESLA_PER_TICK);
+	private final LazyOptional<IEnergyStorage> energyCap = LazyOptional.of(() -> energy);
 
-	@Override
-	public void tick() {
-		if (canFire()) {
-			Vec3d center = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-			EnumFacing face = world.getBlockState(pos).getValue(BlockDirectional.FACING);
-			Vec3d vec = PosUtils.getVecFromFacing(face);
+	@Nullable
+	private UUID beamOwner;
+
+	public TileElectricLaser(BlockPos pos, BlockState state) {
+		super(ModBlockEntities.ELECTRIC_LASER.get(), pos, state);
+	}
+
+	public static void tick(Level level, BlockPos pos, BlockState state, TileElectricLaser tile) {
+		if (tile.canFire()) {
+			Vec3 center = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+			Direction face = state.getValue(BlockStateProperties.FACING);
+			Vec3 vec = PosUtils.getVecFromFacing(face);
 
 			Color color = new Color(255, 255, 255, ConfigValues.ELECTRIC_ALPHA);
-			new Beam(world, center, vec, EffectTracker.getEffect(color)).spawn();
+			new Beam(level, center, vec, EffectTracker.getEffect(color)).setOwner(tile.beamOwner).spawn();
 
-			energy.extractEnergy(ConfigValues.TESLA_PER_TICK, false);
+			tile.energy.extractEnergy(ConfigValues.TESLA_PER_TICK, false);
 		}
 	}
 
 	public boolean canFire() {
-		return world.getTileEntity(pos) == this && !world.isRemote && !world.isBlockPowered(pos) &&
+		return level != null && level.getBlockEntity(worldPosition) == this && !level.isClientSide && !level.hasNeighborSignal(worldPosition) &&
 				energy.extractEnergy(ConfigValues.TESLA_PER_TICK, true) == ConfigValues.TESLA_PER_TICK;
 	}
 
 	@Override
-	public void readCustomNBT(@NotNull NBTTagCompound compound) {
-		energy.deserializeNBT(compound.getCompoundTag("energy"));
+	public void load(@Nonnull CompoundTag compound) {
+		super.load(compound);
+		energy.deserializeNBT(compound.getCompound("energy"));
+		beamOwner = IBeamOwner.load(compound);
+	}
+
+	@Nullable
+	@Override
+	public UUID getBeamOwner() {
+		return beamOwner;
 	}
 
 	@Override
-	public void writeCustomNBT(@NotNull NBTTagCompound compound, boolean sync) {
-		compound.setTag("energy", energy.serializeNBT());
+	public void setBeamOwner(@Nullable UUID owner) {
+		this.beamOwner = owner;
+		setChanged();
 	}
 
 	@Override
-	public boolean getUseFastSync() {
-		return false;
+	protected void saveAdditional(@Nonnull CompoundTag compound) {
+		super.saveAdditional(compound);
+		compound.put("energy", energy.serializeNBT());
+		IBeamOwner.save(compound, beamOwner);
+	}
+
+	@Nonnull
+	@Override
+	public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction facing) {
+		if (capability == ForgeCapabilities.ENERGY) return energyCap.cast();
+		return super.getCapability(capability, facing);
 	}
 
 	@Override
-	public boolean hasCapability(@NotNull Capability<?> capability, EnumFacing facing) {
-		return capability == CapabilityEnergy.ENERGY || capability == DualEnergyStorage.CAPABILITY_CONSUMER || super.hasCapability(capability, facing);
-	}
-
-	@Override
-	@SuppressWarnings("unchecked")
-	public <T> T getCapability(@NotNull Capability<T> capability, EnumFacing facing) {
-		return capability == CapabilityEnergy.ENERGY || capability == DualEnergyStorage.CAPABILITY_CONSUMER ? (T) energy : super.getCapability(capability, facing);
+	public void invalidateCaps() {
+		super.invalidateCaps();
+		energyCap.invalidate();
 	}
 
 	@Override

@@ -1,0 +1,11 @@
+{
+  "type": "entry",
+  "icon": {
+    "item": "refraction:projector"
+  },
+  "title": "refraction.book.blocks.projector.title",
+  "description": "refraction.book.blocks.projector.desc",
+  "content": [
+    "refraction.book.blocks.projector.content1"
+  ]
+}

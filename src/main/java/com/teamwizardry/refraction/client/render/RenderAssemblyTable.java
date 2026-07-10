@@ -1,63 +1,55 @@
 package com.teamwizardry.refraction.client.render;
 
-import com.teamwizardry.librarianlib.core.client.ClientTickHandler;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.teamwizardry.refraction.common.tile.TileAssemblyTable;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
-import net.minecraft.client.renderer.texture.TextureMap;
-import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 
-/**
- * Created by Demoniaque
- */
-public class RenderAssemblyTable extends TileEntitySpecialRenderer<TileAssemblyTable> {
+public class RenderAssemblyTable implements BlockEntityRenderer<TileAssemblyTable> {
 
-	public void render(TileAssemblyTable te, double x, double y, double z, float partialTicks, int destroyStage, float alpha) {
-		GlStateManager.pushMatrix();
-		GlStateManager.translate(x, y, z);
+	@Override
+	public void render(TileAssemblyTable te, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+		long time = te.getLevel().getGameTime();
 
-		double time = ClientTickHandler.getTicksInGame() + partialTicks;
-
-		if (te.output.getStackInSlot(0) != ItemStack.EMPTY) {
-			GlStateManager.pushMatrix();
-			GlStateManager.translate(0.5, 1.35, 0.5);
-			GlStateManager.scale(0.5, 0.5, 0.5);
-			GlStateManager.rotate((float) time, 0, 1, 0);
-			Minecraft.getMinecraft().getRenderItem().renderItem(te.output.getStackInSlot(0), ItemCameraTransforms.TransformType.NONE);
-			GlStateManager.popMatrix();
+		if (!te.output.getStackInSlot(0).isEmpty()) {
+			poseStack.pushPose();
+			poseStack.translate(0.5, 1.35, 0.5);
+			poseStack.scale(0.5f, 0.5f, 0.5f);
+			poseStack.mulPose(Axis.YP.rotationDegrees((float) time));
+			Minecraft.getInstance().getItemRenderer().renderStatic(te.output.getStackInSlot(0), ItemDisplayContext.NONE, packedLight, packedOverlay, poseStack, buffer, te.getLevel(), 0);
+			poseStack.popPose();
 		}
 
 		int items = 0;
 		for (int i = 0; i < te.inventory.getSlots(); i++)
-			if (te.inventory.getStackInSlot(i) == ItemStack.EMPTY)
+			if (te.inventory.getStackInSlot(i).isEmpty())
 				break;
 			else items++;
-		float[] angles = new float[te.inventory.getSlots()];
 
-		float anglePer = 360F / items;
+		float[] angles = new float[te.inventory.getSlots()];
+		float anglePer = 360F / Math.max(1, items);
 		float totalAngle = 0F;
 		for (int i = 0; i < angles.length; i++)
 			angles[i] = totalAngle += anglePer;
 
-		Minecraft.getMinecraft().renderEngine.bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
 		for (int i = 0; i < te.inventory.getSlots(); i++) {
-			GlStateManager.pushMatrix();
-			GlStateManager.translate(0.5F, 0.575F, 0.5F);
-			GlStateManager.rotate(angles[i] + (float) time, 0F, 1F, 0F);
-			GlStateManager.translate(0.275F, -0.2F, 0.275F);
-			GlStateManager.rotate(22.5F, 0F, 1F, 0F);
-			GlStateManager.translate(0D, 0.0375 * Math.sin((time + i * 10) / 5D), 0F);
-			GlStateManager.rotate(180F, 1F, 0F, 0F);
-			GlStateManager.rotate(180F, 0F, 0F, 1F);
+			poseStack.pushPose();
+			poseStack.translate(0.5F, 0.575F, 0.5F);
+			poseStack.mulPose(Axis.YP.rotationDegrees(angles[i] + (float) time));
+			poseStack.translate(0.275F, -0.2F, 0.275F);
+			poseStack.mulPose(Axis.YP.rotationDegrees(22.5F));
+			poseStack.translate(0D, 0.0375 * Math.sin((time + i * 10) / 5D), 0F);
+			poseStack.mulPose(Axis.XP.rotationDegrees(180F));
+			poseStack.mulPose(Axis.ZP.rotationDegrees(180F));
 			ItemStack stack = te.inventory.getStackInSlot(i);
-			Minecraft mc = Minecraft.getMinecraft();
-			if (stack != ItemStack.EMPTY) {
-				mc.getRenderItem().renderItem(stack, ItemCameraTransforms.TransformType.GROUND);
+			if (!stack.isEmpty()) {
+				Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.GROUND, packedLight, packedOverlay, poseStack, buffer, te.getLevel(), 0);
 			}
-			GlStateManager.popMatrix();
+			poseStack.popPose();
 		}
-		GlStateManager.popMatrix();
 	}
 }

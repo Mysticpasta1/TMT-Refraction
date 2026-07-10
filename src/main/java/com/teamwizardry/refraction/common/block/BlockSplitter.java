@@ -1,188 +1,175 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
-import com.teamwizardry.librarianlib.features.math.Matrix4;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
-import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.api.IPrecision;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
+import com.teamwizardry.refraction.api.math.Matrix4;
 import com.teamwizardry.refraction.api.raytrace.ILaserTrace;
-import com.teamwizardry.refraction.client.render.RenderSplitter;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
 import com.teamwizardry.refraction.common.tile.TileSplitter;
-import net.minecraft.block.Block;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.client.registry.ClientRegistry;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
-import java.util.Random;
+import java.util.Optional;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: mirrors {@link BlockMirror} (see it for the shared {@code EntityBlock} + custom
+ * laser-raytrace idiom). Splits an incoming beam.</p>
  */
-public class BlockSplitter extends BlockModContainer implements ILaserTrace, IPrecision, ILightSink {
+public class BlockSplitter extends Block implements EntityBlock, ILaserTrace, IPrecision, ILightSink {
 
 	public BlockSplitter() {
-		super("splitter", Material.IRON);
-		setHardness(1F);
-		setSoundType(SoundType.METAL);
-		setTickRandomly(true);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion().randomTicks());
 	}
 
-	@SideOnly(Side.CLIENT)
-	public void initModel() {
-		ClientRegistry.bindTileEntitySpecialRenderer(TileSplitter.class, new RenderSplitter());
-	}
-
-	private TileSplitter getTE(World world, BlockPos pos) {
-		return (TileSplitter) world.getTileEntity(pos);
+	@Nullable
+	private TileSplitter getTE(Level world, BlockPos pos) {
+		BlockEntity be = world.getBlockEntity(pos);
+		return be instanceof TileSplitter ? (TileSplitter) be : null;
 	}
 
 	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		getTE(world, pos).handle(beam);
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		TileSplitter te = getTE(world, pos);
+		if (te != null) te.handle(beam);
 		return true;
 	}
 
 	@Override
-	public float getRotX(World worldIn, BlockPos pos) {
-		return getTE(worldIn, pos).getRotX();
+	public float getRotX(Level worldIn, BlockPos pos) {
+		TileSplitter te = getTE(worldIn, pos);
+		return te == null ? 0 : te.getRotX();
 	}
 
 	@Override
-	public void setRotX(World worldIn, BlockPos pos, float x) {
-		getTE(worldIn, pos).setRotX(x);
+	public void setRotX(Level worldIn, BlockPos pos, float x) {
+		TileSplitter te = getTE(worldIn, pos);
+		if (te != null) te.setRotX(x);
 	}
 
 	@Override
-	public float getRotY(World worldIn, BlockPos pos) {
-		return getTE(worldIn, pos).getRotY();
+	public float getRotY(Level worldIn, BlockPos pos) {
+		TileSplitter te = getTE(worldIn, pos);
+		return te == null ? 0 : te.getRotY();
 	}
 
 	@Override
-	public void setRotY(World worldIn, BlockPos pos, float y) {
-		getTE(worldIn, pos).setRotY(y);
+	public void setRotY(Level worldIn, BlockPos pos, float y) {
+		TileSplitter te = getTE(worldIn, pos);
+		if (te != null) te.setRotY(y);
 	}
 
 	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void neighborChanged(IBlockState state, World worldIn, BlockPos pos, Block blockIn, BlockPos fromPos) {
+	public void neighborChanged(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Block blockIn, @Nonnull BlockPos fromPos, boolean isMoving) {
 		TileSplitter splitter = getTE(worldIn, pos);
 		if (splitter == null) return;
 
 		if (splitter.isPowered()) {
-			if (!worldIn.isBlockPowered(pos) || worldIn.getRedstonePowerFromNeighbors(pos) == 0) {
+			if (!worldIn.hasNeighborSignal(pos) || worldIn.getBestNeighborSignal(pos) == 0) {
 				splitter.setPowered(false);
 			}
 		} else {
-			if (worldIn.isBlockPowered(pos) || worldIn.getRedstonePowerFromNeighbors(pos) > 0)
+			if (worldIn.hasNeighborSignal(pos) || worldIn.getBestNeighborSignal(pos) > 0)
 				splitter.setPowered(true);
 		}
 	}
 
+	@SuppressWarnings("deprecation")
 	@Override
-	public void updateTick(World worldIn, BlockPos pos, IBlockState state, Random rand) {
+	public void randomTick(@Nonnull BlockState state, @Nonnull ServerLevel worldIn, @Nonnull BlockPos pos, @Nonnull RandomSource rand) {
 		TileSplitter splitter = getTE(worldIn, pos);
 		if (splitter == null) return;
-		if (splitter.isPowered() && !worldIn.isBlockPowered(pos)) {
+		if (splitter.isPowered() && !worldIn.hasNeighborSignal(pos)) {
 			splitter.setPowered(false);
 		}
 	}
 
-	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.CUTOUT;
-	}
-
-	@Override
 	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
+	@Nullable
 	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public RayTraceResult collisionRayTraceLaser(@Nonnull IBlockState blockState, @Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull Vec3d startRaw, @Nonnull Vec3d endRaw) {
+	public BlockHitResult collisionRayTraceLaser(@Nonnull BlockState blockState, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Vec3 startRaw, @Nonnull Vec3 endRaw) {
 		double pixels = 1.0 / 16.0;
 
-		AxisAlignedBB aabb = new AxisAlignedBB(pixels, 0, pixels, 1 - pixels, pixels, 1 - pixels).offset(-0.5, -pixels / 2, -0.5);
+		AABB aabb = new AABB(pixels, 0, pixels, 1 - pixels, pixels, 1 - pixels).move(-0.5, -pixels / 2, -0.5);
 
-		RayTraceResult superResult = super.collisionRayTrace(blockState, worldIn, pos, startRaw, endRaw);
+		BlockHitResult superResult = blockState.getCollisionShape(worldIn, pos).clip(startRaw, endRaw, pos);
 
-		TileSplitter tile = (TileSplitter) worldIn.getTileEntity(pos);
+		TileSplitter tile = getTE(worldIn, pos);
 		if (tile == null) return null;
-		Vec3d start = startRaw.subtract((double) pos.getX(), (double) pos.getY(), (double) pos.getZ());
-		Vec3d end = endRaw.subtract((double) pos.getX(), (double) pos.getY(), (double) pos.getZ());
-
-		start = start.subtract(0.5, 0.5, 0.5);
-		end = end.subtract(0.5, 0.5, 0.5);
+		Vec3 start = startRaw.subtract(pos.getX(), pos.getY(), pos.getZ()).subtract(0.5, 0.5, 0.5);
+		Vec3 end = endRaw.subtract(pos.getX(), pos.getY(), pos.getZ()).subtract(0.5, 0.5, 0.5);
 
 		Matrix4 matrix = new Matrix4();
-		matrix.rotate(-Math.toRadians(tile.getRotX()), new Vec3d(1, 0, 0));
-		matrix.rotate(-Math.toRadians(tile.getRotY()), new Vec3d(0, 1, 0));
+		matrix.rotate(-Math.toRadians(tile.getRotX()), new Vec3(1, 0, 0));
+		matrix.rotate(-Math.toRadians(tile.getRotY()), new Vec3(0, 1, 0));
 
 		Matrix4 inverse = new Matrix4();
-		inverse.rotate(Math.toRadians(tile.getRotY()), new Vec3d(0, 1, 0));
-		inverse.rotate(Math.toRadians(tile.getRotX()), new Vec3d(1, 0, 0));
+		inverse.rotate(Math.toRadians(tile.getRotY()), new Vec3(0, 1, 0));
+		inverse.rotate(Math.toRadians(tile.getRotX()), new Vec3(1, 0, 0));
 
 		start = matrix.apply(start);
 		end = matrix.apply(end);
-		RayTraceResult result = aabb.calculateIntercept(start, end);
-		if (result == null) return null;
-		Vec3d a = result.hitVec;
+		Optional<Vec3> result = aabb.clip(start, end);
+		if (result.isEmpty()) return null;
 
-		a = inverse.apply(a);
-		a = a.add(0.5, 0.5, 0.5);
+		Vec3 a = inverse.apply(result.get()).add(0.5, 0.5, 0.5);
 
-		return new RayTraceResult(a.add(new Vec3d(pos)), superResult == null ? EnumFacing.UP : superResult.sideHit, pos);
+		Direction side = superResult == null ? Direction.UP : superResult.getDirection();
+		return new BlockHitResult(a.add(Vec3.atLowerCornerOf(pos)), side, pos, false);
 	}
 
 	@Override
-	public void onBlockPlacedBy(World worldIn, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-		EnumFacing facing = EnumFacing.getFacingFromVector((float) placer.getLook(0).x, (float) placer.getLook(0).y, (float) placer.getLook(0).z);
+	public void setPlacedBy(@Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState state, @Nullable LivingEntity placer, @Nonnull ItemStack stack) {
 		TileSplitter mirror = getTE(worldIn, pos);
+		if (mirror == null || placer == null) return;
+
+		Vec3 look = placer.getViewVector(1.0F);
+		Direction facing = Direction.getNearest((float) look.x, (float) look.y, (float) look.z);
 		float x = 0, y = 0;
 
-		if (facing.getHorizontalAngle() == 0) {
+		float yRot = facing.toYRot();
+		if (yRot == 0) {
 			x = 90;
 			y = 0;
-		} else if (facing.getHorizontalAngle() == 90) {
+		} else if (yRot == 90) {
 			x = 270;
 			y = 90;
-		} else if (facing.getHorizontalAngle() == 270) {
+		} else if (yRot == 270) {
 			x = -90;
 			y = 270;
-		} else if (facing.getHorizontalAngle() == 180) {
+		} else if (yRot == 180) {
 			x = 90;
 			y = 180;
 		}
@@ -194,12 +181,13 @@ public class BlockSplitter extends BlockModContainer implements ILaserTrace, IPr
 
 	@Nullable
 	@Override
-	public TileEntity createTileEntity(World world, IBlockState iBlockState) {
-		return new TileSplitter();
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileSplitter(pos, state);
 	}
 
+	@Nullable
 	@Override
-	public boolean isToolEffective(String type, IBlockState state) {
-		return super.isToolEffective(type, state) || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.SPLITTER.get() ? (lvl, pos, st, be) -> TileSplitter.tick(lvl, pos, st, (TileSplitter) be) : null;
 	}
 }

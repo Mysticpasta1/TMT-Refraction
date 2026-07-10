@@ -1,0 +1,40 @@
+{
+  "__comment": "Splitter head: same geometry as mirror_head, textured with mirror_splitter.",
+  "textures": {
+    "0": "refraction:block/mirror_splitter",
+    "particle": "refraction:block/mirror_splitter"
+  },
+  "elements": [
+    {
+      "name": "Cube",
+      "from": [-7.0, -0.5, -7.0],
+      "to": [7.0, 0.5, 7.0],
+      "faces": {
+        "north": {
+          "texture": "#0",
+          "uv": [0.0, 0.0, 7.0, 0.5]
+        },
+        "east": {
+          "texture": "#0",
+          "uv": [0.0, 15.0, 7.0, 15.5]
+        },
+        "south": {
+          "texture": "#0",
+          "uv": [0.0, 7.5, 7.0, 8.0]
+        },
+        "west": {
+          "texture": "#0",
+          "uv": [0.0, 15.5, 7.0, 16.0]
+        },
+        "up": {
+          "texture": "#0",
+          "uv": [0.0, 0.5, 7.0, 7.5]
+        },
+        "down": {
+          "texture": "#0",
+          "uv": [0.0, 8.0, 7.0, 15.0]
+        }
+      }
+    }
+  ]
+}

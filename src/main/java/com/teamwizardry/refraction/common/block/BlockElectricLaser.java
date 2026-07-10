@@ -1,131 +1,124 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
-import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.IBeamImmune;
+import com.teamwizardry.refraction.api.beam.IBeamOwner;
 import com.teamwizardry.refraction.api.soundmanager.ISoundEmitter;
 import com.teamwizardry.refraction.common.caps.DualEnergyStorage;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
 import com.teamwizardry.refraction.common.tile.TileElectricLaser;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port following {@link BlockLaser}; comparator output derived from the Forge-Energy
+ * {@link DualEnergyStorage}.</p>
  */
-public class BlockElectricLaser extends BlockModContainer implements IBeamImmune, ISoundEmitter {
+public class BlockElectricLaser extends Block implements EntityBlock, IBeamImmune, ISoundEmitter {
 
-	public static final PropertyEnum<EnumFacing> FACING = PropertyEnum.create("facing", EnumFacing.class);
+	/** The placer owns the beams this laser fires; claim protection needs to know whose they are. */
+	@Override
+	public void setPlacedBy(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state, @Nullable LivingEntity placer, @Nonnull ItemStack stack) {
+		super.setPlacedBy(level, pos, state, placer, stack);
+		IBeamOwner.stamp(level, pos, placer);
+	}
+
+	public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
 	public BlockElectricLaser() {
-		super("electric_laser", Material.IRON);
-		setHardness(1F);
-		setSoundType(SoundType.METAL);
-		setTickRandomly(true);
-
-		setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion().randomTicks().lightLevel(st -> 13));
+		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
 	}
 
-	private TileElectricLaser getTE(World world, BlockPos pos) {
-		return (TileElectricLaser) world.getTileEntity(pos);
-	}
-
-	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
+	@Nullable
+	private TileElectricLaser getTE(Level world, BlockPos pos) {
+		BlockEntity be = world.getBlockEntity(pos);
+		return be instanceof TileElectricLaser ? (TileElectricLaser) be : null;
 	}
 
 	@Override
-	public boolean hasComparatorInputOverride(@Nullable IBlockState state) {
-		return true;
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
 	}
 
 	@Override
-	public int getComparatorInputOverride(@Nullable IBlockState blockState,@Nullable World worldIn,@Nullable BlockPos pos) {
-		DualEnergyStorage energy = getTE(worldIn, pos).energy;
-		return (int) ((double) energy.getEnergyStored() / (double) energy.getMaxEnergyStored() * 15);
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	@Nonnull
-	public IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
-		if (placer.rotationPitch > 45) return this.getStateFromMeta(meta).withProperty(FACING, EnumFacing.UP);
-		if (placer.rotationPitch < -45) return this.getStateFromMeta(meta).withProperty(FACING, EnumFacing.DOWN);
-
-		return this.getStateFromMeta(meta).withProperty(FACING, placer.getAdjustedHorizontalFacing().getOpposite());
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	@Nonnull
-	public IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta & 7));
-	}
-
-	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(FACING).getIndex();
-	}
-
-	@Override
-	@Nonnull
-	protected BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, FACING);
-	}
-
-	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.CUTOUT;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return super.isToolEffective(type, state) || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING);
 	}
 
 	@Nullable
 	@Override
-	public TileEntity createTileEntity(@Nonnull World world, @Nonnull IBlockState iBlockState) {
-		return new TileElectricLaser();
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		Player placer = context.getPlayer();
+		if (placer != null) {
+			float pitch = placer.getXRot();
+			if (pitch > 45) return defaultBlockState().setValue(FACING, Direction.UP);
+			if (pitch < -45) return defaultBlockState().setValue(FACING, Direction.DOWN);
+		}
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public boolean hasAnalogOutputSignal(@Nonnull BlockState state) {
+		return true;
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public int getAnalogOutputSignal(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos) {
+		TileElectricLaser te = getTE(level, pos);
+		if (te == null) return 0;
+		DualEnergyStorage energy = te.energy;
+		return (int) ((double) energy.getEnergyStored() / (double) energy.getMaxEnergyStored() * 15);
+	}
+
+	@Nullable
+	@Override
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileElectricLaser(pos, state);
+	}
+
+	@Nullable
+	@Override
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.ELECTRIC_LASER.get() ? (lvl, pos, st, be) -> TileElectricLaser.tick(lvl, pos, st, (TileElectricLaser) be) : null;
 	}
 
 	@Override
-	public boolean shouldEmit(@Nonnull World world, @Nonnull BlockPos pos) {
-		return getTE(world, pos).canFire();
+	public boolean shouldEmit(@Nonnull Level world, @Nonnull BlockPos pos) {
+		TileElectricLaser te = getTE(world, pos);
+		return te != null && te.canFire();
 	}
 
 	@Override
-	public boolean isImmune(@Nonnull World world, @Nonnull BlockPos pos) {
+	public boolean isImmune(@Nonnull Level world, @Nonnull BlockPos pos) {
 		return true;
 	}
 }

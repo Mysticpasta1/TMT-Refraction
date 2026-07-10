@@ -1,9 +1,7 @@
 {
   "variants": {
-    "normal": [
-      {
-        "model": "refraction:invisible_redstone"
-      }
-    ]
+    "": {
+      "model": "refraction:block/invisible_redstone"
+    }
   }
 }

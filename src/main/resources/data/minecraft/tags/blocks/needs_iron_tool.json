@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "refraction:reflective_alloy_block",
+    "refraction:electric_laser",
+    "refraction:electron_exciter",
+    "refraction:wormhole",
+    "refraction:friction_drill",
+    "refraction:builder",
+    "refraction:projector",
+    "refraction:axyz"
+  ]
+}

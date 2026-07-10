@@ -1,57 +1,62 @@
 package com.teamwizardry.refraction.common.tile;
 
-import com.teamwizardry.librarianlib.features.autoregister.TileRegister;
-import com.teamwizardry.librarianlib.features.base.block.tile.TileMod;
-import com.teamwizardry.librarianlib.features.saving.Save;
+import com.teamwizardry.refraction.api.ColorUtils;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.beam.Beam;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.ITickable;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import com.teamwizardry.refraction.common.block.BlockBeamLight;
+import com.teamwizardry.refraction.common.effect.EffectAesthetic;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.awt.*;
 import java.util.ArrayList;
+import java.util.Comparator;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code TileMod}+{@code ITickable}->{@link BlockEntity}+static {@link #tick};
+ * {@code world.isAirBlock}->{@link Level#isEmptyBlock}, {@code world.destroyBlock}->
+ * {@link Level#destroyBlock}, {@code BlockPos.getDistance(x,y,z)}->{@code sqrt(distSqr(...))},
+ * {@code pos.offset}->{@code pos.relative}. (The drill block is currently disabled in
+ * {@code ModBlocks}.)</p>
  */
-@TileRegister("friction_drill")
-public class TileFrictionDrill extends TileMod implements ITickable {
+public class TileFrictionDrill extends BlockEntity {
 
-	@Save
+	/** Spherical radius (blocks, centred below the drill) it will grind through. */
+	private static final int DIG_RADIUS = 4;
+
 	public int ticksPassed = 50;
 	@Nullable
 	private Beam lastBeam;
-	@Save
 	public boolean tick = true;
 
-	@Override
-	public void readCustomNBT(@Nonnull NBTTagCompound cmp) {
-		if (cmp.hasKey("last_beam"))
-			lastBeam = new Beam(cmp.getCompoundTag("last_beam"));
-
-	}
-
-	@Override
-	public void writeCustomNBT(@Nonnull NBTTagCompound cmp, boolean sync) {
-		if (cmp.hasKey("last_beam"))
-			lastBeam = new Beam(cmp.getCompoundTag("last_beam"));
+	public TileFrictionDrill(BlockPos pos, BlockState state) {
+		super(ModBlockEntities.FRICTION_DRILL.get(), pos, state);
 	}
 
 	public void handleBeam(Beam beam) {
 		if (beam.getAlpha() < 127) return;
+		// The drill only grinds under a yellow ("mundane"/heat) beam; any other colour is ignored.
+		if (!ColorUtils.matchesIgnoringAlpha(beam.getColor(), Color.YELLOW, 12)) return;
 		if (lastBeam == null) {
 			lastBeam = beam;
 			return;
 		}
+
 		if (lastBeam.doBeamsMatch(beam)) return;
 
-		double angle = Math.acos(beam.slope.normalize().dotProduct(lastBeam.slope.normalize()));
+		double angle = Math.acos(beam.slope.normalize().dot(lastBeam.slope.normalize()));
 		if (Double.isNaN(angle)) angle = 0;
 		angle = Math.toDegrees(angle);
-
 
 		if (angle >= 5) ticksPassed = 0;
 		else return;
@@ -59,33 +64,64 @@ public class TileFrictionDrill extends TileMod implements ITickable {
 		lastBeam = beam;
 		tick = true;
 
+		// Fixed dig radius. The 1.12 code derived it from the incoming beam's length, so lasers
+		// placed close to the drill produced a radius of 0-1 and the drill silently did nothing.
 		ArrayList<BlockPos> poses = new ArrayList<>();
-		int dist = (int) beam.finalLoc.distanceTo(beam.initLoc) - 1;
-		for (int i = -dist; i < dist; i++) {
-			for (int k = -dist; k < dist; k++) {
-				for (int j = -1; j > -ConfigValues.BEAM_RANGE; j--) {
-					BlockPos loc = new BlockPos(pos.getX() + i, pos.getY() + j, pos.getZ() + k);
-					double distance = loc.getDistance(pos.getX(), pos.getY(), pos.getZ());
-					if (distance >= dist) continue;
-					if (!world.isAirBlock(loc))
-						poses.add(loc);
+		for (int i = -DIG_RADIUS; i <= DIG_RADIUS; i++) {
+			for (int k = -DIG_RADIUS; k <= DIG_RADIUS; k++) {
+				for (int j = -1; j >= -DIG_RADIUS; j--) {
+					BlockPos loc = worldPosition.offset(i, j, k);
+					if (loc.distSqr(worldPosition) >= (double) DIG_RADIUS * DIG_RADIUS) continue;
+					if (!level.isInWorldBounds(loc) || level.isEmptyBlock(loc)) continue;
+					BlockState state = level.getBlockState(loc);
+					if (state.getDestroySpeed(level, loc) < 0) continue; // unbreakable (bedrock etc.)
+					if (state.liquid()) continue;
+					poses.add(loc);
 				}
 			}
 		}
 		if (poses.isEmpty()) return;
 
+		// Grind nearest-first so the drill visibly eats its way outward/downward.
+		poses.sort(Comparator.comparingDouble(p -> p.distSqr(worldPosition)));
 		BlockPos loc = poses.get(0);
-		world.destroyBlock(loc, true);
-		beam.createSimilarBeam(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), new Vec3d(loc.subtract(pos)).add(0.5, 0.5, 0.5)).spawn();
+		level.destroyBlock(loc, true);
+
+		// Grinding indicator: a harmless display beam from the drill to the block being ground.
+		// It must be aesthetic (the working beam re-emitted downward would trigger machines and
+		// harm entities below) and range-limited to the target — the block was just destroyed, so
+		// a full-range beam would stab 128 blocks past it into the terrain and look stuck.
+		Vec3 target = Vec3.atCenterOf(loc);
+		Vec3 origin = Vec3.atCenterOf(worldPosition);
+		beam.createSimilarBeam(origin, target.subtract(origin).normalize(),
+						new EffectAesthetic().setColor(beam.getColor()))
+				.setRange(origin.distanceTo(target))
+				.spawn();
+	}
+
+	public static void tick(Level level, BlockPos pos, BlockState state, TileFrictionDrill tile) {
+		if (tile.tick)
+			if (tile.ticksPassed < 50) tile.ticksPassed++;
+			else {
+				tile.tick = false;
+				tile.lastBeam = null;
+			}
 	}
 
 	@Override
-	public void update() {
-		if (tick)
-			if (ticksPassed < 50) ticksPassed++;
-			else {
-				tick = false;
-				lastBeam = null;
-			}
+	protected void saveAdditional(@Nonnull CompoundTag cmp) {
+		super.saveAdditional(cmp);
+		cmp.putInt("ticksPassed", ticksPassed);
+		cmp.putBoolean("tick", tick);
+		if (lastBeam != null) cmp.put("last_beam", lastBeam.serializeNBT());
+	}
+
+	@Override
+	public void load(@Nonnull CompoundTag cmp) {
+		super.load(cmp);
+		ticksPassed = cmp.getInt("ticksPassed");
+		tick = cmp.getBoolean("tick");
+		if (cmp.contains("last_beam"))
+			lastBeam = new Beam(cmp.getCompound("last_beam"));
 	}
 }

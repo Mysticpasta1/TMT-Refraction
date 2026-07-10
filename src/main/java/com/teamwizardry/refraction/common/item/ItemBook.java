@@ -1,37 +1,39 @@
 package com.teamwizardry.refraction.common.item;
 
-import com.teamwizardry.librarianlib.features.base.item.ItemModBook;
-import com.teamwizardry.librarianlib.features.gui.provided.book.hierarchy.book.Book;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
 import com.teamwizardry.refraction.api.Constants;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
-import net.minecraft.world.World;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/**
- * Created by Saad on 10/7/2016.
- */
-public class ItemBook extends ItemModBook {
+public class ItemBook extends Item {
 
-	public static Book BOOK = new Book("book");
 	public ItemBook() {
-		super("book");
-		setMaxStackSize(1);
+		super(new Item.Properties().stacksTo(1));
 	}
 
 	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		tooltip.add(Component.translatable("simple_name." + Constants.MOD_ID + ":book"));
 	}
 
 	@Nonnull
 	@Override
-	public Book getBook(@Nonnull EntityPlayer player, @Nullable World world, @Nonnull ItemStack stack) {
-		return BOOK;
+	public InteractionResultHolder<ItemStack> use(@Nonnull Level worldIn, Player playerIn, @Nonnull InteractionHand hand) {
+		// Called straight, not through DistExecutor: the lambda form drags the Screen type into
+		// this class's constant pool and Forge's dist cleaner rejects it on a dedicated server.
+		if (worldIn.isClientSide && FMLEnvironment.dist == Dist.CLIENT)
+			com.teamwizardry.refraction.client.ClientScreens.openGuideBook();
+		return InteractionResultHolder.success(playerIn.getItemInHand(hand));
 	}
 }

@@ -1,0 +1,24 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:lens_glass",
+      "count": 6
+    }
+  ],
+  "result": {
+    "item": "refraction:prism"
+  },
+  "min_color": [
+    255,
+    255,
+    255,
+    32
+  ],
+  "max_color": [
+    255,
+    255,
+    255,
+    64
+  ]
+}

@@ -3,68 +3,44 @@ package com.teamwizardry.refraction.common.block;
 import com.teamwizardry.refraction.api.beam.Effect;
 import com.teamwizardry.refraction.common.effect.EffectBurn;
 import com.teamwizardry.refraction.init.ModBlocks;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.entity.EntityLiving;
-import net.minecraft.entity.EnumCreatureType;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumParticleTypes;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
-import java.util.Random;
 
 /**
  * Created by Saad on 8/16/2016.
+ *
+ * <p>1.20.1 port: keeps the smoke {@link #animateTick}; the 1.12 dark-spawning random tick
+ * ({@code EnumCreatureType}/{@code Biome.SpawnListEntry}/reflection mob construction) is a fully
+ * rewritten API in 1.20.1 ({@code NaturalSpawner}/{@code MobCategory}) and is deferred (TODO) rather
+ * than ported incorrectly.</p>
  */
 public class BlockDarkBridge extends BlockLightBridgeBase {
 
 	public BlockDarkBridge() {
-		super("dark_bridge", Material.GLASS);
-		setTickRandomly(true);
-		setLightOpacity(150);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(-1.0F, 3600000.0F)
+				.sound(SoundType.GLASS).noOcclusion().randomTicks().noLootTable());
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public void randomTick(@Nonnull BlockState state, @Nonnull ServerLevel world, @Nonnull BlockPos pos, @Nonnull RandomSource random) {
+		// TODO(gameplay): dark-bridge hostile spawning. The 1.12 EnumCreatureType/Biome.SpawnListEntry
+		//  reflection path is gone; reimplement with NaturalSpawner + MobCategory.MONSTER against the
+		//  biome's mob settings when the spawning milestone lands.
 	}
 
 	@Override
-	public void randomTick( @Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull IBlockState state, @Nonnull Random random) {
-		WorldServer world = (WorldServer) worldIn;
-		if (world.getLightFromNeighbors(pos.up()) >= 9) return;
-
-		AxisAlignedBB bb = new AxisAlignedBB(pos).grow(-7, 4, 7);
-		int monsterCount = world.getEntitiesWithinAABB(EntityLiving.class, bb,
-				input -> input != null && input.isCreatureType(EnumCreatureType.MONSTER, false)).size();
-
-		if (monsterCount < 8) {
-			Biome.SpawnListEntry entry = world.getSpawnListEntryForTypeAt(EnumCreatureType.MONSTER, pos);
-			if (entry == null || !world.canCreatureTypeSpawnHere(EnumCreatureType.MONSTER, entry, pos))
-				return;
-
-			try {
-				EntityLiving mob = entry.entityClass.getConstructor(World.class).newInstance(world);
-
-				EnumFacing.Axis axis = state.getValue(FACING);
-				if ( axis == EnumFacing.Axis.X || axis == EnumFacing.Axis.Z ) {
-					mob.setLocationAndAngles(pos.getX() + 0.5F, pos.getY() + 1, pos.getZ() + 0.5F,
-							world.rand.nextFloat() * 360.0F, 0.0F);
-
-					if (mob.isNotColliding() && mob.getCanSpawnHere())
-						world.spawnEntity(mob);
-				}
-
-			} catch (Exception exception) {
-				exception.printStackTrace();
-			}
-		}
-	}
-
-	@Override
-	public void randomDisplayTick(IBlockState stateIn, World worldIn, BlockPos pos, Random rand) {
-		worldIn.spawnParticle(
-				EnumParticleTypes.SMOKE_NORMAL,
+	public void animateTick(@Nonnull BlockState stateIn, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull RandomSource rand) {
+		worldIn.addParticle(ParticleTypes.SMOKE,
 				pos.getX() + rand.nextDouble(),
 				pos.getY() + 1.01,
 				pos.getZ() + rand.nextDouble(),
@@ -72,16 +48,17 @@ public class BlockDarkBridge extends BlockLightBridgeBase {
 	}
 
 	@Override
-	protected boolean checkEffect(Effect effect){
+	protected boolean checkEffect(Effect effect) {
 		return effect instanceof EffectBurn;
-	}
-	@Override
-	protected BlockLightBridgeBase getBridgeBlock() {
-		return ModBlocks.DARK_BRIDGE;
 	}
 
 	@Override
-	public boolean shouldEmit(@Nonnull World world, @Nonnull BlockPos pos) {
+	protected BlockLightBridgeBase getBridgeBlock() {
+		return (BlockLightBridgeBase) ModBlocks.DARK_BRIDGE.get();
+	}
+
+	@Override
+	public boolean shouldEmit(@Nonnull Level world, @Nonnull BlockPos pos) {
 		return false;
 	}
 }

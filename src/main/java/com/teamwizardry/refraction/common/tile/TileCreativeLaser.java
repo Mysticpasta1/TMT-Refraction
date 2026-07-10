@@ -1,31 +1,71 @@
 package com.teamwizardry.refraction.common.tile;
 
-import com.teamwizardry.librarianlib.features.autoregister.TileRegister;
-import com.teamwizardry.librarianlib.features.base.block.tile.TileMod;
-import com.teamwizardry.librarianlib.features.base.block.tile.TileModTickable;
 import com.teamwizardry.refraction.api.PosUtils;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.EffectTracker;
-import net.minecraft.block.BlockDirectional;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.ITickable;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.api.beam.IBeamOwner;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 
-import java.awt.*;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.awt.Color;
+import java.util.UUID;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: {@code TileModTickable}->{@link BlockEntity}+static {@link #tick};
+ * {@code BlockDirectional.FACING}->{@link BlockStateProperties#FACING};
+ * {@code world.isBlockPowered}/{@code getRedstonePowerFromNeighbors}->
+ * {@code level.hasNeighborSignal}/{@code getBestNeighborSignal}.</p>
  */
-@TileRegister("creative_laser")
-public class TileCreativeLaser extends TileModTickable {
+public class TileCreativeLaser extends BlockEntity implements IBeamOwner {
+
+	@Nullable
+	private UUID beamOwner;
+
+	public TileCreativeLaser(BlockPos pos, BlockState state) {
+		super(ModBlockEntities.CREATIVE_LASER.get(), pos, state);
+	}
+
+	public static void tick(Level level, BlockPos pos, BlockState state, TileCreativeLaser tile) {
+		if (level.getBlockEntity(pos) != tile || level.hasNeighborSignal(pos) || level.getBestNeighborSignal(pos) > 0)
+			return;
+		Vec3 center = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+		Direction face = state.getValue(BlockStateProperties.FACING);
+		Vec3 vec = PosUtils.getVecFromFacing(face);
+		new Beam(level, center, vec, EffectTracker.getEffect(Color.WHITE)).setOwner(tile.beamOwner).spawn();
+	}
+
+	@Nullable
+	@Override
+	public UUID getBeamOwner() {
+		return beamOwner;
+	}
 
 	@Override
-	public void tick() {
-		if (world.getTileEntity(pos) != this || world.isBlockPowered(pos) || world.getRedstonePowerFromNeighbors(pos) > 0) return;
-		Vec3d center = new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-		EnumFacing face = world.getBlockState(pos).getValue(BlockDirectional.FACING);
-		Vec3d vec = PosUtils.getVecFromFacing(face);
-		new Beam(world, center, vec, EffectTracker.getEffect(Color.WHITE)).spawn();
+	public void setBeamOwner(@Nullable UUID owner) {
+		this.beamOwner = owner;
+		setChanged();
+	}
+
+	@Override
+	protected void saveAdditional(@Nonnull CompoundTag tag) {
+		super.saveAdditional(tag);
+		IBeamOwner.save(tag, beamOwner);
+	}
+
+	@Override
+	public void load(@Nonnull CompoundTag tag) {
+		super.load(tag);
+		beamOwner = IBeamOwner.load(tag);
 	}
 }

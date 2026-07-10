@@ -1,0 +1,12 @@
+{
+  "type": "entry",
+  "icon": {
+    "item": "refraction:wormhole"
+  },
+  "title": "refraction.book.blocks.wormhole.title",
+  "description": "refraction.book.blocks.wormhole.desc",
+  "content": [
+    "refraction.book.blocks.wormhole.content1",
+    "refraction.book.blocks.wormhole.content2"
+  ]
+}

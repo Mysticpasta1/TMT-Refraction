@@ -1,6 +1,6 @@
 package com.teamwizardry.refraction.api;
 
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
 
@@ -14,19 +14,19 @@ public final class CapsUtils {
 
 	public static int getOccupiedSlotCount(IItemHandler inventory) {
 		int x = 0;
-		for (int i = 0; i < inventory.getSlots(); i++) if (inventory.getStackInSlot(i) != ItemStack.EMPTY) x++;
+		for (int i = 0; i < inventory.getSlots(); i++) if (!inventory.getStackInSlot(i).isEmpty()) x++;
 		return x;
 	}
 
 	public static int getLastOccupiedSlot(IItemHandler inventory) {
-		for (int i = inventory.getSlots() - 1; i > 0; i--) if (inventory.getStackInSlot(i) != ItemStack.EMPTY) return i;
+		for (int i = inventory.getSlots() - 1; i > 0; i--) if (!inventory.getStackInSlot(i).isEmpty()) return i;
 		return 0;
 	}
 
 	public static List<ItemStack> getListOfItems(IItemHandler inventory) {
 		List<ItemStack> stacks = new ArrayList<>();
 		for (int i = 0; i < inventory.getSlots(); i++)
-			if (inventory.getStackInSlot(i) != ItemStack.EMPTY) stacks.add(inventory.getStackInSlot(i));
+			if (!inventory.getStackInSlot(i).isEmpty()) stacks.add(inventory.getStackInSlot(i));
 		return stacks;
 	}
 

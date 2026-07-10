@@ -1,27 +1,27 @@
 {
   "variants": {
     "facing=down": {
-      "model": "refraction:projector",
+      "model": "refraction:block/projector",
       "x": 180
     },
     "facing=up": {
-      "model": "refraction:projector"
+      "model": "refraction:block/projector"
     },
     "facing=north": {
-      "model": "refraction:projector",
+      "model": "refraction:block/projector",
       "x": 90
     },
     "facing=south": {
-      "model": "refraction:projector",
+      "model": "refraction:block/projector",
       "x": 270
     },
     "facing=west": {
-      "model": "refraction:projector",
+      "model": "refraction:block/projector",
       "x": 90,
       "y": 270
     },
     "facing=east": {
-      "model": "refraction:projector",
+      "model": "refraction:block/projector",
       "x": 90,
       "y": 90
     }

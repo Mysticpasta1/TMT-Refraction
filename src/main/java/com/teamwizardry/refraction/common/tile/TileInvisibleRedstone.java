@@ -1,22 +1,42 @@
 package com.teamwizardry.refraction.common.tile;
 
-import com.teamwizardry.librarianlib.features.autoregister.TileRegister;
-import com.teamwizardry.librarianlib.features.base.block.tile.TileMod;
-import com.teamwizardry.librarianlib.features.saving.Save;
-import net.minecraft.util.ITickable;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import javax.annotation.Nonnull;
 
 /**
  * Created by Demoniaque.
+ *
+ * <p>1.20.1 port: {@code @Save} field -> explicit NBT; {@code world.setBlockToAir(pos)} ->
+ * {@link Level#removeBlock(BlockPos, boolean)}.</p>
  */
-@TileRegister("invisible_redstone")
-public class TileInvisibleRedstone extends TileMod implements ITickable {
+public class TileInvisibleRedstone extends BlockEntity {
 
-	@Save
 	public int expiry = 5;
 
+	public TileInvisibleRedstone(BlockPos pos, BlockState state) {
+		super(ModBlockEntities.INVISIBLE_REDSTONE.get(), pos, state);
+	}
+
+	public static void tick(Level level, BlockPos pos, BlockState state, TileInvisibleRedstone tile) {
+		if (tile.expiry > 0) tile.expiry--;
+		else level.removeBlock(pos, false);
+	}
+
 	@Override
-	public void update() {
-		if (expiry > 0) expiry--;
-		else world.setBlockToAir(pos);
+	protected void saveAdditional(@Nonnull CompoundTag tag) {
+		super.saveAdditional(tag);
+		tag.putInt("expiry", expiry);
+	}
+
+	@Override
+	public void load(@Nonnull CompoundTag tag) {
+		super.load(tag);
+		expiry = tag.getInt("expiry");
 	}
 }

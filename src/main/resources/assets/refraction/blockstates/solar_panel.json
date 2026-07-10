@@ -3,9 +3,9 @@
   "defaults": {
     "model": "half_slab",
     "textures": {
-      "bottom": "refraction:blocks/lens",
-      "top": "refraction:blocks/lens",
-      "side": "refraction:blocks/lens"
+      "bottom": "refraction:block/lens",
+      "top": "refraction:block/lens",
+      "side": "refraction:block/lens"
     }
   },
   "variants": {

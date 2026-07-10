@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABA",
+    "CDC",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "tag": "forge:ingots/iron"
+    },
+    "B": {
+      "item": "refraction:lens"
+    },
+    "C": {
+      "tag": "forge:glass_panes"
+    },
+    "D": {
+      "tag": "refraction:ingot_reflective_alloy"
+    }
+  },
+  "result": {
+    "item": "refraction:projector"
+  }
+}

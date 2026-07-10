@@ -1,7 +1,7 @@
 {
   "parent": "item/handheld",
   "textures": {
-    "layer0": "refraction:items/grenade_case",
-    "layer1": "refraction:items/grenade_streak"
+    "layer0": "refraction:item/grenade_case",
+    "layer1": "refraction:item/grenade_streak"
   }
 }

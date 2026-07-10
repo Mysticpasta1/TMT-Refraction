@@ -1,162 +1,175 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
 import com.teamwizardry.refraction.api.CapsUtils;
-import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.IBeamImmune;
+import com.teamwizardry.refraction.api.beam.IBeamOwner;
 import com.teamwizardry.refraction.api.soundmanager.ISoundEmitter;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
 import com.teamwizardry.refraction.common.tile.TileLaser;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.InventoryHelper;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumHand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: {@code BlockModContainer}->{@link Block}+{@link EntityBlock};
+ * {@code onBlockActivated}->{@link #use}; {@code breakBlock}->{@link #onRemove};
+ * comparator override renamed to {@link #hasAnalogOutputSignal}/{@link #getAnalogOutputSignal}; the
+ * screwdriver tool-class hook and render-layer overrides are dropped (render layer moves to
+ * {@code ClientSetup}).</p>
  */
-public class BlockLaser extends BlockModContainer implements IBeamImmune, ISoundEmitter {
+public class BlockLaser extends Block implements EntityBlock, IBeamImmune, ISoundEmitter {
 
-	public static final PropertyEnum<EnumFacing> FACING = PropertyEnum.create("facing", EnumFacing.class);
+	/** The placer owns the beams this laser fires; claim protection needs to know whose they are. */
+	@Override
+	public void setPlacedBy(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state, @Nullable LivingEntity placer, @Nonnull ItemStack stack) {
+		super.setPlacedBy(level, pos, state, placer, stack);
+		IBeamOwner.stamp(level, pos, placer);
+	}
+
+	public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
 	public BlockLaser() {
-		super("laser", Material.IRON);
-		setHardness(1F);
-		setSoundType(SoundType.METAL);
-		setTickRandomly(true);
-
-		setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion().randomTicks().lightLevel(st -> 13));
+		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
 	}
 
-	private TileLaser getTE(World world, BlockPos pos) {
-		return (TileLaser) world.getTileEntity(pos);
-	}
-
-	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
+	@Nullable
+	private TileLaser getTE(Level world, BlockPos pos) {
+		BlockEntity be = world.getBlockEntity(pos);
+		return be instanceof TileLaser ? (TileLaser) be : null;
 	}
 
 	@Override
-	public boolean hasComparatorInputOverride(@Nonnull IBlockState state) {
-		return true;
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
 	}
 
 	@Override
-	public int getComparatorInputOverride(@Nonnull IBlockState blockState, @Nonnull World worldIn, @Nonnull BlockPos pos) {
-		TileLaser te = getTE(worldIn, pos);
-		if (!te.inventory.getHandler().getStackInSlot(0).isEmpty())
-			return (int) (te.inventory.getHandler().getStackInSlot(0).getCount() / 64.0 * 15);
-		else return 0;
-	}
-
-	@Override
-	public boolean onBlockActivated(@Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull IBlockState state, @Nonnull EntityPlayer playerIn, @Nonnull EnumHand hand, @Nonnull EnumFacing facing, float hitX, float hitY, float hitZ) {
-		ItemStack heldItem = playerIn.getHeldItem(hand);
-
-		if (!heldItem.isEmpty()) {
-			if (heldItem.getItem() != Items.GLOWSTONE_DUST) return false;
-
-			TileLaser laser = getTE(worldIn, pos);
-			if (laser == null) return false;
-			ItemStack stack = heldItem.copy();
-			stack.setCount(1);
-			ItemStack left = laser.inventory.getHandler().insertItem(0, stack, false);
-			if (left.isEmpty()) heldItem.setCount(heldItem.getCount() - 1);
-			laser.markDirty();
-		}
-		return true;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public @Nonnull IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
-		if (placer.rotationPitch > 45) return this.getStateFromMeta(meta).withProperty(FACING, EnumFacing.UP);
-		if (placer.rotationPitch < -45) return this.getStateFromMeta(meta).withProperty(FACING, EnumFacing.DOWN);
-
-		return this.getStateFromMeta(meta).withProperty(FACING, placer.getAdjustedHorizontalFacing().getOpposite());
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public @Nonnull IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta & 7));
-	}
-
-	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(FACING).getIndex();
-	}
-
-	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, FACING);
-	}
-
-	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.CUTOUT;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING);
 	}
 
 	@Nullable
 	@Override
-	public TileEntity createTileEntity(@Nonnull World world,@Nonnull IBlockState iBlockState) {
-		return new TileLaser();
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		Player placer = context.getPlayer();
+		if (placer != null) {
+			float pitch = placer.getXRot();
+			if (pitch > 45) return defaultBlockState().setValue(FACING, Direction.UP);
+			if (pitch < -45) return defaultBlockState().setValue(FACING, Direction.DOWN);
+		}
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public boolean hasAnalogOutputSignal(@Nonnull BlockState state) {
+		return true;
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public int getAnalogOutputSignal(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos) {
+		TileLaser te = getTE(level, pos);
+		if (te != null && !te.inventory.getStackInSlot(0).isEmpty())
+			return (int) (te.inventory.getStackInSlot(0).getCount() / 64.0 * 15);
+		return 0;
+	}
+
+	@SuppressWarnings("deprecation")
+	@Nonnull
+	@Override
+	public InteractionResult use(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
+		ItemStack heldItem = playerIn.getItemInHand(hand);
+
+		if (!heldItem.isEmpty()) {
+			if (heldItem.getItem() != Items.GLOWSTONE_DUST) return InteractionResult.PASS;
+
+			TileLaser laser = getTE(worldIn, pos);
+			if (laser == null) return InteractionResult.PASS;
+			if (!worldIn.isClientSide) {
+				ItemStack stack = heldItem.copy();
+				stack.setCount(1);
+				ItemStack left = laser.inventory.insertItem(0, stack, false);
+				// Inserting is a transfer, not a use — always take the item from the stack.
+				if (left.isEmpty()) heldItem.shrink(1);
+				laser.setChanged();
+				playerIn.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+						"tooltip.refraction.glowstone", laser.inventory.getStackInSlot(0).getCount(), 64), true);
+			}
+		} else if (!worldIn.isClientSide) {
+			// Empty hand: report the fuel level.
+			TileLaser laser = getTE(worldIn, pos);
+			if (laser != null)
+				playerIn.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+						"tooltip.refraction.glowstone", laser.inventory.getStackInSlot(0).getCount(), 64), true);
+		}
+		return InteractionResult.sidedSuccess(worldIn.isClientSide);
+	}
+
+	@Nullable
+	@Override
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileLaser(pos, state);
+	}
+
+	@Nullable
+	@Override
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.LASER.get() ? (lvl, pos, st, be) -> TileLaser.tick(lvl, pos, st, (TileLaser) be) : null;
 	}
 
 	@Override
-	public boolean shouldEmit(@Nonnull World world, @Nonnull BlockPos pos) {
-		TileLaser laser = (TileLaser) world.getTileEntity(pos);
-		return !(world.isBlockPowered(pos) || world.getStrongPower(pos) > 0) && laser != null && !laser.inventory.getHandler().getStackInSlot(0).isEmpty();
+	public boolean shouldEmit(@Nonnull Level world, @Nonnull BlockPos pos) {
+		TileLaser laser = getTE(world, pos);
+		return !(world.hasNeighborSignal(pos) || world.getBestNeighborSignal(pos) > 0) && laser != null && !laser.inventory.getStackInSlot(0).isEmpty();
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public void onRemove(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
+		if (!state.is(newState.getBlock())) {
+			TileLaser laser = getTE(worldIn, pos);
+			if (laser != null)
+				for (ItemStack stack : CapsUtils.getListOfItems(laser.inventory))
+					Containers.dropItemStack(worldIn, pos.getX(), pos.getY(), pos.getZ(), stack);
+		}
+		super.onRemove(state, worldIn, pos, newState, isMoving);
 	}
 
 	@Override
-	public boolean isToolEffective(String type,@Nonnull IBlockState state) {
-		return super.isToolEffective(type, state) || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
-	}
-
-	@Override
-	public void breakBlock(@Nonnull World worldIn,@Nonnull BlockPos pos,@Nonnull IBlockState state) {
-		TileLaser laser = (TileLaser) worldIn.getTileEntity(pos);
-		if (laser != null)
-			for (ItemStack stack : CapsUtils.getListOfItems(laser.inventory.getHandler()))
-				InventoryHelper.spawnItemStack(worldIn, pos.getX(), pos.getY(), pos.getZ(), stack);
-		super.breakBlock(worldIn, pos, state);
-	}
-
-	@Override
-	public boolean isImmune(@Nonnull World world, @Nonnull BlockPos pos) {
+	public boolean isImmune(@Nonnull Level world, @Nonnull BlockPos pos) {
 		return true;
 	}
 }

@@ -1,22 +1,22 @@
 {
-	"variants": {
-		"facing=down": {
-			"model": "refraction:disco_ball"
-		},
-		"facing=up": {
-			"model": "refraction:disco_ball"
-		},
-		"facing=north": {
-			"model": "refraction:disco_ball"
-		},
-		"facing=south": {
-			"model": "refraction:disco_ball"
-		},
-		"facing=west": {
-			"model": "refraction:disco_ball"
-		},
-		"facing=east": {
-			"model": "refraction:disco_ball"
-		}
-	}
+  "variants": {
+    "facing=down": {
+      "model": "refraction:block/disco_ball"
+    },
+    "facing=up": {
+      "model": "refraction:block/disco_ball"
+    },
+    "facing=north": {
+      "model": "refraction:block/disco_ball"
+    },
+    "facing=south": {
+      "model": "refraction:block/disco_ball"
+    },
+    "facing=west": {
+      "model": "refraction:block/disco_ball"
+    },
+    "facing=east": {
+      "model": "refraction:block/disco_ball"
+    }
+  }
 }

@@ -1,7 +1,7 @@
 package com.teamwizardry.refraction.api.soundmanager;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nonnull;
 
@@ -10,5 +10,5 @@ import javax.annotation.Nonnull;
  */
 public interface ISoundEmitter {
 
-	boolean shouldEmit(@Nonnull World world, @Nonnull BlockPos pos);
+	boolean shouldEmit(@Nonnull Level world, @Nonnull BlockPos pos);
 }

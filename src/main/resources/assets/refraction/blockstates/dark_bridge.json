@@ -2,7 +2,7 @@
   "multipart": [
     {
       "apply": {
-        "model": "refraction:bridge_particle"
+        "model": "refraction:block/bridge_particle"
       }
     },
     {
@@ -11,7 +11,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up",
+        "model": "refraction:block/dark_bridge_up",
         "y": 90
       }
     },
@@ -21,7 +21,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up",
+        "model": "refraction:block/dark_bridge_up",
         "y": 90,
         "x": 180
       }
@@ -32,7 +32,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge",
+        "model": "refraction:block/dark_bridge",
         "y": 90
       }
     },
@@ -42,7 +42,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge",
+        "model": "refraction:block/dark_bridge",
         "y": 270
       }
     },
@@ -52,7 +52,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up",
+        "model": "refraction:block/dark_bridge_up",
         "x": 90
       }
     },
@@ -62,7 +62,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up",
+        "model": "refraction:block/dark_bridge_up",
         "y": 180,
         "x": 90
       }
@@ -73,7 +73,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up",
+        "model": "refraction:block/dark_bridge_up",
         "y": 270,
         "x": 90
       }
@@ -84,7 +84,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up",
+        "model": "refraction:block/dark_bridge_up",
         "y": 90,
         "x": 90
       }
@@ -95,7 +95,7 @@
         "down": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up"
+        "model": "refraction:block/dark_bridge_up"
       }
     },
     {
@@ -104,7 +104,7 @@
         "up": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge_up",
+        "model": "refraction:block/dark_bridge_up",
         "x": 180
       }
     },
@@ -114,7 +114,7 @@
         "left": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge",
+        "model": "refraction:block/dark_bridge",
         "y": 180
       }
     },
@@ -124,7 +124,7 @@
         "right": "true"
       },
       "apply": {
-        "model": "refraction:dark_bridge"
+        "model": "refraction:block/dark_bridge"
       }
     }
   ]

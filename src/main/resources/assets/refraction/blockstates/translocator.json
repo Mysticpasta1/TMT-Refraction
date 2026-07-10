@@ -2,114 +2,114 @@
   "multipart": [
     {
       "when": {
-        "side": "up"
+        "facing": "up"
       },
       "apply": {
-        "model": "refraction:translocator",
+        "model": "refraction:block/translocator",
         "x": -90
       }
     },
     {
       "when": {
-        "side": "down"
+        "facing": "down"
       },
       "apply": {
-        "model": "refraction:translocator",
+        "model": "refraction:block/translocator",
         "x": 90
       }
     },
     {
       "when": {
-        "side": "east"
+        "facing": "east"
       },
       "apply": {
-        "model": "refraction:translocator",
+        "model": "refraction:block/translocator",
         "y": 90
       }
     },
     {
       "when": {
-        "side": "west"
+        "facing": "west"
       },
       "apply": {
-        "model": "refraction:translocator",
+        "model": "refraction:block/translocator",
         "y": -90
       }
     },
     {
       "when": {
-        "side": "south"
+        "facing": "south"
       },
       "apply": {
-        "model": "refraction:translocator",
+        "model": "refraction:block/translocator",
         "y": 180
       }
     },
     {
       "when": {
-        "side": "north"
+        "facing": "north"
       },
       "apply": {
-        "model": "refraction:translocator"
+        "model": "refraction:block/translocator"
       }
     },
     {
       "when": {
-        "side": "down",
+        "facing": "down",
         "connected": "true"
       },
       "apply": {
-        "model": "refraction:optic_fiber_dongle"
+        "model": "refraction:block/optic_fiber_dongle"
       }
     },
     {
       "when": {
-        "side": "up",
+        "facing": "up",
         "connected": "true"
       },
       "apply": {
-        "model": "refraction:optic_fiber_dongle",
+        "model": "refraction:block/optic_fiber_dongle",
         "x": 180
       }
     },
     {
       "when": {
-        "side": "south",
+        "facing": "south",
         "connected": "true"
       },
       "apply": {
-        "model": "refraction:optic_fiber_dongle",
+        "model": "refraction:block/optic_fiber_dongle",
         "x": 90
       }
     },
     {
       "when": {
-        "side": "north",
+        "facing": "north",
         "connected": "true"
       },
       "apply": {
-        "model": "refraction:optic_fiber_dongle",
+        "model": "refraction:block/optic_fiber_dongle",
         "x": 270
       }
     },
     {
       "when": {
-        "side": "west",
+        "facing": "west",
         "connected": "true"
       },
       "apply": {
-        "model": "refraction:optic_fiber_dongle",
+        "model": "refraction:block/optic_fiber_dongle",
         "x": 90,
         "y": 90
       }
     },
     {
       "when": {
-        "side": "east",
+        "facing": "east",
         "connected": "true"
       },
       "apply": {
-        "model": "refraction:optic_fiber_dongle",
+        "model": "refraction:block/optic_fiber_dongle",
         "x": 90,
         "y": 270
       }

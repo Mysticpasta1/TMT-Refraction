@@ -1,10 +1,10 @@
 {
   "__comment": "Designed by Wiresegal with BDcraft Cubik PRO 0.96 Beta - http://bdcraft.net",
   "textures": {
-    "particle": "refraction:blocks/translocator_portal",
-    "translocator_portal": "refraction:blocks/translocator_portal",
-    "optic_fiber_dot": "refraction:blocks/optic_fiber_dot",
-    "optic_fiber_strip": "refraction:blocks/optic_fiber_strip"
+    "particle": "refraction:block/translocator_portal",
+    "translocator_portal": "refraction:block/translocator_portal",
+    "optic_fiber_dot": "refraction:block/optic_fiber_dot",
+    "optic_fiber_strip": "refraction:block/optic_fiber_strip"
   },
   "elements": [
     {

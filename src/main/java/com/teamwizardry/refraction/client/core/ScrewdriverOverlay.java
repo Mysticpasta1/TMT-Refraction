@@ -1,34 +1,21 @@
 package com.teamwizardry.refraction.client.core;
 
-import com.teamwizardry.librarianlib.features.math.Vec2d;
+import com.mojang.blaze3d.vertex.*;
 import com.teamwizardry.refraction.api.IPrecision;
 import com.teamwizardry.refraction.init.ModItems;
-import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.VertexBuffer;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.client.resources.I18n;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.world.World;
-import net.minecraftforge.client.event.DrawBlockHighlightEvent;
-import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.event.RenderHighlightEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import org.lwjgl.opengl.GL11;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import static com.teamwizardry.refraction.api.IPrecision.Helper.getRotationIndex;
 import static com.teamwizardry.refraction.api.IPrecision.Helper.getRotationMultiplier;
 
-/**
- * Created by TheCodeWarrior
- */
 public class ScrewdriverOverlay {
 	public static final ScrewdriverOverlay INSTANCE = new ScrewdriverOverlay();
 	private BlockPos highlighting;
@@ -38,25 +25,24 @@ public class ScrewdriverOverlay {
 	}
 
 	@SubscribeEvent
-	public void overlay(RenderGameOverlayEvent.Post event) {
-		ItemStack stack = getItemInHand(ModItems.SCREW_DRIVER);
+	public void overlay(RenderGuiOverlayEvent.Post event) {
+		ItemStack stack = getItemInHand(ModItems.SCREW_DRIVER.get());
 		if (stack == null)
 			return;
 
-		if (event.getType() == RenderGameOverlayEvent.ElementType.HOTBAR) {
-			ScaledResolution res = new ScaledResolution(Minecraft.getMinecraft());
+		if (event.getOverlay().id().getPath().contains("hotbar")) {
+			var res = Minecraft.getInstance().getWindow();
+			var poseStack = event.getGuiGraphics().pose();
 
 			double SQRT2 = Math.sqrt(0.5);
 
 			double angle = getRotationMultiplier(stack);
 			int textIndex = getRotationIndex(stack);
-			double anglePer = 5.0;
-			String text = I18n.format("gui.screw_driver.angle." + textIndex);
-
+			String text = Component.translatable("gui.screw_driver.angle." + textIndex).getString();
 
 			int circleRadius = 75;
-			int posX = res.getScaledWidth();
-			int posY = res.getScaledHeight();
+			int posX = res.getGuiScaledWidth();
+			int posY = res.getGuiScaledHeight();
 
 			if (angle < 5) {
 				double radiusAdd = 500;
@@ -65,53 +51,45 @@ public class ScrewdriverOverlay {
 				circleRadius += radiusAdd;
 			}
 
-			GlStateManager.pushMatrix();
-			GlStateManager.disableTexture2D();
-			GlStateManager.color(0, 0, 0);
-			GlStateManager.translate(posX, posY, 0);
+			poseStack.pushPose();
+			poseStack.translate(posX, posY, 0);
 
-			Vec2d vec = new Vec2d(0, -circleRadius);
+			Tesselator tessellator = Tesselator.getInstance();
+			BufferBuilder bb = tessellator.getBuilder();
+
+			bb.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION);
+			bb.vertex(0, 0, 0).endVertex();
+
+			double[] vec = {0, -circleRadius};
 			vec = rot(vec, -angle / 2 - 45);
 
-			Tessellator tessellator = Tessellator.getInstance();
-			BufferBuilder bb = tessellator.getBuffer();
-
-			bb.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION);
-			bb.pos(0, 0, 0).endVertex();
-
 			double ang = angle;
-
 			do {
-				Vec2d v = rot(vec, ang);
-				bb.pos(v.getX(), v.getY(), 0).endVertex();
-				ang -= anglePer;
+				double[] v = rot(vec, ang);
+				bb.vertex(v[0], v[1], 0).endVertex();
+				ang -= 5.0;
 			} while (ang > 0);
 
-			bb.pos(vec.getX(), vec.getY(), 0).endVertex();
+			bb.vertex(vec[0], vec[1], 0).endVertex();
 
-			tessellator.draw();
-			GlStateManager.enableTexture2D();
+			tessellator.end();
 
-			int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(text);
-			Minecraft.getMinecraft().fontRenderer.drawString(text, -width - (int) (circleRadius * SQRT2), -9 - (int) (circleRadius * SQRT2), 0x000000, false);
+			int width = Minecraft.getInstance().font.width(text);
+			event.getGuiGraphics().drawString(Minecraft.getInstance().font, text, -width - (int) (circleRadius * SQRT2), -9 - (int) (circleRadius * SQRT2), 0x000000, false);
 
-			GlStateManager.color(1, 1, 1);
-			GlStateManager.popMatrix();
+			poseStack.popPose();
 		}
 
-		if (event.getType() == RenderGameOverlayEvent.ElementType.CROSSHAIRS) {
-			// HIGHLIGHT ANGLE
+		if (event.getOverlay().id().getPath().contains("crosshair")) {
 			if (highlighting != null) {
-				World world = Minecraft.getMinecraft().world;
-				IBlockState state = world.getBlockState(highlighting);
-				if (state.getBlock() instanceof IPrecision) {
-					IPrecision prec = (IPrecision) state.getBlock();
-					GlStateManager.pushMatrix();
-					GlStateManager.enableTexture2D();
-					GlStateManager.color(1, 1, 1);
-					String s = prec.getRotX(world, highlighting) + ", " + prec.getRotY(world, highlighting);
-					Minecraft.getMinecraft().fontRenderer.drawStringWithShadow(s, event.getResolution().getScaledWidth() / 2 - Minecraft.getMinecraft().fontRenderer.getStringWidth(s) / 2, event.getResolution().getScaledHeight() / 2 + 30, 0xFFFFFF);
-					GlStateManager.popMatrix();
+				var level = Minecraft.getInstance().level;
+				BlockState state = level.getBlockState(highlighting);
+				if (state.getBlock() instanceof IPrecision prec) {
+					var poseStack = event.getGuiGraphics().pose();
+					poseStack.pushPose();
+					String s = prec.getRotX(level, highlighting) + ", " + prec.getRotY(level, highlighting);
+					event.getGuiGraphics().drawString(Minecraft.getInstance().font, s, event.getWindow().getGuiScaledWidth() / 2 - Minecraft.getInstance().font.width(s) / 2, event.getWindow().getGuiScaledHeight() / 2 + 30, 0xFFFFFF, false);
+					poseStack.popPose();
 					highlighting = null;
 				}
 			}
@@ -119,31 +97,30 @@ public class ScrewdriverOverlay {
 	}
 
 	@SubscribeEvent
-	public void highlight(DrawBlockHighlightEvent event) {
-		if (event.getTarget() != null && event.getTarget().typeOfHit == RayTraceResult.Type.BLOCK) {
-			BlockPos hit = event.getTarget().getBlockPos();
-			IBlockState target = event.getPlayer().getEntityWorld().getBlockState(hit);
-			if (target.getBlock() instanceof IPrecision) {
+	public void highlight(RenderHighlightEvent.Block event) {
+		var target = event.getTarget();
+		if (target != null) {
+			BlockPos hit = target.getBlockPos();
+			BlockState targetState = event.getCamera().getEntity().level().getBlockState(hit);
+			if (targetState.getBlock() instanceof IPrecision) {
 				highlighting = hit;
 			} else highlighting = null;
 		}
 	}
 
-	private Vec2d rot(Vec2d vec, double deg) {
+	private double[] rot(double[] vec, double deg) {
 		double theta = Math.toRadians(deg);
-
 		double cs = Math.cos(theta);
 		double sn = Math.sin(theta);
-
-		return new Vec2d(vec.getX() * cs - vec.getY() * sn, vec.getX() * sn + vec.getY() * cs);
+		return new double[]{vec[0] * cs - vec[1] * sn, vec[0] * sn + vec[1] * cs};
 	}
 
-	private ItemStack getItemInHand(Item item) {
-		ItemStack stack = Minecraft.getMinecraft().player.getHeldItemMainhand();
-		if (stack == null)
-			stack = Minecraft.getMinecraft().player.getHeldItemOffhand();
+	private ItemStack getItemInHand(net.minecraft.world.item.Item item) {
+		ItemStack stack = Minecraft.getInstance().player.getMainHandItem();
+		if (stack.isEmpty())
+			stack = Minecraft.getInstance().player.getOffhandItem();
 
-		if (stack == null)
+		if (stack.isEmpty())
 			return null;
 		if (stack.getItem() != item)
 			return null;

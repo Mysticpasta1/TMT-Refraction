@@ -1,31 +1,52 @@
 {
   "variants": {
     "color=white": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=red": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=green": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=blue": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=cyan": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=yellow": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=magenta": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=pink": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
     },
     "color=orange": {
-      "model": "refraction:filter"
+      "model": "refraction:block/filter"
+    },
+    "color=light_blue": {
+      "model": "refraction:block/filter"
+    },
+    "color=lime": {
+      "model": "refraction:block/filter"
+    },
+    "color=gray": {
+      "model": "refraction:block/filter"
+    },
+    "color=light_gray": {
+      "model": "refraction:block/filter"
+    },
+    "color=purple": {
+      "model": "refraction:block/filter"
+    },
+    "color=brown": {
+      "model": "refraction:block/filter"
+    },
+    "color=black": {
+      "model": "refraction:block/filter"
     }
   }
 }

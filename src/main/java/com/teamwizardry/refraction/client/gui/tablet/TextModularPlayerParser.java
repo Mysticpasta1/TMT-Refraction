@@ -9,6 +9,6 @@ public class TextModularPlayerParser implements ITextModularParser {
 
 	@Override
 	public @NotNull String parse(ITextModularCallback callback, String text) {
-		return text.replace("[player]", Minecraft.getMinecraft().player.getDisplayNameString());
+		return text.replace("[player]", Minecraft.getInstance().player.getDisplayName().getString());
 	}
 }

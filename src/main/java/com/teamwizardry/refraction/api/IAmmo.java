@@ -1,6 +1,6 @@
 package com.teamwizardry.refraction.api;
 
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nonnull;
 

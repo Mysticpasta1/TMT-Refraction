@@ -1,95 +1,29 @@
 package com.teamwizardry.refraction.common.network;
 
-import com.teamwizardry.librarianlib.features.math.interpolate.numeric.InterpFloatInOut;
-import com.teamwizardry.librarianlib.features.math.interpolate.position.InterpCircle;
-import com.teamwizardry.librarianlib.features.network.PacketBase;
-import com.teamwizardry.librarianlib.features.particle.ParticleBuilder;
-import com.teamwizardry.librarianlib.features.particle.ParticleSpawner;
-import com.teamwizardry.librarianlib.features.saving.Save;
-import com.teamwizardry.refraction.Refraction;
-import com.teamwizardry.refraction.api.Constants;
-import net.minecraft.client.Minecraft;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkEvent;
 
-import java.awt.*;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
 
-public class PacketWormholeParticles extends PacketBase {
+public record PacketWormholeParticles(BlockPos pos, Direction facing) {
 
-	@Save
-	public BlockPos pos;
-	@Save
-	public EnumFacing facing;
+    public static void encode(PacketWormholeParticles msg, FriendlyByteBuf buf) {
+        buf.writeBlockPos(msg.pos);
+        buf.writeEnum(msg.facing);
+    }
 
-	public PacketWormholeParticles() {
-	}
+    public static PacketWormholeParticles decode(FriendlyByteBuf buf) {
+        BlockPos pos = buf.readBlockPos();
+        Direction facing = buf.readEnum(Direction.class);
+        return new PacketWormholeParticles(pos, facing);
+    }
 
-	public PacketWormholeParticles(BlockPos pos, EnumFacing facing) {
-		this.facing = facing;
-		this.pos = pos;
-	}
-
-	@Override
-	public void handle(MessageContext ctx) {
-		if (ctx.side.isServer()) return;
-
-		World world = Refraction.proxy.getWorld();
-
-		double add = 2;
-		Vec3d offset;
-		switch (facing) {
-			case UP:
-				offset = new Vec3d(0, add, 0);
-				break;
-			case DOWN:
-				offset = new Vec3d(0, -add, 0);
-				break;
-			case EAST:
-				offset = new Vec3d(add, 0, 0);
-				break;
-			case WEST:
-				offset = new Vec3d(-add, 0, 0);
-				break;
-			case SOUTH:
-				offset = new Vec3d(0, 0, add);
-				break;
-			case NORTH:
-				offset = new Vec3d(0, 0, -add);
-				break;
-			default:
-				offset = new Vec3d(0, add, 0);
-				break;
-		}
-
-		Vec3d tmp = Minecraft.getMinecraft().player.getLook(0);
-		Vec3d normal = new Vec3d(tmp.x, 0, tmp.z);
-
-		ParticleBuilder wormholeVoid = new ParticleBuilder(10);
-		wormholeVoid.setAlphaFunction(new InterpFloatInOut(0.9f, 0.9f));
-		wormholeVoid.setRenderNormalLayer(new ResourceLocation(Constants.MOD_ID, "particles/glow"));
-		ParticleSpawner.spawn(wormholeVoid, world, new InterpCircle(new Vec3d(pos).add(0.5, 0.5, 0.5).add(offset), normal, 1.20f, 1f, ThreadLocalRandom.current().nextFloat()), ThreadLocalRandom.current().nextInt(10, 20), 0, (aFloat, particleBuilder) -> {
-			int rnd = ThreadLocalRandom.current().nextInt(0, 40);
-			wormholeVoid.setColor(new Color(rnd, 0, rnd));
-			wormholeVoid.setMotion(new Vec3d(
-					ThreadLocalRandom.current().nextDouble(-0.01, 0.01),
-					ThreadLocalRandom.current().nextDouble(-0.01, 0.01),
-					ThreadLocalRandom.current().nextDouble(-0.01, 0.01)
-			));
-			wormholeVoid.setScale((float) ThreadLocalRandom.current().nextDouble(1, 2));
-			wormholeVoid.setLifetime(ThreadLocalRandom.current().nextInt(30, 40));
-		});
-
-		ParticleBuilder wormholeHalo = new ParticleBuilder(5);
-		ParticleSpawner.spawn(wormholeHalo, world, new InterpCircle(new Vec3d(pos).add(0.5, 0.5, 0.5).add(offset), normal, 1.25f, 1, ThreadLocalRandom.current().nextFloat()), ThreadLocalRandom.current().nextInt(10, 20), 0, (aFloat, particleBuilder) -> {
-			wormholeHalo.setAlphaFunction(new InterpFloatInOut(0.9f, 0.9f));
-			wormholeHalo.setRender(new ResourceLocation(Constants.MOD_ID, "particles/glow"));
-			wormholeHalo.setScale((float) ThreadLocalRandom.current().nextDouble(1.5, 1.75));
-			wormholeHalo.setLifetime(ThreadLocalRandom.current().nextInt(10, 20));
-		});
-	}
+    public static void handle(PacketWormholeParticles msg, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            // TODO: spawn wormhole particles using vanilla particle system
+        });
+        ctx.get().setPacketHandled(true);
+    }
 }

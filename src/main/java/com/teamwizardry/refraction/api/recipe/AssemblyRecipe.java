@@ -1,29 +1,33 @@
 package com.teamwizardry.refraction.api.recipe;
 
-import com.teamwizardry.librarianlib.core.LibrarianLog;
 import com.teamwizardry.refraction.api.CapsUtils;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.common.mt.OreDictEntryWithAmount;
-import net.minecraft.block.Block;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.block.Block;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
-import net.minecraftforge.oredict.OreDictionary;
 
-import java.awt.*;
+import java.awt.Color;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
  * Created by Demoniaque
- * <p>
- * All items stored as an {@code ItemStack} or {@code ArrayList<ItemStack>}
+ *
+ * <p>1.20.1 port: the recipe's inputs are now a {@link List}&lt;{@link Ingredient}&gt; instead of the
+ * old {@code Object...} mix of {@code ItemStack}/{@code OreDictionary} entries. {@link Ingredient}
+ * natively handles both concrete items and item {@link TagKey tags}, replacing the dead
+ * {@code OreDictionary}. Matching is done by {@link Utils#matchIngredients}.</p>
  */
 public class AssemblyRecipe implements IAssemblyBehavior {
 
-	private final List<List<ItemStack>> recipe;
+	private final List<Ingredient> recipe;
 	private final int minRed, minGreen, minBlue, minStrength;
 	private final int maxRed, maxGreen, maxBlue, maxStrength;
 	private final Color minColor, maxColor;
@@ -31,46 +35,37 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 
 	public AssemblyRecipe(ItemStack result, int minRed, int minGreen, int minBlue, int minStrength, int maxRed, int maxGreen, int maxBlue, int maxStrength, Object... items) {
 		this.result = result;
-		this.minRed = minRed < maxRed ? minRed : maxRed;
-		this.maxRed = maxRed < minRed ? minRed : maxRed;
-		this.minGreen = minGreen < maxGreen ? minGreen : maxGreen;
-		this.maxGreen = maxGreen < minGreen ? minGreen : maxGreen;
-		this.minBlue = minBlue < maxBlue ? minBlue : maxBlue;
-		this.maxBlue = maxBlue < minBlue ? minBlue : maxBlue;
-		this.minStrength = minStrength < maxStrength ? minStrength : maxStrength;
-		this.maxStrength = maxStrength < minStrength ? minStrength : maxStrength;
-		this.minColor = new Color(this.minRed, this.minGreen, this.minBlue, this.minStrength > 255 ? 255 : this.minStrength);
-		this.maxColor = new Color(this.maxRed, this.maxGreen, this.maxBlue, this.maxStrength > 255 ? 255 : this.maxStrength);
+		this.minRed = Math.min(minRed, maxRed);
+		this.maxRed = Math.max(maxRed, minRed);
+		this.minGreen = Math.min(minGreen, maxGreen);
+		this.maxGreen = Math.max(maxGreen, minGreen);
+		this.minBlue = Math.min(minBlue, maxBlue);
+		this.maxBlue = Math.max(maxBlue, minBlue);
+		this.minStrength = Math.min(minStrength, maxStrength);
+		this.maxStrength = Math.max(maxStrength, minStrength);
+		this.minColor = new Color(this.minRed, this.minGreen, this.minBlue, Math.min(this.minStrength, 255));
+		this.maxColor = new Color(this.maxRed, this.maxGreen, this.maxBlue, Math.min(this.maxStrength, 255));
 
 		this.recipe = new ArrayList<>();
 		for (Object obj : items) {
-			if (obj instanceof ItemStack) {
-				ItemStack stack = (ItemStack) obj;
+			if (obj instanceof ItemStack stack) {
 				int stackSize = stack.getCount();
-				stack.setCount(1);
+				ItemStack single = stack.copy();
+				single.setCount(1);
 				for (int i = 0; i < stackSize; i++) {
-					this.recipe.add(Collections.singletonList(stack));
+					this.recipe.add(Ingredient.of(single));
 				}
-			} else if (obj instanceof Item) {
-				this.recipe.add(Collections.singletonList(new ItemStack((Item) obj)));
-			} else if (obj instanceof Block) {
-				this.recipe.add(Collections.singletonList(new ItemStack((Block) obj)));
-			} else if (obj instanceof OreDictEntryWithAmount) {
-				List<ItemStack> oreDicts = OreDictionary.getOres(((OreDictEntryWithAmount) obj).oreDictName);
-				if (oreDicts == null || oreDicts.size() <= 0) {
-					LibrarianLog.INSTANCE.warn("Invalid OreDict entry " + obj + " in recipe for " + result.getDisplayName());
-					continue;
-				}
-				for (int i = 0; i < ((OreDictEntryWithAmount) obj).amount; i++) {
-					this.recipe.add(oreDicts);
-				}
-			} else if (obj instanceof String) {
-				List<ItemStack> oreDicts = OreDictionary.getOres((String) obj);
-				if (oreDicts == null || oreDicts.size() <= 0) {
-					LibrarianLog.INSTANCE.warn("Invalid OreDict entry " + obj + " in recipe for " + result.getDisplayName());
-					continue;
-				}
-				this.recipe.add(OreDictionary.getOres((String) obj));
+			} else if (obj instanceof Item item) {
+				this.recipe.add(Ingredient.of(new ItemStack(item)));
+			} else if (obj instanceof Block block) {
+				this.recipe.add(Ingredient.of(new ItemStack(block)));
+			} else if (obj instanceof Ingredient ingredient) {
+				this.recipe.add(ingredient);
+			} else if (obj instanceof OreDictEntryWithAmount entry) {
+				Ingredient ingredient = Ingredient.of(tag(entry.oreDictName));
+				for (int i = 0; i < entry.amount; i++) this.recipe.add(ingredient);
+			} else if (obj instanceof String name) {
+				this.recipe.add(Ingredient.of(tag(name)));
 			}
 		}
 	}
@@ -79,7 +74,30 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 		this(result, one.getRed(), one.getGreen(), one.getBlue(), one.getAlpha(), two.getRed(), two.getGreen(), two.getBlue(), two.getAlpha(), items);
 	}
 
-	public List<List<ItemStack>> getRecipe() {
+	/**
+	 * Resolves a 1.12 ore-dictionary style name to an item tag. CamelCase vanilla-material names
+	 * ({@code ingotIron}, {@code gemDiamond}, {@code dustRedstone}, {@code blockIron}, ...) map to the
+	 * standard {@code forge:} tags; anything else is treated as a mod tag under {@code refraction:}.
+	 */
+	public static TagKey<Item> tag(String name) {
+		String forge;
+		if (name.equals("enderpearl")) {
+			forge = "ender_pearls";
+		} else {
+			java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(ingot|dust|gem|nugget|ore|block)([A-Z].*)$").matcher(name);
+			if (m.matches()) {
+				String material = m.group(2).toLowerCase(java.util.Locale.ROOT);
+				forge = (m.group(1).equals("block") ? "storage_blocks" : m.group(1) + "s") + "/" + material;
+			} else {
+				forge = null;
+			}
+		}
+		if (forge != null)
+			return ItemTags.create(new ResourceLocation("forge", forge));
+		return ItemTags.create(new ResourceLocation(com.teamwizardry.refraction.api.Constants.MOD_ID, name.toLowerCase(java.util.Locale.ROOT)));
+	}
+
+	public List<Ingredient> getRecipe() {
 		return recipe;
 	}
 
@@ -106,30 +124,7 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 				color.getBlue() >= minBlue &&
 				color.getAlpha() <= maxStrength &&
 				color.getAlpha() >= minStrength &&
-				isIngrediant(CapsUtils.getListOfItems(items), recipe);
-	}
-
-	private boolean isIngrediant(List<ItemStack> input, List<List<ItemStack>> required) {
-		List<List<ItemStack>> inputsMissing = new ArrayList<>(required);
-		for (ItemStack i : input) {
-			loop:
-			for (int j = 0; j < inputsMissing.size(); j++) {
-				List<ItemStack> inp = inputsMissing.get(j);
-				for (ItemStack obj : inp) {
-					if (obj.getItemDamage() == OreDictionary.WILDCARD_VALUE)
-						obj.setItemDamage(i.getItemDamage());
-					if (Utils.itemEquals(i, obj)) {
-						inputsMissing.remove(j);
-						break loop;
-					}
-				}
-				if (Utils.itemEquals(i, inp)) {
-					inputsMissing.remove(j);
-					break;
-				}
-			}
-		}
-		return inputsMissing.isEmpty();
+				Utils.matchIngredients(CapsUtils.getListOfItems(items), recipe);
 	}
 
 	@Override

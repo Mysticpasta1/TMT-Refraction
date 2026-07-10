@@ -1,15 +1,7 @@
 {
-  "forge_marker": 1,
-  "defaults": {
-    "model": "refraction:assembly_table",
-    "transform": "forge:default-block"
-  },
   "variants": {
-    "inventory": [
-      {}
-    ],
-    "normal": [
-      {}
-    ]
+    "": {
+      "model": "refraction:block/assembly_table"
+    }
   }
 }

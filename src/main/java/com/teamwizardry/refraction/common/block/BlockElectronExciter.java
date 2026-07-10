@@ -1,129 +1,150 @@
 package com.teamwizardry.refraction.common.block;
 
-import com.teamwizardry.librarianlib.features.base.block.tile.BlockModContainer;
-import com.teamwizardry.librarianlib.features.utilities.client.TooltipHelper;
+import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.api.PosUtils;
+import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.ILightSink;
-import com.teamwizardry.refraction.common.effect.*;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
+import com.teamwizardry.refraction.common.effect.EffectAttract;
+import com.teamwizardry.refraction.common.effect.EffectDisperse;
+import com.teamwizardry.refraction.common.effect.EffectGravity;
+import com.teamwizardry.refraction.common.effect.EffectVoid;
 import com.teamwizardry.refraction.common.tile.TileElectronExciter;
+import com.teamwizardry.refraction.init.ModBlockEntities;
 import com.teamwizardry.refraction.init.ModBlocks;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyBool;
-import net.minecraft.block.properties.PropertyDirection;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 /**
  * Created by Saad on 8/16/2016.
+ *
+ * <p>1.20.1 port: {@code BlockModContainer}->{@link Block}+{@link EntityBlock}; connection props
+ * (UP/DOWN/LEFT/RIGHT) recomputed in {@link #updateShape} (no {@code getActualState});
+ * {@code EnumFacing}->{@link Direction}, {@code dotProduct}->{@code dot}.</p>
  */
-public class BlockElectronExciter extends BlockModContainer implements ILightSink {
+public class BlockElectronExciter extends Block implements EntityBlock, ILightSink {
 
-	public static final PropertyDirection FACING = PropertyDirection.create("facing");
-	private static final PropertyBool UP = PropertyBool.create("up");
-	private static final PropertyBool DOWN = PropertyBool.create("down");
-	private static final PropertyBool LEFT = PropertyBool.create("left"); // Left when looking at front
-	private static final PropertyBool RIGHT = PropertyBool.create("right"); // Right when looking at front
+	public static final DirectionProperty FACING = BlockStateProperties.FACING;
+	public static final BooleanProperty UP = BooleanProperty.create("up");
+	public static final BooleanProperty DOWN = BooleanProperty.create("down");
+	public static final BooleanProperty LEFT = BooleanProperty.create("left");
+	public static final BooleanProperty RIGHT = BooleanProperty.create("right");
 
 	public BlockElectronExciter() {
-		super("electron_exciter", Material.IRON);
-		setHardness(1F);
-		setSoundType(SoundType.METAL);
-
-		setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion());
+		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH)
+				.setValue(UP, false).setValue(DOWN, false).setValue(LEFT, false).setValue(RIGHT, false));
 	}
 
 	@Override
-	public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
-		TooltipHelper.addToTooltip(tooltip, "simple_name." + Constants.MOD_ID + ":" + getRegistryName().getPath());
-	}
-
-	private TileElectronExciter getTE(World world, BlockPos pos) {
-		TileEntity tile = world.getTileEntity(pos);
-		if (tile instanceof TileElectronExciter) return (TileElectronExciter) tile;
-		return null;
-	}
-
-	@Nonnull
-	@Override
-	@SuppressWarnings("deprecation")
-	public IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
-		if (placer.rotationPitch > 45) return this.getStateFromMeta(meta).withProperty(FACING, EnumFacing.UP);
-		if (placer.rotationPitch < -45) return this.getStateFromMeta(meta).withProperty(FACING, EnumFacing.DOWN);
-
-		return this.getStateFromMeta(meta).withProperty(FACING, placer.getAdjustedHorizontalFacing().getOpposite());
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(FACING, UP, DOWN, LEFT, RIGHT);
 	}
 
 	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		if(beam.effect == null || beam.isAesthetic()) return true;
+	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+		RefractionTooltips.simpleName(this, tooltip);
+	}
+
+	@Nullable
+	private TileElectronExciter getTE(Level world, BlockPos pos) {
+		BlockEntity tile = world.getBlockEntity(pos);
+		return tile instanceof TileElectronExciter ? (TileElectronExciter) tile : null;
+	}
+
+	@Nullable
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		Player placer = context.getPlayer();
+		Direction facing;
+		if (placer != null && placer.getXRot() > 45) facing = Direction.UP;
+		else if (placer != null && placer.getXRot() < -45) facing = Direction.DOWN;
+		else facing = context.getHorizontalDirection().getOpposite();
+		return defaultBlockState().setValue(FACING, facing);
+	}
+
+	@Override
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		if (beam.effect == null || beam.isAesthetic()) return true;
 
 		if (beam.effect instanceof EffectAttract) {
-			if (beam.getAlpha() > 128) {
-				trySpawnBridge(world, pos, beam, ModBlocks.LIGHT_BRIDGE);
-			}
+			if (beam.getAlpha() > 128) trySpawnBridge(world, pos, beam, (BlockLightBridgeBase) ModBlocks.LIGHT_BRIDGE.get());
 		} else if (beam.effect instanceof EffectDisperse) {
-			EnumFacing block = world.getBlockState(pos).getValue(FACING);
-			if (beam.slope.normalize().dotProduct(new Vec3d(block.getOpposite().getDirectionVec())) > 0.999) {
-
-				Set<EnumFacing> exciters = getValidNeighbors(world, pos, block, false);
+			Direction block = world.getBlockState(pos).getValue(FACING);
+			if (beam.slope.normalize().dot(vec(block.getOpposite())) > 0.999) {
+				Set<Direction> exciters = getValidNeighbors(world, pos, block, false);
 				if (!exciters.isEmpty()) {
-					for (EnumFacing facing : exciters) {
-						beam.createSimilarBeam(PosUtils.getSideCenter(pos.offset(facing), block), PosUtils.getVecFromFacing(block), new EffectGravity())
+					for (Direction facing : exciters) {
+						beam.createSimilarBeam(PosUtils.getSideCenter(pos.relative(facing), block), PosUtils.getVecFromFacing(block), new EffectGravity())
 								.spawn();
 					}
 				}
 			}
 		} else if (beam.effect instanceof EffectVoid) {
-			if (beam.getAlpha() > 128) {
-				trySpawnBridge(world, pos, beam, ModBlocks.DARK_BRIDGE);
-			}
+			if (beam.getAlpha() > 128) trySpawnBridge(world, pos, beam, (BlockLightBridgeBase) ModBlocks.DARK_BRIDGE.get());
 		}
 		return true;
 	}
 
-	private void trySpawnBridge(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam, BlockLightBridgeBase bridgeBlock) {
-		EnumFacing block = world.getBlockState(pos).getValue(FACING);
+	private static Vec3 vec(Direction dir) {
+		return new Vec3(dir.getStepX(), dir.getStepY(), dir.getStepZ());
+	}
+
+	private void trySpawnBridge(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam, BlockLightBridgeBase bridgeBlock) {
+		Direction block = world.getBlockState(pos).getValue(FACING);
 		if (isIncomingBeamValid(world, pos, block, beam)) {
 			TileElectronExciter exciter = getTE(world, pos);
 			if (exciter != null) {
 				exciter.hasCardinalBeam = true;
 				exciter.expire = Constants.SOURCE_TIMER;
 				if (!getValidNeighbors(world, pos, block, true).isEmpty()) {
-					if (world.isAirBlock(pos.offset(block)))
-						world.setBlockState(pos.offset(block), bridgeBlock.getDefaultState().withProperty(BlockLightBridge.FACING, block.getAxis()), 3);
+					BlockPos bridgePos = pos.relative(block);
+					// canBeReplaced, not isEmptyBlock: the beam that powers the exciter fills its own
+					// path with (replaceable) BlockBeamLight markers, so the bridge cell is never air.
+					if (world.getBlockState(bridgePos).canBeReplaced())
+						world.setBlock(bridgePos, Block.updateFromNeighbourShapes(
+								bridgeBlock.defaultBlockState().setValue(BlockLightBridgeBase.FACING, block.getAxis()), world, bridgePos), 3);
 				}
 			}
 		}
 	}
 
-	private Set<EnumFacing> getValidNeighbors(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull EnumFacing block, boolean requresCardinal) {
-		Set<EnumFacing> exciters = new HashSet<>();
-		for (EnumFacing facing : EnumFacing.VALUES) {
-			if (facing != block || facing != block.getOpposite()) {
-				TileElectronExciter neighbor = getTE(world, pos.offset(facing));
+	private Set<Direction> getValidNeighbors(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Direction block, boolean requiresCardinal) {
+		Set<Direction> exciters = new HashSet<>();
+		for (Direction facing : Direction.values()) {
+			if (facing != block && facing != block.getOpposite()) {
+				TileElectronExciter neighbor = getTE(world, pos.relative(facing));
 				if (neighbor != null)
-					if (world.getBlockState(pos.offset(facing)).getValue(FACING) == block && (!requresCardinal || neighbor.hasCardinalBeam)) {
+					if (world.getBlockState(pos.relative(facing)).getValue(FACING) == block && (!requiresCardinal || neighbor.hasCardinalBeam)) {
 						exciters.add(facing);
 					}
 			}
@@ -131,116 +152,79 @@ public class BlockElectronExciter extends BlockModContainer implements ILightSin
 		return exciters;
 	}
 
-	private boolean isIncomingBeamValid(@Nonnull World world, @Nonnull BlockPos pos,@Nonnull EnumFacing block, @Nonnull Beam beam) {
-		return beam.slope.normalize().dotProduct(new Vec3d(block.getOpposite().getDirectionVec())) > 0.999
-				&& !(world.getBlockState(pos.offset(block)).getBlock() instanceof BlockOpticFiber);
+	private boolean isIncomingBeamValid(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Direction block, @Nonnull Beam beam) {
+		return beam.slope.normalize().dot(vec(block.getOpposite())) > 0.999
+				&& !(world.getBlockState(pos.relative(block)).getBlock() instanceof BlockOpticFiber);
 	}
 
+	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	@SuppressWarnings("deprecation")
-	public IBlockState getActualState(@Nonnull IBlockState state, IBlockAccess worldIn, BlockPos pos) {
-		EnumFacing facing = state.getValue(FACING);
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction, @Nonnull BlockState neighborState, @Nonnull LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+		return computeConnections(state, level, pos);
+	}
+
+	private BlockState computeConnections(BlockState state, LevelAccessor world, BlockPos pos) {
+		Direction facing = state.getValue(FACING);
 		boolean up, down, left, right;
 		switch (facing) {
-			case DOWN:
-				up = checkState(worldIn, pos.offset(EnumFacing.NORTH), facing);
-				down = checkState(worldIn, pos.offset(EnumFacing.SOUTH), facing);
-				left = checkState(worldIn, pos.offset(EnumFacing.WEST), facing);
-				right = checkState(worldIn, pos.offset(EnumFacing.EAST), facing);
-				break;
-			case UP:
-				up = checkState(worldIn, pos.offset(EnumFacing.SOUTH), facing);
-				down = checkState(worldIn, pos.offset(EnumFacing.NORTH), facing);
-				left = checkState(worldIn, pos.offset(EnumFacing.EAST), facing);
-				right = checkState(worldIn, pos.offset(EnumFacing.WEST), facing);
-				break;
-			case NORTH:
-				up = checkState(worldIn, pos.offset(EnumFacing.UP), facing);
-				down = checkState(worldIn, pos.offset(EnumFacing.DOWN), facing);
-				left = checkState(worldIn, pos.offset(EnumFacing.EAST), facing);
-				right = checkState(worldIn, pos.offset(EnumFacing.WEST), facing);
-				break;
-			case SOUTH:
-				up = checkState(worldIn, pos.offset(EnumFacing.UP), facing);
-				down = checkState(worldIn, pos.offset(EnumFacing.DOWN), facing);
-				left = checkState(worldIn, pos.offset(EnumFacing.WEST), facing);
-				right = checkState(worldIn, pos.offset(EnumFacing.EAST), facing);
-				break;
-			case WEST:
-				up = checkState(worldIn, pos.offset(EnumFacing.UP), facing);
-				down = checkState(worldIn, pos.offset(EnumFacing.DOWN), facing);
-				left = checkState(worldIn, pos.offset(EnumFacing.NORTH), facing);
-				right = checkState(worldIn, pos.offset(EnumFacing.SOUTH), facing);
-				break;
-			case EAST:
-				up = checkState(worldIn, pos.offset(EnumFacing.UP), facing);
-				down = checkState(worldIn, pos.offset(EnumFacing.DOWN), facing);
-				left = checkState(worldIn, pos.offset(EnumFacing.SOUTH), facing);
-				right = checkState(worldIn, pos.offset(EnumFacing.NORTH), facing);
-				break;
-			default:
-				up = false;
-				down = false;
-				left = false;
-				right = false;
-				break;
+			case DOWN -> {
+				up = checkState(world, pos.relative(Direction.NORTH), facing);
+				down = checkState(world, pos.relative(Direction.SOUTH), facing);
+				left = checkState(world, pos.relative(Direction.WEST), facing);
+				right = checkState(world, pos.relative(Direction.EAST), facing);
+			}
+			case UP -> {
+				up = checkState(world, pos.relative(Direction.SOUTH), facing);
+				down = checkState(world, pos.relative(Direction.NORTH), facing);
+				left = checkState(world, pos.relative(Direction.EAST), facing);
+				right = checkState(world, pos.relative(Direction.WEST), facing);
+			}
+			case NORTH -> {
+				up = checkState(world, pos.relative(Direction.UP), facing);
+				down = checkState(world, pos.relative(Direction.DOWN), facing);
+				left = checkState(world, pos.relative(Direction.EAST), facing);
+				right = checkState(world, pos.relative(Direction.WEST), facing);
+			}
+			case SOUTH -> {
+				up = checkState(world, pos.relative(Direction.UP), facing);
+				down = checkState(world, pos.relative(Direction.DOWN), facing);
+				left = checkState(world, pos.relative(Direction.WEST), facing);
+				right = checkState(world, pos.relative(Direction.EAST), facing);
+			}
+			case WEST -> {
+				up = checkState(world, pos.relative(Direction.UP), facing);
+				down = checkState(world, pos.relative(Direction.DOWN), facing);
+				left = checkState(world, pos.relative(Direction.NORTH), facing);
+				right = checkState(world, pos.relative(Direction.SOUTH), facing);
+			}
+			case EAST -> {
+				up = checkState(world, pos.relative(Direction.UP), facing);
+				down = checkState(world, pos.relative(Direction.DOWN), facing);
+				left = checkState(world, pos.relative(Direction.SOUTH), facing);
+				right = checkState(world, pos.relative(Direction.NORTH), facing);
+			}
+			default -> {
+				up = down = left = right = false;
+			}
 		}
-
-		return state.withProperty(UP, up).withProperty(DOWN, down).withProperty(LEFT, left).withProperty(RIGHT, right);
+		return state.setValue(UP, up).setValue(DOWN, down).setValue(LEFT, left).setValue(RIGHT, right);
 	}
 
-	private boolean checkState(IBlockAccess world, BlockPos pos, EnumFacing facing) {
-		IBlockState state = world.getBlockState(pos);
+	private boolean checkState(LevelAccessor world, BlockPos pos, Direction facing) {
+		BlockState state = world.getBlockState(pos);
 		return state.getBlock() == this && state.getValue(FACING) == facing;
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public @Nonnull IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta & 7));
-	}
-
-	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(FACING).getIndex();
-	}
-
-	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, FACING, UP, LEFT, RIGHT, DOWN);
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return super.isToolEffective(type, state) || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
-	}
-
-	@Override
-	public void breakBlock(@Nonnull World worldIn, @Nonnull BlockPos pos, @Nonnull IBlockState state) {
-		super.breakBlock(worldIn, pos, state);
-	}
-
-	@Override
-	public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
-		return layer == BlockRenderLayer.SOLID;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
 	}
 
 	@Nullable
 	@Override
-	public TileEntity createTileEntity(@Nonnull World world, @Nonnull IBlockState iBlockState) {
-		return new TileElectronExciter();
+	public BlockEntity newBlockEntity(@Nonnull BlockPos pos, @Nonnull BlockState state) {
+		return new TileElectronExciter(pos, state);
+	}
+
+	@Nullable
+	@Override
+	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@Nonnull Level level, @Nonnull BlockState state, @Nonnull BlockEntityType<T> type) {
+		return type == ModBlockEntities.ELECTRON_EXCITER.get() ? (lvl, pos, st, be) -> TileElectronExciter.tick(lvl, pos, st, (TileElectronExciter) be) : null;
 	}
 }

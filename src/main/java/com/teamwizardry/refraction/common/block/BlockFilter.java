@@ -1,91 +1,86 @@
 package com.teamwizardry.refraction.common.block;
 
 import com.google.common.collect.Lists;
-import com.teamwizardry.librarianlib.features.base.block.BlockMod;
-import com.teamwizardry.librarianlib.features.base.block.IBlockColorProvider;
 import com.teamwizardry.refraction.api.IOpticConnectable;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.EffectTracker;
 import com.teamwizardry.refraction.api.beam.ILightSink;
-import com.teamwizardry.refraction.common.item.ItemScrewDriver;
-import kotlin.jvm.functions.Function2;
-import kotlin.jvm.functions.Function4;
-import net.minecraft.block.SoundType;
-import net.minecraft.block.material.Material;
-import net.minecraft.block.properties.PropertyEnum;
-import net.minecraft.block.state.BlockStateContainer;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.IStringSerializable;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.IBlockAccess;
-import net.minecraft.world.World;
+import com.teamwizardry.refraction.init.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.awt.*;
+import java.awt.Color;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Created by Demoniaque
+ *
+ * <p>1.20.1 port: {@code BlockMod}+metadata VARIANTS -> single {@link Block} with an
+ * {@link EnumProperty} colour ({@code TYPE}); the block/item colour handlers ({@code IBlockColorProvider})
+ * are registered client-side via {@code RegisterColorHandlersEvent} (see {@code ClientSetup}), using
+ * {@link EnumFilterType#color}. {@code getBoundingBox}->{@link #getShape}.</p>
  */
-public class BlockFilter extends BlockMod implements ILightSink, IOpticConnectable, IBlockColorProvider {
+public class BlockFilter extends Block implements ILightSink, IOpticConnectable {
 
-	public static final PropertyEnum<EnumFilterType> TYPE = PropertyEnum.create("color", EnumFilterType.class);
+	public static final EnumProperty<EnumFilterType> TYPE = EnumProperty.create("color", EnumFilterType.class);
 
-	public static final AxisAlignedBB AABB = new AxisAlignedBB(0.25, 0.25, 0.25, 0.75, 0.75, 0.75);
-	private static final String[] VARIANTS = new String[]{
-			"filter_white",
-			"filter_red",
-			"filter_green",
-			"filter_blue",
-			"filter_cyan",
-			"filter_yellow",
-			"filter_magenta",
-			"filter_pink",
-			"filter_orange"
-	};
+	private static final VoxelShape SHAPE = box(4, 4, 4, 12, 12, 12);
 
 	public BlockFilter() {
-		super("filter", Material.GLASS, VARIANTS);
-		setHardness(2F);
-		setSoundType(SoundType.GLASS);
+		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(2F).sound(SoundType.GLASS).noOcclusion().noLootTable());
+		registerDefaultState(defaultBlockState().setValue(TYPE, EnumFilterType.WHITE));
 	}
 
 	@Override
-	public int damageDropped(IBlockState state) {
-		return getMetaFromState(state);
+	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+		builder.add(TYPE);
+	}
+
+	@Nonnull
+	@Override
+	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+		return SHAPE;
+	}
+
+	/** A filter item stack carrying the given colour (colour is stored as the meta/damage value). */
+	public static ItemStack stackFor(EnumFilterType type) {
+		ItemStack stack = new ItemStack(ModItems.FILTER.get());
+		stack.setDamageValue(type.ordinal());
+		return stack;
+	}
+
+	@Nonnull
+	@Override
+	public List<ItemStack> getDrops(@Nonnull BlockState state, @Nonnull LootParams.Builder params) {
+		return List.of(stackFor(state.getValue(TYPE)));
+	}
+
+	@Nonnull
+	@Override
+	public ItemStack getCloneItemStack(@Nonnull BlockState state, HitResult target, @Nonnull BlockGetter level, @Nonnull BlockPos pos, Player player) {
+		return stackFor(state.getValue(TYPE));
 	}
 
 	@Override
-	public int getMetaFromState(IBlockState state) {
-		return state.getValue(TYPE).ordinal();
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public @Nonnull IBlockState getStateFromMeta(int meta) {
-		return getDefaultState().withProperty(TYPE, EnumFilterType.values()[meta % EnumFilterType.values().length]);
-	}
-
-	@Override
-	protected @Nonnull BlockStateContainer createBlockState() {
-		return new BlockStateContainer(this, TYPE);
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public @Nonnull AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-		return AABB;
-	}
-
-	@Override
-	public boolean handleBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		IBlockState state = world.getBlockState(pos);
+	public boolean handleBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		BlockState state = world.getBlockState(pos);
 		EnumFilterType type = state.getValue(TYPE);
 		Color color = new Color(type.red, type.green, type.blue, beam.getColor().getAlpha() / 255f);
 		beam.createSimilarBeam(beam.finalLoc, beam.slope, EffectTracker.getEffect(color)).spawn();
@@ -94,55 +89,22 @@ public class BlockFilter extends BlockMod implements ILightSink, IOpticConnectab
 
 	@Nonnull
 	@Override
-	public List<EnumFacing> getAvailableFacings(@Nonnull IBlockState state, @Nonnull IBlockAccess source, @Nonnull BlockPos pos, @Nonnull EnumFacing facing) {
-		return Lists.newArrayList(EnumFacing.VALUES);
+	public List<Direction> getAvailableFacings(@Nonnull BlockState state, @Nonnull BlockGetter source, @Nonnull BlockPos pos, @Nonnull Direction facing) {
+		return Lists.newArrayList(Direction.values());
 	}
 
 	@Override
-	public void handleFiberBeam(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
-		IBlockState state = world.getBlockState(pos);
+	public void handleFiberBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
+		BlockState state = world.getBlockState(pos);
 		beam.createSimilarBeam(beam.finalLoc, beam.slope, EffectTracker.getEffect(new Color(state.getValue(TYPE).color))).spawn();
 	}
 
-	@Nonnull
-	@Override
-	public BlockRenderLayer getRenderLayer() {
-		return BlockRenderLayer.TRANSLUCENT;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isFullCube(IBlockState state) {
-		return false;
-	}
-
-	@Override
-	@SuppressWarnings("deprecation")
-	public boolean isOpaqueCube(IBlockState blockState) {
-		return false;
-	}
-
-	@Nullable
-	@Override
-	public Function2<ItemStack, Integer, Integer> getItemColorFunction() {
-		return (stack, tintIndex) -> EnumFilterType.values()[stack.getItemDamage() % EnumFilterType.values().length].color;
-	}
-
-	@Nullable
-	@Override
-	public Function4<IBlockState, IBlockAccess, BlockPos, Integer, Integer> getBlockColorFunction() {
-		return (state, worldIn, pos, tintIndex) -> state.getValue(TYPE).color;
-	}
-
-	@Override
-	public boolean isToolEffective(String type, @Nonnull IBlockState state) {
-		return super.isToolEffective(type, state) || Objects.equals(type, ItemScrewDriver.SCREWDRIVER_TOOL_CLASS);
-	}
-
-	public enum EnumFilterType implements IStringSerializable {
+	public enum EnumFilterType implements StringRepresentable {
+		// Order defines the meta/damage id used by the assembly recipes (applyMeta) — append only.
 		WHITE(0xFFFFFF), RED(0xFF0000), GREEN(0x00FF00), BLUE(0x0000FF),
 		CYAN(0x00FFFF), YELLOW(0xFFFF00), MAGENTA(0xFF00FF), PINK(0xFFAFAF),
-		ORANGE(0xFFA500);
+		ORANGE(0xFFA500), LIGHT_BLUE(0x00BFFF), LIME(0x80FF00), GRAY(0x808080),
+		LIGHT_GRAY(0xC0C0C0), PURPLE(0x8000FF), BROWN(0x8B4513), BLACK(0x000000);
 
 		public final int color;
 		public final float red, green, blue;
@@ -155,8 +117,16 @@ public class BlockFilter extends BlockMod implements ILightSink, IOpticConnectab
 		}
 
 		@Override
-		public String getName() {
+		@Nonnull
+		public String getSerializedName() {
 			return name().toLowerCase();
+		}
+
+		/** Same as the serialized name — Colorful Lighting matches state keys via toString(). */
+		@Override
+		@Nonnull
+		public String toString() {
+			return getSerializedName();
 		}
 	}
 }

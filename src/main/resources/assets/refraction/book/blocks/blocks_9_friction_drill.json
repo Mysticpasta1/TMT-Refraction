@@ -1,0 +1,12 @@
+{
+  "type": "entry",
+  "icon": {
+    "item": "refraction:friction_drill"
+  },
+  "title": "refraction.book.blocks.friction_drill.title",
+  "description": "refraction.book.blocks.friction_drill.desc",
+  "content": [
+    "refraction.book.blocks.friction_drill.content1",
+    "refraction.book.blocks.friction_drill.content2"
+  ]
+}

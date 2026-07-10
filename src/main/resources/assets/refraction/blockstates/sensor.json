@@ -1,33 +1,30 @@
 {
   "variants": {
     "facing=up": {
-      "model": "refraction:sensor.obj"
+      "model": "refraction:block/sensor"
     },
     "facing=down": {
-      "model": "refraction:sensor.obj",
+      "model": "refraction:block/sensor",
       "x": 180
     },
     "facing=north": {
-      "model": "refraction:sensor.obj",
+      "model": "refraction:block/sensor",
       "x": 90
     },
     "facing=south": {
-      "model": "refraction:sensor.obj",
+      "model": "refraction:block/sensor",
       "x": 90,
       "y": -180
     },
     "facing=west": {
-      "model": "refraction:sensor.obj",
+      "model": "refraction:block/sensor",
       "x": 90,
       "y": -90
     },
     "facing=east": {
-      "model": "refraction:sensor.obj",
+      "model": "refraction:block/sensor",
       "x": 90,
       "y": 90
-    },
-    "inventory": {
-      "model": "refraction:sensor.obj"
     }
   }
 }

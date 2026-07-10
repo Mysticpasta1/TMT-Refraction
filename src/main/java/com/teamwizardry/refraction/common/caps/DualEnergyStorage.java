@@ -1,34 +1,18 @@
 package com.teamwizardry.refraction.common.caps;
 
-import net.darkhax.tesla.api.ITeslaConsumer;
-import net.darkhax.tesla.api.ITeslaHolder;
-import net.darkhax.tesla.api.ITeslaProducer;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
-import net.minecraftforge.common.util.INBTSerializable;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraftforge.energy.EnergyStorage;
-import net.minecraftforge.fml.common.Optional;
 
 /**
  * @author WireSegal
- *         Created at 2:02 PM on 12/11/16.
+ *
+ * <p>1.20.1 port: the Tesla mod (net.darkhax.tesla) is dead, so all {@code ITesla*} interfaces and
+ * the {@code @Optional}/{@code @CapabilityInject} machinery are removed. This is now a plain Forge
+ * Energy {@link EnergyStorage} exposed through {@link net.minecraftforge.common.capabilities.ForgeCapabilities#ENERGY}
+ * by the owning block-entity. {@code NBTTagCompound}->{@link CompoundTag} ({@code setInteger}->{@code putInt},
+ * {@code getInteger}->{@code getInt}).</p>
  */
-@Optional.InterfaceList({
-		@Optional.Interface(iface = "net.darkhax.tesla.api.ITeslaHolder", modid = "tesla"),
-		@Optional.Interface(iface = "net.darkhax.tesla.api.ITeslaConsumer", modid = "tesla"),
-		@Optional.Interface(iface = "net.darkhax.tesla.api.ITeslaProducer", modid = "tesla")
-})
-public class DualEnergyStorage extends EnergyStorage implements ITeslaHolder, ITeslaConsumer, ITeslaProducer, INBTSerializable<NBTTagCompound> {
-
-	@CapabilityInject(ITeslaConsumer.class)
-	public static Capability<?> CAPABILITY_CONSUMER = null;
-	@CapabilityInject(ITeslaProducer.class)
-	public static Capability<?> CAPABILITY_PRODUCER = null;
-	@CapabilityInject(ITeslaHolder.class)
-	public static Capability<?> CAPABILITY_HOLDER = null;
-
-
+public class DualEnergyStorage extends EnergyStorage {
 
 	public DualEnergyStorage(int capacity) {
 		super(capacity);
@@ -42,45 +26,19 @@ public class DualEnergyStorage extends EnergyStorage implements ITeslaHolder, IT
 		super(capacity, maxReceive, maxExtract);
 	}
 
-	@Override
-	@Optional.Method(modid = "tesla")
-	public long givePower(long tesla, boolean simulate) {
-		return receiveEnergy((int) tesla & 0xEFFFFFFF, simulate);
-	}
-
-	@Override
-	@Optional.Method(modid = "tesla")
-	public long getStoredPower() {
-		return getEnergyStored();
-	}
-
-	@Override
-	@Optional.Method(modid = "tesla")
-	public long getCapacity() {
-		return getMaxEnergyStored();
-	}
-
-	@Override
-	@Optional.Method(modid = "tesla")
-	public long takePower(long tesla, boolean simulate) {
-		return extractEnergy((int) tesla & 0xEFFFFFFF, simulate);
-	}
-
-	@Override
-	public NBTTagCompound serializeNBT() {
-		NBTTagCompound compound = new NBTTagCompound();
-		compound.setInteger("energy", energy);
-		compound.setInteger("capacity", capacity);
-		compound.setInteger("maxReceive", maxReceive);
-		compound.setInteger("maxExtract", maxExtract);
+	public CompoundTag serializeNBT() {
+		CompoundTag compound = new CompoundTag();
+		compound.putInt("energy", energy);
+		compound.putInt("capacity", capacity);
+		compound.putInt("maxReceive", maxReceive);
+		compound.putInt("maxExtract", maxExtract);
 		return compound;
 	}
 
-	@Override
-	public void deserializeNBT(NBTTagCompound nbt) {
-		energy = nbt.getInteger("energy");
-		capacity = nbt.getInteger("capacity");
-		maxReceive = nbt.getInteger("maxReceive");
-		maxExtract = nbt.getInteger("maxExtract");
+	public void deserializeNBT(CompoundTag nbt) {
+		energy = nbt.getInt("energy");
+		capacity = nbt.getInt("capacity");
+		maxReceive = nbt.getInt("maxReceive");
+		maxExtract = nbt.getInt("maxExtract");
 	}
 }
