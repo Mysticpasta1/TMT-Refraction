@@ -9,8 +9,7 @@
     "description": {
       "translate": "advancement.refraction.light_bridge.desc",
       "italic": true
-    },
-    "background": "refraction:textures/blocks/reflective_alloy_block.png"
+    }
   },
   "parent": "refraction:crafted_prism",
   "criteria": {

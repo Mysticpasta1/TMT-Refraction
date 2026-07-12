@@ -28,8 +28,6 @@ public final class ConfigValues {
 	public static int TESLA_PER_TICK = 50;
 	/** Visual lifetime of beam particles. */
 	public static int BEAM_PARTICLE_LIFE = 1;
-	/** Disco ball bounce/reflect limit. */
-	public static int DISCO_BALL_BEAM_BOUNCE_LIMIT = 2;
 	/** Absolute maximum times a beam may bounce/reflect (infinite-loop guard). */
 	public static int BEAM_BOUNCE_LIMIT = 50;
 	/** Walking through a beam sets players on fire. */

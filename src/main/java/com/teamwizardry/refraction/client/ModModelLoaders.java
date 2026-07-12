@@ -16,6 +16,9 @@ public class ModModelLoaders {
     public static final ResourceLocation MIRROR_HEAD = new ResourceLocation(Constants.MOD_ID, "block/mirror_head");
     public static final ResourceLocation MIRROR_ARMS = new ResourceLocation(Constants.MOD_ID, "block/mirror_arms");
     public static final ResourceLocation SPLITTER_HEAD = new ResourceLocation(Constants.MOD_ID, "block/splitter_head");
+    // The disco ball is drawn spinning by RenderDiscoBall (the block itself renders INVISIBLE), so its
+    // model must be baked as a standalone even though the blockstate no longer draws it statically.
+    public static final ResourceLocation DISCO_BALL = new ResourceLocation(Constants.MOD_ID, "block/disco_ball");
 
     @SubscribeEvent
     public static void onRegisterGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
@@ -27,5 +30,6 @@ public class ModModelLoaders {
         event.register(MIRROR_HEAD);
         event.register(MIRROR_ARMS);
         event.register(SPLITTER_HEAD);
+        event.register(DISCO_BALL);
     }
 }

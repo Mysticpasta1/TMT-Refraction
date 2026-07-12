@@ -13,6 +13,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
@@ -70,9 +71,13 @@ public class BeamLightTracker {
 		MinecraftForge.EVENT_BUS.register(new BeamLightTracker());
 	}
 
+	/** Beams that light nothing: their markers would move every tick, at the cost of a light update each. */
+	private static final Set<String> UNLIT_BEAMS = Set.of("disco_ball_beam");
+
 	/** Called from {@link Beam#spawn()} server-side after the trace completes. */
 	public static void addBeam(Level world, Beam beam) {
 		if (world.isClientSide || beam.trace == null) return;
+		if (UNLIT_BEAMS.contains(beam.customName)) return;
 		int alpha = beam.getAlpha();
 		if (alpha < 32) return;
 		int lightLevel = Math.max(4, Math.min(15, alpha * 15 / 255));

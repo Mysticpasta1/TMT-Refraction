@@ -16,6 +16,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -45,6 +46,13 @@ public class BlockDiscoBall extends Block implements EntityBlock, ILightSink {
 	public BlockDiscoBall() {
 		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(1F).sound(SoundType.METAL).noOcclusion().lightLevel(st -> 11));
 		registerDefaultState(defaultBlockState().setValue(FACING, Direction.DOWN));
+	}
+
+	// RenderDiscoBall draws the (spinning) ball; suppress the static baked model so it doesn't double up.
+	@Nonnull
+	@Override
+	public RenderShape getRenderShape(@Nonnull BlockState state) {
+		return RenderShape.INVISIBLE;
 	}
 
 	@Override

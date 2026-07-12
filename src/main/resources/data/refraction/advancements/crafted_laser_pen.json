@@ -9,8 +9,7 @@
     "description": {
       "translate": "advancement.refraction.laser_pen.desc",
       "italic": true
-    },
-    "background": "refraction:textures/blocks/reflective_alloy_block.png"
+    }
   },
   "parent": "refraction:crafted_prism",
   "criteria": {
@@ -19,7 +18,9 @@
       "conditions": {
         "items": [
           {
-            "item": "refraction:laser_pen"
+            "items": [
+              "refraction:laser_pen"
+            ]
           }
         ]
       }

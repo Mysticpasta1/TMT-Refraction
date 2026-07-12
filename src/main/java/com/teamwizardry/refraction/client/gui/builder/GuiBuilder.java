@@ -3,6 +3,10 @@ package com.teamwizardry.refraction.client.gui.builder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.teamwizardry.refraction.client.core.BlockPreviewHelper;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraftforge.client.model.data.ModelData;
 import com.teamwizardry.refraction.common.network.PacketBuilderArm;
 import com.teamwizardry.refraction.common.network.PacketBuilderGridSaver;
 import com.teamwizardry.refraction.common.network.PacketBuilderRestoreBackup;
@@ -400,6 +404,64 @@ public class GuiBuilder extends Screen {
 		return isPaintingTag(cellNbt[l][x][z]);
 	}
 
+	/**
+	 * Draws the piece of a painting's canvas that belongs to one cell: the cell {@code dx/dz} steps
+	 * along the wall and {@code dl} layers up from the painting's anchor. Every cell blits the whole
+	 * canvas, positioned so its own piece lands in the cell, and scissors away the rest — so the cells
+	 * of one painting together show the whole picture, each holding its own part.
+	 *
+	 * <p>The canvas is also turned to run the way the wall runs on screen. A painting's art always reads
+	 * left-to-right along its own wall, but which way that wall points across a top-down grid depends on
+	 * the facing: it can run right-to-left, or up and down the grid instead of across it. Blitting the
+	 * canvas left-to-right regardless — as this did — lines the pieces up only for a north-facing
+	 * painting and scrambles every other one. The turn is always a quarter of a circle, so a cell's
+	 * square maps onto itself and the piece still lands inside it.</p>
+	 *
+	 * @return false if the variant has no texture to slice, so the caller can fall back to an icon.
+	 */
+	private boolean drawPaintingSlice(GuiGraphics graphics, @Nullable CompoundTag owner, int dx, int dz, int dl,
+									  int cx, int cy, int cs) {
+		if (!isPaintingTag(owner) || !owner.contains("variant")) return false;
+		PaintingVariant variant = BuiltInRegistries.PAINTING_VARIANT.get(new ResourceLocation(owner.getString("variant")));
+		if (variant == null) return false;
+
+		int w = Math.max(1, variant.getWidth() / 16);
+		int h = Math.max(1, variant.getHeight() / 16);
+
+		// Which piece of the canvas this cell holds. The art runs along the wall from the anchor, so the
+		// column is however many steps along that run this cell sits; the row counts up the layers, and
+		// the texture's rows run the other way (top down).
+		Direction dir = Direction.values()[Math.floorMod(owner.getByte("facing"), 6)];
+		if (!dir.getAxis().isHorizontal()) dir = Direction.NORTH;
+		int[] step = gridDelta(dir.getClockWise().getNormal());
+		int col = step[0] != 0 ? dx / step[0] : step[2] != 0 ? dz / step[2] : 0;
+		int row = h - 1 - dl;
+		if (col < 0 || col >= w || row < 0 || row >= h) return false;
+
+		// Where the next column sits on screen. A grid row is drawn back-to-front, so the grid's z axis
+		// runs up the screen while its x axis runs across it.
+		float runX = step[0], runY = -step[2];
+		float angle = (float) Math.toDegrees(Math.atan2(runY, runX));
+
+		TextureAtlasSprite sprite = Minecraft.getInstance().getPaintingTextures().get(variant);
+		PoseStack pose = graphics.pose();
+		pose.pushPose();
+		pose.translate(0, 0, 150);
+		float midX = cx + cs / 2.0f, midY = cy + cs / 2.0f;
+		pose.translate(midX, midY, 0);
+		pose.mulPose(Axis.ZP.rotationDegrees(angle));
+		pose.translate(-midX, -midY, 0);
+		// The grid already scissors itself to its window; this nests inside it. Both pre-multiply by the
+		// screen's extra gui scale, which enableScissor() does not apply itself. The scissor stays square
+		// to the screen, which is fine — the cell is square, and the turn maps it onto itself.
+		graphics.enableScissor((int) (cx * guiScale), (int) (cy * guiScale),
+				(int) ((cx + cs) * guiScale), (int) ((cy + cs) * guiScale));
+		graphics.blit(cx - col * cs, cy - row * cs, 0, w * cs, h * cs, sprite);
+		graphics.disableScissor();
+		pose.popPose();
+		return true;
+	}
+
 	/** A red X: the cell holds nothing but is spoken for by the art hanging across it. */
 	private static void drawRedCross(GuiGraphics graphics, int cx, int cy, int cs) {
 		int pad = Math.max(1, cs / 6);
@@ -462,17 +524,6 @@ public class GuiBuilder extends Screen {
 	 */
 	private static boolean reservesBelow(BlockState state) {
 		return state.getBlock() instanceof AbstractBannerBlock;
-	}
-
-	/** Blocks drawn as translucent fluids (water / lava) rather than a 3-D model. */
-	private static boolean isFluidBlock(BlockState state) {
-		Block b = state.getBlock();
-		return b == Blocks.WATER || b == Blocks.LAVA || b instanceof LiquidBlock;
-	}
-
-	/** ARGB colour for a fluid block (opaque component reused as alpha by callers). */
-	private static int fluidColor(BlockState state) {
-		return state.getBlock() == Blocks.LAVA ? 0xFFB0431F : 0xFF2E6FB0;
 	}
 
 	/** Properties the property sub-menu excludes: direction + multi-cell structural parts. */
@@ -701,6 +752,26 @@ public class GuiBuilder extends Screen {
 		return null;
 	}
 
+	/**
+	 * The axis label for a block that has an axis and nothing else — a pillar, a Create cog or shaft.
+	 *
+	 * <p>These are not directional: an axis is a line, not an arrow. North and south are the same Z, east
+	 * and west the same X, up and down the same Y, so labelling such a cell with one of the six compass
+	 * letters names only half of each pair and makes the other half look like it did nothing. The axis is
+	 * what the cell actually holds, so the axis is what it shows.</p>
+	 */
+	@Nullable
+	private static String axisLabel(@Nullable BlockState state) {
+		if (state == null || !state.hasProperty(BlockStateProperties.AXIS)) return null;
+		if (state.hasProperty(BlockStateProperties.FACING) || state.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
+			return null; // it has a real facing; that is the more useful thing to show
+		return switch (state.getValue(BlockStateProperties.AXIS)) {
+			case X -> "X";
+			case Y -> "Y";
+			case Z -> "Z";
+		};
+	}
+
 	@Override
 	protected void init() {
 		super.init();
@@ -850,11 +921,9 @@ public class GuiBuilder extends Screen {
 
 	/** Cell size (width, height) in blocks of a painting variant; falls back to 1×1 if unknown. */
 	private static int[] paintingCells(@Nullable String variantId) {
-		if (variantId != null) {
-			PaintingVariant v = BuiltInRegistries.PAINTING_VARIANT.get(new ResourceLocation(variantId));
-			if (v != null) return new int[]{Math.max(1, v.getWidth() / 16), Math.max(1, v.getHeight() / 16)};
-		}
-		return new int[]{1, 1};
+		// One definition of a painting's footprint, shared with the tile that places it — the editor and
+		// the placement must agree on how many cells a canvas covers, or the two drift apart.
+		return TileBuilder.paintingCells(variantId);
 	}
 
 	/**
@@ -1063,7 +1132,7 @@ public class GuiBuilder extends Screen {
 				int d = size - 1 - row;
 				int cx = ox + x * gc, cy = oy + row * gc;
 				if (cx + gc <= gx || cx >= gx + GRID_PX || cy + gc <= gy || cy >= gy + GRID_PX) continue;
-				renderCell(graphics, grid[layer][x][d], cx, cy, cellPool[layer][x][d], gc, cellNbt[layer][x][d]);
+				renderCell(graphics, grid[layer][x][d], cx, cy, cellPool[layer][x][d], gc, cellNbt[layer][x][d], x, d);
 			}
 		graphics.bufferSource().endBatch();
 		for (int i = 0; i <= size; i++) {
@@ -1099,19 +1168,6 @@ public class GuiBuilder extends Screen {
 		hThumbW = thumbLen;
 		graphics.fill(gx, hThumbY, gx + GRID_PX, hThumbY + hThumbH, 0x66000000);
 		graphics.fill(hThumbX, hThumbY, hThumbX + hThumbW, hThumbY + hThumbH, COLOR_SELECT);
-	}
-
-	/**
-	 * True when a block's baked model has no quads (signs, beds, banners, chests… are drawn by a
-	 * block-entity renderer, not the static model), so the editor renders their item icon instead
-	 * of an invisible cube.
-	 */
-	private static boolean isModelEmpty(BakedModel model, BlockState state) {
-		net.minecraft.util.RandomSource rand = net.minecraft.util.RandomSource.create(42L);
-		if (!model.getQuads(state, null, rand).isEmpty()) return false;
-		for (Direction d : Direction.values())
-			if (!model.getQuads(state, d, rand).isEmpty()) return false;
-		return true;
 	}
 
 	/** BlockState properties that left-click cycles (stacked count, repeater delay). */
@@ -1161,25 +1217,34 @@ public class GuiBuilder extends Screen {
 		return null;
 	}
 
-	private void renderCell(GuiGraphics graphics, BlockState state, int cx, int cy, byte poolId, int cs, @Nullable CompoundTag tag) {
+	private void renderCell(GuiGraphics graphics, BlockState state, int cx, int cy, byte poolId, int cs,
+							@Nullable CompoundTag tag, int gridX, int gridZ) {
 		PoseStack pose = graphics.pose();
 		// Reserved cells draw whatever they actually hold — a bed's head, a door's upper half, the
 		// top of a rose bush — so a multi-cell block reads as one object. Cells that a painting's art
 		// or a banner's cloth merely cover hold AIR, which has no block model of its own: asking the
 		// dispatcher for one yields the missing-texture model, quads and all.
 		if (isPaintingFootprint(tag)) {
-			pose.pushPose();
-			pose.translate(0, 0, 150);
-			drawRedCross(graphics, cx, cy, cs);
-			pose.popPose();
+			// A cell the canvas hangs across shows its own piece of the art, so the painting reads as one
+			// picture spread over its cells rather than an icon in one cell and red crosses in the rest.
+			int ol = tag.getInt("own_l"), ox = tag.getInt("own_x"), oz = tag.getInt("own_z");
+			if (!drawPaintingSlice(graphics, cellNbt[ol][ox][oz], gridX - ox, gridZ - oz, layer - ol, cx, cy, cs)) {
+				pose.pushPose();
+				pose.translate(0, 0, 150);
+				drawRedCross(graphics, cx, cy, cs);
+				pose.popPose();
+			}
 			return;
 		}
 		if (isPaintingTag(tag)) {
-			pose.pushPose();
-			pose.translate(cx, cy, 100);
-			pose.scale(cs / 16.0f, cs / 16.0f, 1);
-			graphics.renderItem(new ItemStack(Items.PAINTING), 0, 0);
-			pose.popPose();
+			// The anchor cell is the painting's bottom-left piece.
+			if (!drawPaintingSlice(graphics, tag, 0, 0, 0, cx, cy, cs)) {
+				pose.pushPose();
+				pose.translate(cx, cy, 100);
+				pose.scale(cs / 16.0f, cs / 16.0f, 1);
+				graphics.renderItem(new ItemStack(Items.PAINTING), 0, 0);
+				pose.popPose();
+			}
 		} else if (tag != null && tag.contains("entity")) {
 			boolean glow = tag.getString("entity").contains("glow");
 			pose.pushPose();
@@ -1198,23 +1263,77 @@ public class GuiBuilder extends Screen {
 				}
 			}
 		} else if (state != null && !state.isAir()) {
-			if (isFluidBlock(state)) {
-				// Fluids have no block model: draw a translucent coloured cell.
+			if (BlockPreviewHelper.isFluid(state)) {
+				// Fluids have no block model: fill the cell with the fluid's own still sprite, tinted the
+				// way the fluid tints itself. A flat colour made every mod fluid look like water.
+				int tint = BlockPreviewHelper.fluidTint(state, null, null);
 				pose.pushPose();
 				pose.translate(0, 0, 150);
-				graphics.fill(cx + 1, cy + 1, cx + cs - 1, cy + cs - 1, (fluidColor(state) & 0x00FFFFFF) | 0xAA000000);
+				RenderSystem.setShaderColor(((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f, (tint & 0xFF) / 255f, 1f);
+				graphics.blit(cx + 1, cy + 1, 0, cs - 2, cs - 2, BlockPreviewHelper.fluidSprite(state, null, null));
+				RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
 				pose.popPose();
 			} else {
 				BlockRenderDispatcher brd = Minecraft.getInstance().getBlockRenderer();
 				BakedModel model = brd.getBlockModel(state);
-				if (model.isGui3d() && !isModelEmpty(model, state)) {
-					// Static model present: render it as a 3-D cube (normal blocks, plus any block
-					// whose BER also carries a base model such as a furnace).
+				ModelData modelData = BlockPreviewHelper.modelData(model, state, null, null);
+
+				// The block's own renderer goes first, and whether it draws anything decides the rest.
+				//
+				// A block-entity renderer is not only for blocks with no model: it is also where the parts a
+				// model cannot hold live — a chest's whole body, but equally a Create press's head, a deployer's
+				// pole, the shaft inside a casing. Those renderers bow out entirely when Flywheel is on (Flywheel
+				// draws them, and only for blocks really in the world), so they draw nothing here, and the block
+				// model on its own is a machine with its moving parts missing. When that happens the whole shape
+				// is in the block's item model — Create ships a separate, complete one for exactly this — so the
+				// cell draws that instead of the half-a-machine block model.
+				Block block = state.getBlock();
+				BlockEntity be = block instanceof EntityBlock eb ? eb.newBlockEntity(BlockPos.ZERO, state) : null;
+				// The ghost gets a stand-in for the client level, not the client level itself. It needs *a*
+				// level (a level-less BedRenderer draws both halves of the bed facing south, and Create's
+				// renderers skip a level-less entity outright), but if it were the client's own level,
+				// Flywheel would claim Create's machines and draw nothing here. See BlockPreviewHelper.
+				if (be != null) be.setLevel(BlockPreviewHelper.previewLevel(Minecraft.getInstance().level));
+				var ber = be != null ? Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be) : null;
+
+				boolean berDrew = false;
+				if (ber != null) {
+					if (tag != null && tag.contains("front_text", Tag.TAG_COMPOUND)) {
+						try {
+							CompoundTag beTag = be.saveWithoutMetadata();
+							beTag.merge(tag);
+							be.load(beTag);
+						} catch (Exception ignored) {
+						}
+					}
+					// Centre the block's 0..1 cube on the cell, flip Y (GUI space is Y-down) and tilt top-down
+					// unless the block is one of the upright ones, so beds lie flat while signs face the camera.
 					pose.pushPose();
 					pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
 					pose.scale(cs, -cs, cs);
-					// Anything that isn't a solid cube stands on the Y axis instead of being tilted
-					// flat, so its silhouette is visible rather than edge-on.
+					if (!isSideOnBlock(state)) pose.mulPose(Axis.XP.rotationDegrees(90));
+					float fit = berFitScale(state);
+					if (fit != 1.0F) pose.scale(fit, fit, fit);
+					float drop = berDropOffset(state);
+					if (drop != 0.0F) pose.translate(0.0F, -drop, 0.0F);
+					pose.translate(-0.5F, -0.5F, -0.5F);
+					berDrew = BlockPreviewHelper.renderBlockEntity(be, ber, 0.0F, pose, graphics.bufferSource(),
+							0xF000F0, OverlayTexture.NO_OVERLAY);
+					pose.popPose();
+				}
+
+				// The renderer draws the parts a model cannot hold (a press's head, a conveyor's wheel); the
+				// block model draws the base. A machine needs both, so both are drawn.
+				boolean hasModel = BlockPreviewHelper.hasQuads(model, state, modelData);
+				// Only when neither had anything to show is the item model worth a try.
+				boolean useItemModel = !berDrew && !hasModel;
+				ItemStack itemStack = useItemModel ? new ItemStack(block) : ItemStack.EMPTY;
+				if (hasModel) {
+					pose.pushPose();
+					pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
+					pose.scale(cs, -cs, cs);
+					// Anything that isn't a solid cube stands on the Y axis instead of being tilted flat, so its
+					// silhouette is visible rather than edge-on.
 					if (!isSideOnBlock(state)) pose.mulPose(Axis.XP.rotationDegrees(90));
 					pose.translate(-0.5F, -0.5F, -0.5F);
 					VertexConsumer consumer = graphics.bufferSource().getBuffer(RenderType.cutoutMipped());
@@ -1226,58 +1345,25 @@ public class GuiBuilder extends Screen {
 						tg = ((bc >> 8) & 0xFF) / 255.0F;
 						tb = (bc & 0xFF) / 255.0F;
 					}
-					brd.getModelRenderer().renderModel(pose.last(), consumer, state, model, tr, tg, tb, 0xF000F0, OverlayTexture.NO_OVERLAY);
+					// Through the model's own render types and model data — a dynamic model (connected textures,
+					// Create's) builds its quads from those, and the vanilla overload passes neither.
+					BlockPreviewHelper.render(pose, consumer, state, model, modelData,
+							tr, tg, tb, 0xF000F0, OverlayTexture.NO_OVERLAY);
 					pose.popPose();
-				} else {
-					// No static model: the block is drawn by a block-entity renderer (chests, beds,
-					// signs, banners, skulls…). Render it through that renderer so it shows as a real
-					// block, merging any cell data (e.g. a sign's front_text) into the temporary entity.
-					Block block = state.getBlock();
-					BlockEntity be = block instanceof EntityBlock eb ? eb.newBlockEntity(BlockPos.ZERO, state) : null;
-					// A level-less block entity makes some renderers fall back to their item pose:
-					// BedRenderer draws BOTH halves facing south, so a bed showed up twice and never
-					// turned. Handing it the client level puts it back on the blockstate's facing.
-					if (be != null) be.setLevel(Minecraft.getInstance().level);
-					var ber = be != null ? Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be) : null;
-					boolean rendered = false;
-					if (ber != null) {
-						if (tag != null && tag.contains("front_text", Tag.TAG_COMPOUND)) {
-							try {
-								CompoundTag beTag = be.saveWithoutMetadata();
-								beTag.merge(tag);
-								be.load(beTag);
-							} catch (Exception ignored) {
-							}
-						}
-						// Match the static-model orientation exactly: centre the block's 0..1 cube on
-						// the cell, flip Y (GUI space is Y-down) and tilt top-down unless the block is
-						// one of the upright ones, so beds lie flat while signs and banners face the
-						// camera.
-						pose.pushPose();
-						pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
-						pose.scale(cs, -cs, cs);
-						if (!isSideOnBlock(state)) pose.mulPose(Axis.XP.rotationDegrees(90));
-						float fit = berFitScale(state);
-						if (fit != 1.0F) pose.scale(fit, fit, fit);
-						float drop = berDropOffset(state);
-						if (drop != 0.0F) pose.translate(0.0F, -drop, 0.0F);
-						pose.translate(-0.5F, -0.5F, -0.5F);
-						try {
-							ber.render(be, 0.0F, pose, graphics.bufferSource(), 0xF000F0, OverlayTexture.NO_OVERLAY);
-							rendered = true;
-						} catch (Exception ignored) {
-						}
-						pose.popPose();
-					}
-					// A block-entity renderer that threw (or is missing) leaves the cell blank —
-					// fall back to its item icon so signs, banners and the like still show.
-					if (!rendered) {
-						pose.pushPose();
-						pose.translate(cx, cy, 150);
-						pose.scale(cs / 16.0f, cs / 16.0f, 1);
-						graphics.renderItem(new ItemStack(state.getBlock()), 0, 0);
-						pose.popPose();
-					}
+				} else if (useItemModel && !itemStack.isEmpty()) {
+					// Last resort, for a block with no model and a renderer that gave us nothing. Drawn as a 3-D
+					// block in the cell rather than a flat inventory icon, and turned to the cell's facing by hand:
+					// an item model has none of the blockstate's rotation baked in.
+					pose.pushPose();
+					pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
+					pose.scale(cs, -cs, cs);
+					if (!isSideOnBlock(state)) pose.mulPose(Axis.XP.rotationDegrees(90));
+					BlockPreviewHelper.applyStateRotation(pose, state);
+					var itemRenderer = Minecraft.getInstance().getItemRenderer();
+					itemRenderer.render(itemStack, ItemDisplayContext.NONE, false, pose, graphics.bufferSource(),
+							0xF000F0, OverlayTexture.NO_OVERLAY,
+							itemRenderer.getModel(itemStack, Minecraft.getInstance().level, null, 0));
+					pose.popPose();
 				}
 				// Waterlogged blocks: tint the cell with a thin sheet of water over the block.
 				if (state.hasProperty(BlockStateProperties.WATERLOGGED)
@@ -1307,12 +1393,14 @@ public class GuiBuilder extends Screen {
 			graphics.drawString(font, "P", cx + (cs - font.width("P")) / 2, cy + (cs - 8) / 2, ink, false);
 			pose.popPose();
 		}
-		// Direction overlay (and a "W" when waterlogged) for frames, signs and blocks.
+		// Direction overlay (and a "W" when waterlogged) for frames, signs and blocks. An axis-only block
+		// (a cog, a shaft, a pillar) shows its axis instead — it has no facing to show.
 		Direction cellDir = directionFromState(state, tag);
+		String axis = cellDir == null ? axisLabel(state) : null;
 		boolean waterlogged = state != null && state.hasProperty(BlockStateProperties.WATERLOGGED)
 				&& state.getValue(BlockStateProperties.WATERLOGGED);
-		if ((cellDir != null || waterlogged) && cs >= 6) {
-			String dir = cellDir != null ? FACING_LABELS[cellDir.ordinal()] : "";
+		if ((cellDir != null || axis != null || waterlogged) && cs >= 6) {
+			String dir = cellDir != null ? FACING_LABELS[cellDir.ordinal()] : axis != null ? axis : "";
 			String combo = dir + (waterlogged ? "W" : "");
 			pose.pushPose();
 			pose.translate(0, 0, 350);
@@ -1481,17 +1569,21 @@ public class GuiBuilder extends Screen {
 					graphics.fill(px - 1, pyy - 1, px + PALETTE_SLOT - 2, pyy + PALETTE_SLOT - 2, poolColor(active));
 				else
 					graphics.fill(px - 1, pyy - 1, px + PALETTE_SLOT - 2, pyy + PALETTE_SLOT - 2, COLOR_BTN);
-				// Render the material icon with its stock as the stack count; the item renderer's
-				// own overlay draws the number on top of the icon (and hides a lone "1").
 				int stock = stockCount(palette.get(i));
-				graphics.renderItem(new ItemStack(palette.get(i), Math.max(1, stock)), px, pyy);
-				if (inActivePool) {
-					String tag = TileBuilder.poolLabel(pools, active);
-					graphics.pose().pushPose();
-					graphics.pose().translate(0, 0, 250);
-					graphics.drawString(font, tag, px + 17 - font.width(tag), pyy + 10, poolColor(active), true);
-					graphics.pose().popPose();
-				}
+				graphics.renderItem(new ItemStack(palette.get(i)), px, pyy);
+				// renderItem() draws the model and nothing else — the stack count comes from
+				// renderItemDecorations(), which was never called, so no number ever appeared. Drawn by
+				// hand instead of through the decorations: this shows the real stock (which can run past
+				// a stack) and shows a lone "1", which the vanilla overlay deliberately hides.
+				String count = stock >= 1000 ? (stock / 1000) + "k" : String.valueOf(stock);
+				graphics.pose().pushPose();
+				graphics.pose().translate(0, 0, 250);
+				graphics.drawString(font, count, px + 17 - font.width(count), pyy + 9,
+						stock > 0 ? 0xFFFFFF : 0xFF6060, true);
+				// Pool tag sits top-left, clear of the count in the bottom-right corner.
+				if (inActivePool)
+					graphics.drawString(font, TileBuilder.poolLabel(pools, active), px, pyy, poolColor(active), true);
+				graphics.pose().popPose();
 			}
 			if (maxScroll > 0) {
 				int arrowX = bx + PALETTE_COLS * PALETTE_SLOT + 2;

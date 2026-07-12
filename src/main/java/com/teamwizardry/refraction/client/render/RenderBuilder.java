@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Matrix4f;
+import com.teamwizardry.refraction.client.core.BlockPreviewHelper;
 import com.teamwizardry.refraction.common.block.BlockBuilder;
 import com.teamwizardry.refraction.common.tile.TileBuilder;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -33,8 +35,16 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluids;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
@@ -81,21 +91,10 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 
-		MultiBufferSource ghostBuffer = rt -> {
-			VertexConsumer parent = buffer.getBuffer(rt);
-			return new VertexConsumer() {
-				public VertexConsumer vertex(double x, double y, double z) { parent.vertex(x, y, z); return this; }
-				public VertexConsumer color(int r, int g, int b, int a) { parent.color(r, g, b, (int)(a * 0.5f)); return this; }
-				public VertexConsumer color(float r, float g, float b, float a) { parent.color(r, g, b, a * 0.5f); return this; }
-				public VertexConsumer uv(float u, float v) { parent.uv(u, v); return this; }
-				public VertexConsumer overlayCoords(int u, int v) { parent.overlayCoords(u, v); return this; }
-				public VertexConsumer uv2(int u, int v) { parent.uv2(u, v); return this; }
-				public VertexConsumer normal(float x, float y, float z) { parent.normal(x, y, z); return this; }
-				public void endVertex() { parent.endVertex(); }
-				public void defaultColor(int r, int g, int b, int a) { parent.defaultColor(r, g, b, a); }
-				public void unsetDefaultColor() { parent.unsetDefaultColor(); }
-			};
-		};
+		MultiBufferSource ghostBuffer = fadedBuffer(buffer, 0.5f);
+		// Fluid the blueprint never asked for, only what will run out of what it did: drawn fainter than a
+		// planned cell, so a pool reads apart from the spill it will make.
+		MultiBufferSource flowBuffer = fadedBuffer(buffer, 0.3f);
 
 		// Ghosts drawn only near the camera: a 64³ canvas is 262k cells, and the world lookups +
 		// ghost models would crush the frame rate if drawn across the whole region.
@@ -109,6 +108,18 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 		BlockPos base = c0;
 
 		int span = Math.min(te.gridSize(), region);
+		// Where the painted fluids will end up once they are poured. The blueprint holds sources; the world
+		// gets whatever those sources run into, so the preview simulates the spill and draws it too.
+		Map<BlockPos, BlockState> flow = predictedFlow(te, base, right, depth, span);
+		GhostLevel ghostLevel = new GhostLevel(te, te.getLevel(), base, right, depth, span, flow);
+
+		// The spill itself, drawn before the cells so a planned block sitting in it still reads on top.
+		for (Map.Entry<BlockPos, BlockState> entry : flow.entrySet()) {
+			BlockPos pos = entry.getKey();
+			if (cam.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > ghostRangeSq) continue;
+			renderGhostLiquid(brd, ghostLevel, flowBuffer, ps, entry.getValue(), pos,
+					pos.getX() - origin.getX(), pos.getY() - origin.getY(), pos.getZ() - origin.getZ());
+		}
 		for (int layer = 0; layer < span; layer++) {
 			for (int x = 0; x < span; x++) {
 				for (int z = 0; z < span; z++) {
@@ -138,16 +149,23 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 							boolean isPainting = ent.contains("painting");
 							net.minecraft.world.level.Level lvl = te.getLevel();
 							boolean rendered = false;
+							// The cell is the canvas's corner, but a vanilla painting hangs its canvas *around* its
+							// anchor block — counter-clockwise and up, which turns with the facing. Placement makes
+							// the same correction, so the ghost hangs exactly where the painting will.
+							net.minecraft.core.Vec3i hang = net.minecraft.core.Vec3i.ZERO;
 							try {
 								Entity entity;
 								if (isPainting) {
 									Direction pdir = Direction.values()[Math.floorMod(data.getByte("facing"), 6)];
 									if (!pdir.getAxis().isHorizontal()) pdir = Direction.NORTH;
+									String variant = data.contains("variant") ? data.getString("variant") : null;
+									int[] size = TileBuilder.paintingCells(variant);
+									hang = TileBuilder.paintingAnchorOffset(pdir, size[0], size[1]);
 									CompoundTag et = new CompoundTag();
 									et.putString("id", "minecraft:painting");
 									et.putInt("TileX", 0); et.putInt("TileY", 0); et.putInt("TileZ", 0);
 									et.putByte("facing", (byte) pdir.get2DDataValue());
-									if (data.contains("variant")) et.putString("variant", data.getString("variant"));
+									if (variant != null) et.putString("variant", variant);
 									entity = net.minecraft.world.entity.EntityType.create(et, lvl).orElse(null);
 								} else {
 									boolean glow = ent.contains("glow");
@@ -171,9 +189,9 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 										// dispatcher would, so add it back here.
 										net.minecraft.world.phys.Vec3 off = r.getRenderOffset(entity, partialTicks);
 										ps.pushPose();
-										ps.translate(bx + entity.getX() + off.x(),
-												by + entity.getY() + off.y(),
-												bz + entity.getZ() + off.z());
+										ps.translate(bx + hang.getX() + entity.getX() + off.x(),
+												by + hang.getY() + entity.getY() + off.y(),
+												bz + hang.getZ() + entity.getZ() + off.z());
 										r.render(entity, entity.getYRot(), partialTicks, ps, ghostBuffer, 0xF000F0);
 										ps.popPose();
 										rendered = true;
@@ -201,78 +219,90 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 
 					BlockState renderState = randomGhostState(te, layer, x, z, cell);
 					var ghostModel = brd.getBlockModel(renderState);
+					var ghostData = BlockPreviewHelper.modelData(ghostModel, renderState, te.getLevel(), pos);
 
-					// Fluids (water / lava) have no block model or BER: draw a translucent cube so
-					// the preview shows where liquid will be placed.
-					if (isFluidBlock(renderState)) {
-						ps.pushPose();
-						ps.translate(bx, by, bz);
-						fillCube(ps, ghostBuffer.getBuffer(RenderType.translucent()), 0, 0, 0,
-								fluidColor(renderState), fluidSprite(renderState));
-						ps.popPose();
-						continue;
-					}
+					// Fluids go through the game's own liquid renderer, given a view of the world that also
+					// knows the blueprint's cells. Hand-built cubes never looked right; the real renderer gets
+					// the height, the still/flowing sprites, the tint and the corner slopes for free — for any
+					// fluid — and culls the faces between neighbouring cells, so a body of liquid stops
+					// z-fighting itself.
+					if (!renderState.getFluidState().isEmpty())
+						renderGhostLiquid(brd, ghostLevel, ghostBuffer, ps, renderState, pos, bx, by, bz);
+					if (BlockPreviewHelper.isFluid(renderState)) continue; // a fluid block has nothing else to draw
 
 					ps.pushPose();
 					ps.translate(bx, by, bz);
-				if (isModelEmpty(ghostModel, renderState)) {
-					// Signs, beds, banners, chests… have no static model — a block-entity
-					// renderer draws them in the world. Show them as real blocks in the preview
-					// (the GUI grid keeps their item icon), falling back to the floating
-					// item only if no renderer is available.
+					// The block's own renderer goes first, and whether it draws anything decides the rest.
+					//
+					// A block-entity renderer is not only for blocks with no model (signs, beds, chests): it is
+					// also where the parts a model cannot hold live — a Create press's head, a deployer's pole,
+					// the shaft inside a casing. Those renderers bow out entirely when Flywheel is on (Flywheel
+					// draws them, and only for blocks really in the world), so they draw nothing here, and the
+					// block model on its own is a machine with its moving parts missing. When that happens the
+					// whole shape is in the block's item model — Create ships a separate, complete one for exactly
+					// this — so the ghost draws that instead of the half-a-machine block model.
 					Block block = renderState.getBlock();
 					BlockEntity be = block instanceof EntityBlock eb ? eb.newBlockEntity(pos, renderState) : null;
-					// Without a level, BedRenderer takes its item-render path and draws BOTH halves
-					// facing south — so every bed ghost showed two beds, none of them turned.
-					if (be != null) be.setLevel(te.getLevel());
+					// The ghost gets a stand-in for the world, not the world itself. It needs *a* level (without
+					// one, BedRenderer draws both halves facing south, and Create's renderers skip a level-less
+					// entity outright), but if it were the real level, Flywheel would claim Create's machines
+					// and draw nothing here. See BlockPreviewHelper.
+					if (be != null) be.setLevel(BlockPreviewHelper.previewLevel(te.getLevel()));
 					var ber = be != null ? Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be) : null;
-				if (ber != null) {
-					// Merge any sign text from the cell's data into the ghost entity so the preview
-					// shows the same text the placed sign will carry.
-					CompoundTag cellData = te.cellNbt != null ? te.cellNbt[layer][x][z] : null;
-					if (cellData != null && cellData.contains("front_text")) {
-						try {
-							CompoundTag beTag = be.saveWithoutMetadata();
-							beTag.merge(cellData);
-							be.load(beTag);
-						} catch (Exception ignored) { }
-					}
-					ps.pushPose();
-					// Vanilla draws a standing sign's board up to y ≈ 1.083, poking into the cell
-					// above. Shrink the ghost about the block's base so the preview stays inside the
-					// cell the sign will actually occupy.
-					float fit = berFitScale(renderState);
-					if (fit != 1.0F) {
-						ps.translate(0.5, 0.0, 0.5);
-						ps.scale(fit, fit, fit);
-						ps.translate(-0.5, 0.0, -0.5);
-					}
-					try {
-						ber.render(be, partialTicks, ps, ghostBuffer, 0xF000F0, OverlayTexture.NO_OVERLAY);
-					} catch (Exception ignored) { }
-					ps.popPose();
-					} else {
-						// Fallback: a camera-facing item icon so the cell is still visible. Pushed so
-						// the billboard pose doesn't leak into the waterlogging sheet drawn below.
+
+					boolean berDrew = false;
+					if (ber != null) {
+						// Merge any sign text from the cell's data into the ghost entity so the preview shows the
+						// same text the placed sign will carry.
+						CompoundTag cellData = te.cellNbt != null ? te.cellNbt[layer][x][z] : null;
+						if (cellData != null && cellData.contains("front_text")) {
+							try {
+								CompoundTag beTag = be.saveWithoutMetadata();
+								beTag.merge(cellData);
+								be.load(beTag);
+							} catch (Exception ignored) { }
+						}
 						ps.pushPose();
-						ps.translate(0.5, 0.5, 0.5);
-						ps.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-						ps.scale(0.6f, 0.6f, 0.6f);
-						Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(renderState.getBlock()),
-								net.minecraft.world.item.ItemDisplayContext.GUI, 0xF000F0, OverlayTexture.NO_OVERLAY,
-								ps, buffer, te.getLevel(), 0);
+						// Vanilla draws a standing sign's board up to y ≈ 1.083, poking into the cell above. Shrink
+						// the ghost about the block's base so the preview stays inside the cell it will occupy.
+						float fit = berFitScale(renderState);
+						if (fit != 1.0F) {
+							ps.translate(0.5, 0.0, 0.5);
+							ps.scale(fit, fit, fit);
+							ps.translate(-0.5, 0.0, -0.5);
+						}
+						berDrew = BlockPreviewHelper.renderBlockEntity(be, ber, partialTicks, ps, ghostBuffer,
+								0xF000F0, OverlayTexture.NO_OVERLAY);
 						ps.popPose();
 					}
-					} else {
+
+					// The renderer draws the parts a model cannot hold (a press's head, a conveyor's wheel); the
+					// block model draws the base. A machine needs both, so both are drawn.
+					boolean hasModel = BlockPreviewHelper.hasQuads(ghostModel, renderState, ghostData);
+					// Only when neither had anything to show is the item model worth a try.
+					boolean useItemModel = !berDrew && !hasModel;
+					ItemStack itemStack = useItemModel ? new ItemStack(block) : ItemStack.EMPTY;
+					if (hasModel) {
 						VertexConsumer consumer = ghostBuffer.getBuffer(RenderType.translucent());
-						brd.getModelRenderer().renderModel(ps.last(), consumer, renderState, ghostModel, 1.0F, 1.0F, 1.0F, 0xF000F0, OverlayTexture.NO_OVERLAY);
+						// Through the model's own render types and model data: a dynamic model (connected textures,
+						// Create's) builds its quads from those, and the vanilla overload hands it neither.
+						BlockPreviewHelper.render(ps, consumer, renderState, ghostModel, ghostData,
+								1.0F, 1.0F, 1.0F, 0xF000F0, OverlayTexture.NO_OVERLAY);
+					} else if (useItemModel && !itemStack.isEmpty()) {
+						// Last resort, for a block with no model and a renderer that gave us nothing. An item model
+						// carries none of the blockstate's rotation, so it has to be turned to face the way the cell
+						// says — otherwise every cog would lie on the same axis.
+						ps.pushPose();
+						ps.translate(0.5, 0.5, 0.5);
+						BlockPreviewHelper.applyStateRotation(ps, renderState);
+						var itemRenderer = Minecraft.getInstance().getItemRenderer();
+						itemRenderer.render(itemStack, net.minecraft.world.item.ItemDisplayContext.NONE, false, ps,
+								ghostBuffer, 0xF000F0, OverlayTexture.NO_OVERLAY,
+								itemRenderer.getModel(itemStack, te.getLevel(), null, 0));
+						ps.popPose();
 					}
-					// Waterlogged blocks: a translucent sheet of water over the block.
-					if (renderState.hasProperty(BlockStateProperties.WATERLOGGED)
-							&& renderState.getValue(BlockStateProperties.WATERLOGGED)) {
-						fillCube(ps, ghostBuffer.getBuffer(RenderType.translucent()), 0, 0, 0, 0x802E6FB0,
-								fluidSprite(Blocks.WATER.defaultBlockState()));
-					}
+					// A waterlogged block needs nothing more: its own fluid state is water, so the liquid
+					// renderer above already drew the water around it.
 					ps.popPose();
 				}
 			}
@@ -312,64 +342,230 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 		return state.getBlock() instanceof net.minecraft.world.level.block.SignBlock ? 0.86f : 1.0f;
 	}
 
-	/** Blocks drawn as translucent fluids (water / lava) rather than a 3-D model. */
-	private static boolean isFluidBlock(BlockState state) {
-		Block b = state.getBlock();
-		return b == Blocks.WATER || b == Blocks.LAVA || b instanceof LiquidBlock;
+	/**
+	 * The world as the blueprint will leave it: the builder's cells laid over the real level.
+	 *
+	 * <p>Handed to the liquid renderer so that it sees the blueprint's other fluid cells as neighbours.
+	 * Against the real world alone, every ghost fluid cell believes it stands alone in the air, draws all
+	 * of its faces, and the faces buried between neighbouring cells z-fight each other — which is what made
+	 * the ghost water flicker. Lighting and tint still come from the real level.</p>
+	 */
+	private record GhostLevel(TileBuilder te, net.minecraft.world.level.Level level, BlockPos base,
+							  Direction right, Direction depth, int span,
+							  Map<BlockPos, BlockState> flow) implements net.minecraft.world.level.BlockAndTintGetter {
+
+		@Nullable
+		private BlockState cell(BlockPos pos) {
+			BlockState spill = flow.get(pos);
+			if (spill != null) return spill;
+			int layer = pos.getY() - base.getY();
+			int dx = pos.getX() - base.getX(), dz = pos.getZ() - base.getZ();
+			// The grid's axes are the builder's, not the world's.
+			int x = right.getStepX() * dx + right.getStepZ() * dz;
+			int z = depth.getStepX() * dx + depth.getStepZ() * dz;
+			if (layer < 0 || layer >= span || x < 0 || x >= span || z < 0 || z >= span) return null;
+			BlockState state = te.grid[layer][x][z];
+			return state == null || state.isAir() ? null : state;
+		}
+
+		@Nonnull
+		@Override
+		public BlockState getBlockState(@Nonnull BlockPos pos) {
+			BlockState cell = cell(pos);
+			return cell != null ? cell : level.getBlockState(pos);
+		}
+
+		@Nonnull
+		@Override
+		public net.minecraft.world.level.material.FluidState getFluidState(@Nonnull BlockPos pos) {
+			return getBlockState(pos).getFluidState();
+		}
+
+		@Nullable
+		@Override
+		public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(@Nonnull BlockPos pos) {
+			return level.getBlockEntity(pos);
+		}
+
+		@Override
+		public float getShade(@Nonnull Direction direction, boolean shade) {
+			return level.getShade(direction, shade);
+		}
+
+		@Nonnull
+		@Override
+		public net.minecraft.world.level.lighting.LevelLightEngine getLightEngine() {
+			return level.getLightEngine();
+		}
+
+		@Override
+		public int getBlockTint(@Nonnull BlockPos pos, @Nonnull net.minecraft.world.level.ColorResolver resolver) {
+			return level.getBlockTint(pos, resolver);
+		}
+
+		@Override
+		public int getHeight() {
+			return level.getHeight();
+		}
+
+		@Override
+		public int getMinBuildHeight() {
+			return level.getMinBuildHeight();
+		}
 	}
 
-	/** ARGB colour for a fluid block (opaque component reused as alpha by callers). */
-	private static int fluidColor(BlockState state) {
-		return state.getBlock() == Blocks.LAVA ? 0xFFB0431F : 0xFF2E6FB0;
+	/** The scene buffer with every colour's alpha scaled — what makes a ghost a ghost. */
+	private static MultiBufferSource fadedBuffer(MultiBufferSource buffer, float alpha) {
+		return rt -> {
+			VertexConsumer parent = buffer.getBuffer(rt);
+			return new VertexConsumer() {
+				public VertexConsumer vertex(double x, double y, double z) { parent.vertex(x, y, z); return this; }
+				public VertexConsumer color(int r, int g, int b, int a) { parent.color(r, g, b, (int) (a * alpha)); return this; }
+				public VertexConsumer color(float r, float g, float b, float a) { parent.color(r, g, b, a * alpha); return this; }
+				public VertexConsumer uv(float u, float v) { parent.uv(u, v); return this; }
+				public VertexConsumer overlayCoords(int u, int v) { parent.overlayCoords(u, v); return this; }
+				public VertexConsumer uv2(int u, int v) { parent.uv2(u, v); return this; }
+				public VertexConsumer normal(float x, float y, float z) { parent.normal(x, y, z); return this; }
+				public void endVertex() { parent.endVertex(); }
+				public void defaultColor(int r, int g, int b, int a) { parent.defaultColor(r, g, b, a); }
+				public void unsetDefaultColor() { parent.unsetDefaultColor(); }
+			};
+		};
+	}
+
+	/** One tile's simulated spill, kept for a second so the flood fill doesn't run every frame. */
+	private record Spill(long tick, Map<BlockPos, BlockState> cells) { }
+
+	private static final java.util.Map<TileBuilder, Spill> SPILLS = new java.util.WeakHashMap<>();
+	/** A spill this big is a mistake in the blueprint, not a pond. Stops a stray source eating the frame. */
+	private static final int MAX_SPILL = 2048;
+
+	/**
+	 * Where the blueprint's fluids will run once poured, as the fluid states they will settle into.
+	 *
+	 * <p>A blueprint stores sources, but a source is only the start of it: what a player sees afterwards is
+	 * mostly flowing fluid, spreading and falling through everything the blueprint leaves empty. Simulating
+	 * it here is what lets the preview answer "where will the water go" before a drop is placed.</p>
+	 *
+	 * <p>The rules are vanilla's, coarsely: fluid falls if it can, otherwise it spreads sideways, losing a
+	 * level a step (two, for lava, as it does outside the Nether). Kept for a second at a time — a flood
+	 * fill per frame over a 64³ region would cost far more than it is worth.</p>
+	 */
+	private static Map<BlockPos, BlockState> predictedFlow(TileBuilder te, BlockPos base, Direction right,
+														  Direction depth, int span) {
+		long now = te.getLevel().getGameTime();
+		Spill cached = SPILLS.get(te);
+		if (cached != null && now - cached.tick() < 20) return cached.cells();
+
+		Map<BlockPos, BlockState> spill = new HashMap<>();
+		Map<BlockPos, Integer> best = new HashMap<>();
+		java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+
+		// Seed from every source the blueprint plans. Planned cells are drawn as themselves, so they are
+		// only starting points here, never part of the spill.
+		for (int layer = 0; layer < span; layer++)
+			for (int x = 0; x < span; x++)
+				for (int z = 0; z < span; z++) {
+					BlockState cell = te.grid[layer][x][z];
+					if (cell == null || !cell.getFluidState().isSource()) continue;
+					BlockPos pos = base.offset(right.getStepX() * x + depth.getStepX() * z, layer,
+							right.getStepZ() * x + depth.getStepZ() * z);
+					best.put(pos, 8);
+					queue.add(pos);
+				}
+
+		while (!queue.isEmpty() && spill.size() < MAX_SPILL) {
+			BlockPos from = queue.poll();
+			BlockState here = spill.get(from);
+			FluidState fluidHere = here != null ? here.getFluidState() : plannedFluid(te, base, right, depth, span, from);
+			if (fluidHere == null || fluidHere.isEmpty()) continue;
+			if (!(fluidHere.getType() instanceof FlowingFluid fluid)) continue;
+
+			int amount = best.getOrDefault(from, 0);
+			if (amount <= 0) continue;
+
+			// Straight down first, at full strength — a falling fluid keeps its level, and a fluid that can
+			// fall does not also spread sideways.
+			BlockPos below = from.below();
+			if (open(te, base, right, depth, span, below)) {
+				offer(spill, best, queue, below, 8, fluid, true);
+				continue;
+			}
+
+			int dropOff = fluid.isSame(Fluids.LAVA) ? 2 : 1;
+			int next = amount - dropOff;
+			if (next <= 0) continue;
+			for (Direction dir : Direction.Plane.HORIZONTAL) {
+				BlockPos side = from.relative(dir);
+				if (open(te, base, right, depth, span, side)) offer(spill, best, queue, side, next, fluid, false);
+			}
+		}
+
+		SPILLS.put(te, new Spill(now, spill));
+		return spill;
+	}
+
+	/** Records a spill cell if this is the most fluid to have reached it, and queues it to spread on. */
+	private static boolean offer(Map<BlockPos, BlockState> spill, Map<BlockPos, Integer> best,
+								 java.util.Deque<BlockPos> queue, BlockPos pos, int amount, FlowingFluid fluid,
+								 boolean falling) {
+		Integer had = best.get(pos);
+		if (had != null && had >= amount) return false;
+		best.put(pos, amount);
+		spill.put(pos, fluid.getFlowing(amount, falling).createLegacyBlock());
+		queue.add(pos);
+		return true;
+	}
+
+	/** The fluid a blueprint cell plans at this position, if any. */
+	@Nullable
+	private static FluidState plannedFluid(TileBuilder te, BlockPos base, Direction right, Direction depth,
+										   int span, BlockPos pos) {
+		BlockState cell = plannedCell(te, base, right, depth, span, pos);
+		return cell == null ? null : cell.getFluidState();
+	}
+
+	@Nullable
+	private static BlockState plannedCell(TileBuilder te, BlockPos base, Direction right, Direction depth,
+										  int span, BlockPos pos) {
+		int layer = pos.getY() - base.getY();
+		int dx = pos.getX() - base.getX(), dz = pos.getZ() - base.getZ();
+		int x = right.getStepX() * dx + right.getStepZ() * dz;
+		int z = depth.getStepX() * dx + depth.getStepZ() * dz;
+		if (layer < 0 || layer >= span || x < 0 || x >= span || z < 0 || z >= span) return null;
+		return te.grid[layer][x][z];
 	}
 
 	/**
-	 * The still-fluid sprite a fluid block draws with. {@code RenderType.translucent()} samples the
-	 * block atlas, so a cube built with u = v = 0 lands on whatever texel sits in the atlas corner —
-	 * usually fully transparent, which is why fluid ghosts were invisible.
+	 * Whether fluid can run into this position: the blueprint plans nothing solid there and the world will
+	 * not stop it either. A cell the blueprint fills is not open — the block will be standing there by the
+	 * time the fluid arrives.
 	 */
-	private static net.minecraft.client.renderer.texture.TextureAtlasSprite fluidSprite(BlockState state) {
-		return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(state);
+	private static boolean open(TileBuilder te, BlockPos base, Direction right, Direction depth, int span, BlockPos pos) {
+		if (!te.getLevel().isLoaded(pos)) return false;
+		BlockState planned = plannedCell(te, base, right, depth, span, pos);
+		if (planned != null && !planned.isAir() && planned.getFluidState().isEmpty()) return false;
+		if (planned != null && planned.getFluidState().isSource()) return false; // already a pool of its own
+		return te.getLevel().getBlockState(pos).canBeReplaced();
 	}
 
-	/** Draws a unit translucent cube (a..a+1) at the current pose — used for fluids / waterlogging. */
-	private static void fillCube(PoseStack ps, VertexConsumer vc, float x, float y, float z, int color,
-								 net.minecraft.client.renderer.texture.TextureAtlasSprite sprite) {
-		Matrix4f m = ps.last().pose();
-		float r = ((color >> 16) & 0xFF) / 255f, g = ((color >> 8) & 0xFF) / 255f, b = (color & 0xFF) / 255f, a = ((color >> 24) & 0xFF) / 255f;
-		float u0 = sprite.getU0(), u1 = sprite.getU1(), v0 = sprite.getV0(), v1 = sprite.getV1();
-		float x2 = x + 1, y2 = y + 1, z2 = z + 1;
-		face(vc, m, x, y, z, x2, y, z, x2, y2, z, x, y2, z, 0, 0, -1, r, g, b, a, u0, v0, u1, v1);   // -Z
-		face(vc, m, x2, y, z2, x, y, z2, x, y2, z2, x2, y2, z2, 0, 0, 1, r, g, b, a, u0, v0, u1, v1);  // +Z
-		face(vc, m, x, y, z2, x, y, z, x, y2, z, x, y2, z2, 0, -1, 0, r, g, b, a, u0, v0, u1, v1);     // -Y
-		face(vc, m, x, y2, z, x, y2, z2, x2, y2, z2, x2, y2, z, 0, 1, 0, r, g, b, a, u0, v0, u1, v1);   // +Y
-		face(vc, m, x, y, z, x, y, z2, x, y2, z2, x, y2, z, -1, 0, 0, r, g, b, a, u0, v0, u1, v1);      // -X
-		face(vc, m, x2, y, z2, x2, y, z, x2, y2, z, x2, y2, z2, 1, 0, 0, r, g, b, a, u0, v0, u1, v1);    // +X
-	}
-
-	private static void face(VertexConsumer vc, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1,
-			float x2, float y2, float z2, float x3, float y3, float z3, float nx, float ny, float nz,
-			float r, float g, float b, float a, float u0, float v0, float u1, float v1) {
-		v(vc, m, x0, y0, z0, nx, ny, nz, r, g, b, a, u0, v1);
-		v(vc, m, x1, y1, z1, nx, ny, nz, r, g, b, a, u1, v1);
-		v(vc, m, x2, y2, z2, nx, ny, nz, r, g, b, a, u1, v0);
-		v(vc, m, x2, y2, z2, nx, ny, nz, r, g, b, a, u1, v0);
-		v(vc, m, x3, y3, z3, nx, ny, nz, r, g, b, a, u0, v0);
-		v(vc, m, x0, y0, z0, nx, ny, nz, r, g, b, a, u0, v1);
-	}
-
-	private static void v(VertexConsumer vc, Matrix4f m, float x, float y, float z, float nx, float ny, float nz,
-			float r, float g, float b, float a, float u, float v) {
-		vc.vertex(m, x, y, z).color(r, g, b, a).uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xF000F0).normal(nx, ny, nz).endVertex();
-	}
-
-	/** True when a block's baked model has no quads (signs, beds, banners… use a BER, not a model). */
-	private static boolean isModelEmpty(net.minecraft.client.resources.model.BakedModel model, BlockState state) {
-		net.minecraft.util.RandomSource rand = net.minecraft.util.RandomSource.create(42L);
-		if (!model.getQuads(state, null, rand).isEmpty()) return false;
-		for (Direction d : Direction.values())
-			if (!model.getQuads(state, d, rand).isEmpty()) return false;
-		return true;
+	/**
+	 * Draws a cell's fluid with the game's own liquid renderer.
+	 *
+	 * <p>That renderer is built for the chunk mesher: it takes no pose and writes chunk-local coordinates,
+	 * so the pose is shifted by the block's position within its chunk and the vertices are put back through
+	 * it on the way out. In exchange the fluid is drawn exactly as the game draws it.</p>
+	 */
+	private static void renderGhostLiquid(BlockRenderDispatcher brd, net.minecraft.world.level.BlockAndTintGetter level,
+										  MultiBufferSource buffer, PoseStack ps, BlockState state, BlockPos pos,
+										  float bx, float by, float bz) {
+		ps.pushPose();
+		ps.translate(bx - (pos.getX() & 15), by - (pos.getY() & 15), bz - (pos.getZ() & 15));
+		VertexConsumer consumer = BlockPreviewHelper.posed(buffer.getBuffer(RenderType.translucent()), ps.last().pose());
+		try {
+			brd.renderLiquid(pos, level, consumer, state, state.getFluidState());
+		} catch (Exception ignored) { }
+		ps.popPose();
 	}
 
 	private static BlockState randomGhostState(TileBuilder te, int layer, int x, int z, BlockState original) {

@@ -1,7 +1,10 @@
 package com.teamwizardry.refraction.client.core;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
 import java.util.Random;
@@ -13,7 +16,6 @@ public final class StarRenderHelper {
 
 	public static void renderStar(PoseStack poseStack, int color, float xScale, float yScale, float zScale, long seed, int ticksPerCycle) {
 		Tesselator tessellator = Tesselator.getInstance();
-		Matrix4f matrix = poseStack.last().pose();
 
 		long gameTime = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0;
 		int ticks = (int) (gameTime % ticksPerCycle);
@@ -25,6 +27,19 @@ public final class StarRenderHelper {
 		if (f1 > 0.7F)
 			f2 = (f1 - 0.7F) / 0.2F;
 		Random random = new Random(seed);
+
+		// The outer star vertices are fully-transparent black; without additive blending (and with the
+		// default opaque shader) they render as a solid black burst. Set up the position/color shader with
+		// additive blend, depth-write off and culling off so the spikes fade to nothing instead.
+		RenderSystem.setShader(GameRenderer::getPositionColorShader);
+		RenderSystem.enableBlend();
+		RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+		RenderSystem.depthMask(false);
+		RenderSystem.disableCull();
+
+		poseStack.pushPose();
+		poseStack.scale(xScale, yScale, zScale);
+		Matrix4f matrix = poseStack.last().pose();
 
 		for (int i = 0; i < (f1 + f1 * f1) / 2F * 90F + 30F; i++) {
 			BufferBuilder buffer = tessellator.getBuilder();
@@ -41,5 +56,12 @@ public final class StarRenderHelper {
 			buffer.vertex(matrix, (float)(-0.866D * f4), f3, (float)(-0.5F * f4)).color(0, 0, 0, 0).endVertex();
 			tessellator.end();
 		}
+
+		poseStack.popPose();
+
+		RenderSystem.disableBlend();
+		RenderSystem.defaultBlendFunc();
+		RenderSystem.depthMask(true);
+		RenderSystem.enableCull();
 	}
 }

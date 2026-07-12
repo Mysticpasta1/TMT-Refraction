@@ -32,9 +32,6 @@ public final class RefractionConfig {
     public static final ForgeConfigSpec.IntValue MAX_TESLA;
     public static final ForgeConfigSpec.IntValue TESLA_PER_TICK;
 
-    // Disco ball
-    public static final ForgeConfigSpec.IntValue DISCO_BALL_BEAM_BOUNCE_LIMIT;
-
     // Beam harm
     public static final ForgeConfigSpec.BooleanValue ALL_BEAM_HARM_PLAYERS;
     public static final ForgeConfigSpec.BooleanValue ALL_BEAM_HARM_NON_PLAYERS;
@@ -116,12 +113,6 @@ public final class RefractionConfig {
         TESLA_PER_TICK = builder
                 .comment("Energy per tick required to feed the electric laser.")
                 .defineInRange("tesla_per_tick", 50, 1, 100000);
-        builder.pop();
-
-        builder.comment("Disco ball").push("disco_ball");
-        DISCO_BALL_BEAM_BOUNCE_LIMIT = builder
-                .comment("Disco ball bounce/reflect limit.")
-                .defineInRange("disco_ball_beam_bounce_limit", 2, 1, 100);
         builder.pop();
 
         builder.comment("Beam harm settings").push("harm");
@@ -229,8 +220,6 @@ public final class RefractionConfig {
 
         ConfigValues.MAX_TESLA = MAX_TESLA.get();
         ConfigValues.TESLA_PER_TICK = TESLA_PER_TICK.get();
-
-        ConfigValues.DISCO_BALL_BEAM_BOUNCE_LIMIT = DISCO_BALL_BEAM_BOUNCE_LIMIT.get();
 
         ConfigValues.ALL_BEAM_HARM_PLAYERS = ALL_BEAM_HARM_PLAYERS.get();
         ConfigValues.ALL_BEAM_HARM_NON_PLAYERS = ALL_BEAM_HARM_NON_PLAYERS.get();

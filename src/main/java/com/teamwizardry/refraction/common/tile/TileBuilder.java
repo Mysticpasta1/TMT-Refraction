@@ -17,8 +17,11 @@ import net.minecraft.world.entity.decoration.GlowItemFrame;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -728,6 +731,14 @@ public class TileBuilder extends MultipleBeamTile {
 			}
 			return BLOCKED;
 		}
+		// A fluid cell is poured from a bucket, not placed from a block item.
+		if (!want.getFluidState().isEmpty() && want.getBlock() instanceof LiquidBlock) {
+			int bucket = findStockedBucketSlot(want.getFluidState().getType());
+			if (bucket < 0) return BLOCKED;
+			placeFluidAndConsume(target, want, bucket);
+			return PLACED;
+		}
+
 		if (!companionsFree(target, want)) return BLOCKED;
 		int slot = findStockedSlot(want.getBlock());
 		if (slot < 0) return BLOCKED;
@@ -826,15 +837,18 @@ public class TileBuilder extends MultipleBeamTile {
 		if (slot < 0) return false;
 		Direction dir = Direction.values()[Math.floorMod(data.getByte("facing"), 6)];
 		if (!dir.getAxis().isHorizontal()) dir = Direction.NORTH;
+		// The cell is the canvas's corner; vanilla wants the block the canvas hangs around.
+		int[] size = paintingCells(data.contains("variant") ? data.getString("variant") : null);
+		BlockPos hang = target.offset(paintingAnchorOffset(dir, size[0], size[1]));
 		CompoundTag entTag = new CompoundTag();
 		entTag.putString("id", "minecraft:painting");
-		entTag.putInt("TileX", target.getX());
-		entTag.putInt("TileY", target.getY());
-		entTag.putInt("TileZ", target.getZ());
+		entTag.putInt("TileX", hang.getX());
+		entTag.putInt("TileY", hang.getY());
+		entTag.putInt("TileZ", hang.getZ());
 		entTag.putByte("facing", (byte) dir.get2DDataValue());
 		if (data.contains("variant")) entTag.putString("variant", data.getString("variant"));
 		net.minecraft.world.entity.EntityType.create(entTag, level).ifPresent(e -> {
-			e.setPos(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5);
+			e.setPos(hang.getX() + 0.5, hang.getY() + 0.5, hang.getZ() + 0.5);
 			level.addFreshEntity(e);
 		});
 		groupInventory().getItem(slot).shrink(1);
@@ -862,6 +876,43 @@ public class TileBuilder extends MultipleBeamTile {
 			if (!stack.isEmpty() && stack.getItem() == item) return slot;
 		}
 		return -1;
+	}
+
+	/**
+	 * The slot holding a bucket of {@code fluid}. A fluid has no block item — it is placed out of a
+	 * bucket — so a fluid cell never matched anything in {@link #findStockedSlot} and stayed blocked
+	 * forever. Any mod's bucket works: what counts is the fluid inside it.
+	 */
+	private int findStockedBucketSlot(Fluid fluid) {
+		SimpleContainer inv = groupInventory();
+		int max = Math.min(inv.getContainerSize(), activeInventorySize());
+		for (int slot = 0; slot < max; slot++) {
+			ItemStack stack = inv.getItem(slot);
+			if (!stack.isEmpty() && stack.getItem() instanceof BucketItem bucket && bucket.getFluid().isSame(fluid))
+				return slot;
+		}
+		return -1;
+	}
+
+	/**
+	 * Empties a bucket into the world: places the fluid and hands the empty bucket back to the builder's
+	 * inventory, the way a player's bucket would come back empty. If there is nowhere to put it (a full
+	 * inventory), the bucket is dropped rather than swallowed.
+	 */
+	private void placeFluidAndConsume(BlockPos target, BlockState fluidState, int slot) {
+		SimpleContainer inv = groupInventory();
+		level.setBlockAndUpdate(target, fluidState);
+		inv.getItem(slot).shrink(1);
+		ItemStack empty = new ItemStack(Items.BUCKET);
+		if (inv.getItem(slot).isEmpty()) inv.setItem(slot, empty);
+		else {
+			ItemStack left = inv.addItem(empty);
+			if (!left.isEmpty())
+				net.minecraft.world.Containers.dropItemStack(level, worldPosition.getX() + 0.5,
+						worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, left);
+		}
+		placed.add(target);
+		setChanged();
 	}
 
 	/** A random direction out of an RD pool's direction mask (bits 0-5 = D/U/N/S/W/E). */
@@ -948,6 +999,34 @@ public class TileBuilder extends MultipleBeamTile {
 					base.setValue(BlockStateProperties.BED_PART, BedPart.HEAD));
 		}
 		return Map.of();
+	}
+
+	/** A painting's size in cells, from its variant id. Unknown variants count as 1×1. */
+	public static int[] paintingCells(@Nullable String variantId) {
+		if (variantId != null) {
+			net.minecraft.world.entity.decoration.PaintingVariant v =
+					net.minecraft.core.registries.BuiltInRegistries.PAINTING_VARIANT.get(new net.minecraft.resources.ResourceLocation(variantId));
+			if (v != null) return new int[]{Math.max(1, v.getWidth() / 16), Math.max(1, v.getHeight() / 16)};
+		}
+		return new int[]{1, 1};
+	}
+
+	/**
+	 * From the builder's anchor cell to the block a vanilla painting must be hung on, as an offset.
+	 *
+	 * <p>The two disagree about what the anchor means. The builder anchors a painting at one corner of its
+	 * canvas — the cell you paint — and reserves the rest running clockwise along the wall and up the
+	 * layers. Vanilla instead hangs the canvas <em>around</em> its block: it grows counter-clockwise and
+	 * upward, by half its size in each direction. Hand vanilla the builder's corner and the canvas lands
+	 * offset from the cells the blueprint reserved for it — and because "counter-clockwise" turns with the
+	 * facing, it lands somewhere different for every direction, which is why only north ever looked right.
+	 * This is the offset that lines the two conventions up.</p>
+	 */
+	public static Vec3i paintingAnchorOffset(Direction facing, int cellsWide, int cellsTall) {
+		Direction along = facing.getClockWise();
+		int side = cellsWide / 2;                 // vanilla's canvas reaches this far counter-clockwise
+		int up = (cellsTall + 1) / 2 - 1;         // ...and this far up
+		return new Vec3i(along.getStepX() * side, up, along.getStepZ() * side);
 	}
 
 	/** True for the secondary parts of multi-cell blocks (upper half, bed head): placed with their base, never alone. */

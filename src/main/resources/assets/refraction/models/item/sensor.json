@@ -1,4 +1,86 @@
 {
-  "__comment": "Parented to the OBJ block model (same as laser/prism/spectrometer items) — hand-converted element models sample garbage from the 32x32 OBJ UV atlas.",
-  "parent": "refraction:block/sensor"
+  "__comment": "Parenting the OBJ block model (as the laser/prism/spectrometer items do) renders only the sensor's head in item contexts, so the item is its own element model. Geometry and UVs are transcribed from sensor.obj: three boxes (base, pole, head), UVs in 16ths of the 32x32 sheet — a texture pixel is 0.5 uv units, which is what earlier hand-conversions got wrong. Display transforms scale the 6x10x6 model up 1.6x and lift it to centre; much past that overflows the 16x16 GUI slot and crops the model.",
+  "parent": "block/block",
+  "textures": {
+    "sensor": "refraction:block/sensor",
+    "particle": "refraction:block/sensor"
+  },
+  "elements": [
+    {
+      "__comment": "base",
+      "from": [5, 0, 5],
+      "to": [11, 2, 11],
+      "faces": {
+        "down": {"uv": [3, 0, 6, 3], "texture": "#sensor"},
+        "up": {"uv": [6, 0, 9, 3], "texture": "#sensor"},
+        "north": {"uv": [3, 3, 6, 4], "texture": "#sensor"},
+        "south": {"uv": [9, 3, 12, 4], "texture": "#sensor"},
+        "west": {"uv": [0, 3, 3, 4], "texture": "#sensor"},
+        "east": {"uv": [6, 3, 9, 4], "texture": "#sensor"}
+      }
+    },
+    {
+      "__comment": "pole",
+      "from": [7, 2, 7],
+      "to": [9, 6, 9],
+      "faces": {
+        "down": {"uv": [1, 4.5, 2, 5.5], "texture": "#sensor"},
+        "up": {"uv": [2, 4.5, 3, 5.5], "texture": "#sensor"},
+        "north": {"uv": [1, 5.5, 2, 7.5], "texture": "#sensor"},
+        "south": {"uv": [3, 5.5, 4, 7.5], "texture": "#sensor"},
+        "west": {"uv": [0, 5.5, 1, 7.5], "texture": "#sensor"},
+        "east": {"uv": [2, 5.5, 3, 7.5], "texture": "#sensor"}
+      }
+    },
+    {
+      "__comment": "head",
+      "from": [6, 6, 6],
+      "to": [10, 10, 10],
+      "faces": {
+        "down": {"uv": [6.5, 4.5, 8.5, 6.5], "texture": "#sensor"},
+        "up": {"uv": [8.5, 4.5, 10.5, 6.5], "texture": "#sensor"},
+        "north": {"uv": [6.5, 6.5, 8.5, 8.5], "texture": "#sensor"},
+        "south": {"uv": [10.5, 6.5, 12.5, 8.5], "texture": "#sensor"},
+        "west": {"uv": [4.5, 6.5, 6.5, 8.5], "texture": "#sensor"},
+        "east": {"uv": [8.5, 6.5, 10.5, 8.5], "texture": "#sensor"}
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [30, 225, 0],
+      "translation": [0, 3, 0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.4, 0.4, 0.4]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.8, 0.8, 0.8]
+    },
+    "thirdperson_righthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.6, 0.6, 0.6]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.6, 0.6, 0.6]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.65, 0.65, 0.65]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.65, 0.65, 0.65]
+    }
+  }
 }
