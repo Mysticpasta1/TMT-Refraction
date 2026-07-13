@@ -147,6 +147,7 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 						if (data.contains("entity")) {
 							String ent = data.getString("entity");
 							boolean isPainting = ent.contains("painting");
+							boolean isCrystal = ent.contains("end_crystal");
 							net.minecraft.world.level.Level lvl = te.getLevel();
 							boolean rendered = false;
 							// The cell is the canvas's corner, but a vanilla painting hangs its canvas *around* its
@@ -155,7 +156,18 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 							net.minecraft.core.Vec3i hang = net.minecraft.core.Vec3i.ZERO;
 							try {
 								Entity entity;
-								if (isPainting) {
+								if (isCrystal) {
+									// A crystal stands centred on its cell floor; no facing, no wall offset.
+									var crystal = new net.minecraft.world.entity.boss.enderdragon.EndCrystal(
+											lvl, 0.5, 0, 0.5);
+									crystal.setShowBottom(false);
+									// The constructor randomises the animation phase (time = nextInt(100000)),
+									// and this ghost is built fresh every frame — left alone it jumps to a
+									// random bounce height per frame. The game clock gives the same smooth
+									// bob and spin a placed crystal has.
+									crystal.time = (int) lvl.getGameTime();
+									entity = crystal;
+								} else if (isPainting) {
 									Direction pdir = Direction.values()[Math.floorMod(data.getByte("facing"), 6)];
 									if (!pdir.getAxis().isHorizontal()) pdir = Direction.NORTH;
 									String variant = data.contains("variant") ? data.getString("variant") : null;
@@ -201,6 +213,7 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 							if (!rendered) {
 								// Fallback: a camera-facing item icon so the cell is still visible.
 								ItemStack icon = isPainting ? new ItemStack(Items.PAINTING)
+										: isCrystal ? new ItemStack(Items.END_CRYSTAL)
 										: new ItemStack(ent.contains("glow") ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME);
 								ps.pushPose();
 								ps.translate(bx + 0.5, by + 0.5, bz + 0.5);
@@ -250,11 +263,11 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 					if (be != null) be.setLevel(BlockPreviewHelper.previewLevel(te.getLevel()));
 					var ber = be != null ? Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be) : null;
 
+					CompoundTag cellData = te.cellNbt != null ? te.cellNbt[layer][x][z] : null;
 					boolean berDrew = false;
 					if (ber != null) {
 						// Merge any sign text from the cell's data into the ghost entity so the preview shows the
 						// same text the placed sign will carry.
-						CompoundTag cellData = te.cellNbt != null ? te.cellNbt[layer][x][z] : null;
 						if (cellData != null && cellData.contains("front_text")) {
 							try {
 								CompoundTag beTag = be.saveWithoutMetadata();
@@ -275,6 +288,14 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 								0xF000F0, OverlayTexture.NO_OVERLAY);
 						ps.popPose();
 					}
+
+					// A chain conveyor's chain port: Create only draws it per chain connection, which is
+					// block-entity data a blueprint doesn't have. The painted cell facing stands in.
+					if (cellData != null && cellData.contains(TileBuilder.CHAIN_FACING)
+							&& TileBuilder.isChainConveyor(renderState))
+						BlockPreviewHelper.renderChainGuard(ps, ghostBuffer, renderState,
+								Direction.values()[Math.floorMod(cellData.getByte(TileBuilder.CHAIN_FACING), 6)],
+								0xF000F0, OverlayTexture.NO_OVERLAY);
 
 					// The renderer draws the parts a model cannot hold (a press's head, a conveyor's wheel); the
 					// block model draws the base. A machine needs both, so both are drawn.
@@ -417,7 +438,7 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 	/** The scene buffer with every colour's alpha scaled — what makes a ghost a ghost. */
 	private static MultiBufferSource fadedBuffer(MultiBufferSource buffer, float alpha) {
 		return rt -> {
-			VertexConsumer parent = buffer.getBuffer(rt);
+			VertexConsumer parent = buffer.getBuffer(ghostRenderType(rt));
 			return new VertexConsumer() {
 				public VertexConsumer vertex(double x, double y, double z) { parent.vertex(x, y, z); return this; }
 				public VertexConsumer color(int r, int g, int b, int a) { parent.color(r, g, b, (int) (a * alpha)); return this; }
@@ -431,6 +452,22 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 				public void unsetDefaultColor() { parent.unsetDefaultColor(); }
 			};
 		};
+	}
+
+	/**
+	 * The render type a ghost actually draws a chunk layer with. The fade works by halving vertex
+	 * alpha, but the chunk layers can't show it: solid ignores alpha outright, and the cutouts
+	 * <em>discard</em> any fragment under half alpha (cutout_mipped's shader tests
+	 * {@code color.a < 0.5}, and 50% of 255 rounds to 127/255, just under). That silently erased the
+	 * wheel off Create's chain conveyor — its renderer buffers the wheel into cutoutMipped, the
+	 * shader dropped every fragment, and because the vertices were still emitted the "renderer drew
+	 * something" check held true and no fallback stepped in. Translucent shares the BLOCK vertex
+	 * format and the block atlas, so the same vertices draw there — faded, as intended.
+	 */
+	private static RenderType ghostRenderType(RenderType rt) {
+		if (rt != RenderType.translucent() && RenderType.chunkBufferLayers().contains(rt))
+			return RenderType.translucent();
+		return rt;
 	}
 
 	/** One tile's simulated spill, kept for a second so the flood fill doesn't run every frame. */

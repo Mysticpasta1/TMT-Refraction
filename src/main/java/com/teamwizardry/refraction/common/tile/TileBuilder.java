@@ -117,6 +117,36 @@ public class TileBuilder extends MultipleBeamTile {
 	 */
 	public CompoundTag[][][] cellNbt = new CompoundTag[SIZE][SIZE][SIZE];
 
+	/**
+	 * Preview-only cell tag: the {@link Direction} ordinal a Create chain conveyor's chain port
+	 * points. The conveyor block carries no facing property — which way a chain leaves it is decided
+	 * by where a chain is attached, and that is block-entity data a blueprint cannot hold (a
+	 * connection lives on <em>both</em> conveyors, and Create prunes any it can't validate). So the
+	 * painted facing exists for the previews alone and is stripped before anything is placed — see
+	 * {@link #strippedCellData}.
+	 */
+	public static final String CHAIN_FACING = "chain_facing";
+
+	/** Create's chain conveyor, matched by id so this never loads (or needs) a Create class. */
+	public static boolean isChainConveyor(BlockState state) {
+		ResourceLocation key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+		return key != null && key.getNamespace().equals("create") && key.getPath().equals("chain_conveyor");
+	}
+
+	/**
+	 * Cell data with the preview-only tags removed — what placement is allowed to see. Anything
+	 * merged into a placed block must survive a save/load round trip of that block, or the
+	 * satisfied-check ({@link #cellDataMatches}) will never match and an armed build re-places the
+	 * cell forever.
+	 */
+	@Nullable
+	private static CompoundTag strippedCellData(@Nullable CompoundTag data) {
+		if (data == null || !data.contains(CHAIN_FACING)) return data;
+		CompoundTag copy = data.copy();
+		copy.remove(CHAIN_FACING);
+		return copy.isEmpty() ? null : copy;
+	}
+
 	/** GUI view state: last edited layer, zoom, and pan offset. Persisted so the editor reopens where you left off. */
 	public int guiLayer = 0;
 	public float guiZoom = 1.0f;
@@ -124,6 +154,14 @@ public class TileBuilder extends MultipleBeamTile {
 
 	/** Connectable trigger: >0 means "build this tick"; refreshed by beams and neighbours. */
 	private int power;
+	/**
+	 * Latched when the GUI saves a blueprint into this tile. Saving is an edit, not a build order:
+	 * a trigger already held at that moment (a pink beam parked on the bank's front, a redstone
+	 * line left on) must fall silent — including power still drifting in from bank members it
+	 * powered — before a signal can start a build again. A confirm-armed build ("Build and close")
+	 * is unaffected. See {@link #serverTick}.
+	 */
+	private boolean awaitFreshTrigger = false;
 	private int buildCooldown;
 	/** Linear blueprint-cell index the build scan resumes from (progress cursor, not saved). */
 	private int buildCursor;
@@ -135,7 +173,7 @@ public class TileBuilder extends MultipleBeamTile {
 	private boolean armed = false;
 	/** World positions placed by the current/last armed build, so a fresh "Build & close" can undo it. */
 	private final List<BlockPos> placed = new ArrayList<>();
-	/** Cells where the current/last armed build hung an item frame, so dismantling can remove them. */
+	/** Cells where the current/last armed build put an entity (frame, painting, end crystal), so dismantling can remove it. */
 	private final List<BlockPos> placedFrames = new ArrayList<>();
 	/** Rolling history of blueprints replaced by a save/build, newest last (capped per tier). */
 	private final List<Backup> backups = new ArrayList<>();
@@ -339,6 +377,10 @@ public class TileBuilder extends MultipleBeamTile {
 		int n = newGrid.length;
 		cellNbt = newCellNbt != null ? newCellNbt : new CompoundTag[n][n][n];
 		buildCursor = 0;
+		// Saving must never start the build itself: kill any trigger decay still ticking down and
+		// demand a fresh signal edge (or an explicit "Build and close") before anything is placed.
+		power = 0;
+		awaitFreshTrigger = true;
 	}
 
 	/** Backup capacity: 3 per builder tier (lone builder, 2³ bank, 3³ bank → 3 / 6 / 9). */
@@ -360,6 +402,10 @@ public class TileBuilder extends MultipleBeamTile {
 	 */
 	public boolean restoreBackup(int index) {
 		if (index < 0 || index >= backups.size()) return false;
+		// Swapping the blueprint is an edit like saving one: it must never start a build under a
+		// trigger that was already held.
+		power = 0;
+		awaitFreshTrigger = true;
 		Backup b = backups.get(index);
 		int n = b.grid.length;
 		grid = new BlockState[n][n][n];
@@ -522,11 +568,19 @@ public class TileBuilder extends MultipleBeamTile {
 				}
 			}
 		}
-		if (pinkFront >= required) power = POWER_FULL;
-
 		// Redstone requirement: a signal on any side also powers the builder (an alternative to a
 		// beam or the GUI "Confirm Build" button), so it builds only while the signal is held.
-		if (level.getBestNeighborSignal(worldPosition) > 0) power = Math.max(power, POWER_FULL);
+		boolean triggered = pinkFront >= required || level.getBestNeighborSignal(worldPosition) > 0;
+
+		if (awaitFreshTrigger) {
+			// The blueprint was just saved/restored: a trigger held over that edit is spent, not a
+			// build order. Wait for full silence — the source gone AND no power still drifting in
+			// from members it powered before the latch — then a fresh signal builds as always.
+			if (!triggered && power <= 0) awaitFreshTrigger = false;
+			else power = 0;
+		} else if (triggered) {
+			power = POWER_FULL;
+		}
 
 		if (power <= 0 && !armed) return;
 
@@ -649,6 +703,12 @@ public class TileBuilder extends MultipleBeamTile {
 				}
 				hung.discard();
 			}
+			// End crystals stood by the build share the frame ledger but aren't hanging entities.
+			for (var crystal : level.getEntitiesOfClass(
+					net.minecraft.world.entity.boss.enderdragon.EndCrystal.class, new AABB(p))) {
+				refund(inv, new ItemStack(Items.END_CRYSTAL), p);
+				crystal.discard();
+			}
 		}
 		placedFrames.clear();
 		setChanged();
@@ -686,7 +746,7 @@ public class TileBuilder extends MultipleBeamTile {
 		BlockPos target = cellPos(layer, x, z);
 		if (!level.isLoaded(target)) return BLOCKED;
 
-		CompoundTag data = cellNbt != null ? cellNbt[layer][x][z] : null;
+		CompoundTag data = strippedCellData(cellNbt != null ? cellNbt[layer][x][z] : null);
 
 		// If the target already holds the desired block (and matching cell data), leave it be: a
 		// block shouldn't be torn out and re-placed (and re-consumed) every scan. Matching on block
@@ -697,9 +757,9 @@ public class TileBuilder extends MultipleBeamTile {
 
 		if (!level.getBlockState(target).canBeReplaced()) return BLOCKED;
 
-		// AIR grid cells are entity markers (item frames / paintings) or reservations held by a
-		// neighbouring multi-cell block: no block, just an entity hung at the cell (or nothing to
-		// do). A bare AIR state (painted via the Replace toggle) clears whatever block is there.
+		// AIR grid cells are entity markers (item frames / paintings / end crystals) or reservations
+		// held by a neighbouring multi-cell block: no block, just an entity put at the cell (or
+		// nothing to do). A bare AIR state (painted via the Replace toggle) clears whatever block is there.
 		if (want.isAir()) {
 			if (data == null) {
 				if (level.getBlockState(target).isAir()) return SATISFIED;
@@ -708,8 +768,9 @@ public class TileBuilder extends MultipleBeamTile {
 			}
 			if (data.getBoolean("occupied")) return SATISFIED; // filled by its owner; nothing to place
 			if (!data.contains("entity")) return BLOCKED;
-			boolean hung = data.getString("entity").contains("painting")
-					? placePainting(target, data)
+			String entity = data.getString("entity");
+			boolean hung = entity.contains("painting") ? placePainting(target, data)
+					: entity.contains("end_crystal") ? placeEndCrystal(target)
 					: placeItemFrame(target, data);
 			return hung ? PLACED : BLOCKED;
 		}
@@ -851,6 +912,27 @@ public class TileBuilder extends MultipleBeamTile {
 			e.setPos(hang.getX() + 0.5, hang.getY() + 0.5, hang.getZ() + 0.5);
 			level.addFreshEntity(e);
 		});
+		groupInventory().getItem(slot).shrink(1);
+		placedFrames.add(target);
+		setChanged();
+		return true;
+	}
+
+	/**
+	 * Stands an end crystal in the cell, consuming a stocked crystal item. Placed the way the item
+	 * places one (centred on the cell, no bedrock base plate), but without vanilla's
+	 * obsidian/bedrock floor rule — the blueprint says where it goes. A cell already holding a
+	 * crystal is left alone so a scan never stacks a second one into it.
+	 */
+	private boolean placeEndCrystal(BlockPos target) {
+		int slot = findStockedItemSlot(Items.END_CRYSTAL);
+		if (slot < 0) return false;
+		if (!level.getEntitiesOfClass(net.minecraft.world.entity.boss.enderdragon.EndCrystal.class,
+				new AABB(target)).isEmpty()) return false;
+		var crystal = new net.minecraft.world.entity.boss.enderdragon.EndCrystal(level,
+				target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+		crystal.setShowBottom(false);
+		level.addFreshEntity(crystal);
 		groupInventory().getItem(slot).shrink(1);
 		placedFrames.add(target);
 		setChanged();
@@ -1097,6 +1179,7 @@ public class TileBuilder extends MultipleBeamTile {
 		nbt.put("inventory", inventory.createTag());
 		nbt.putBoolean("preview", preview);
 		nbt.putBoolean("armed", armed);
+		nbt.putBoolean("await_fresh_trigger", awaitFreshTrigger);
 		ListTag placedList = new ListTag();
 		for (BlockPos p : placed)
 			placedList.add(new net.minecraft.nbt.IntArrayTag(new int[]{p.getX(), p.getY(), p.getZ()}));
@@ -1250,6 +1333,7 @@ public class TileBuilder extends MultipleBeamTile {
 			inventory.fromTag(nbt.getList("inventory", Tag.TAG_COMPOUND));
 		if (nbt.contains("preview")) preview = nbt.getBoolean("preview");
 		if (nbt.contains("armed")) armed = nbt.getBoolean("armed");
+		if (nbt.contains("await_fresh_trigger")) awaitFreshTrigger = nbt.getBoolean("await_fresh_trigger");
 		placed.clear();
 		if (nbt.contains("placed", Tag.TAG_LIST)) {
 			ListTag pl = nbt.getList("placed", Tag.TAG_INT_ARRAY);

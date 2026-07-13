@@ -321,6 +321,47 @@ public final class BlockPreviewHelper {
 	}
 
 	/**
+	 * Draws Create's chain-conveyor guard (the port a chain leaves through) facing {@code dir}.
+	 *
+	 * <p>Create only draws the guard per chain connection, and connections are block-entity data a
+	 * blueprint cannot hold — so a ghost conveyor showed a bare wheel with no port. The painted cell
+	 * facing stands in for the connection's direction.</p>
+	 *
+	 * <p>The model is fetched from the vanilla model manager rather than from
+	 * {@code AllPartialModels}: Flywheel registers every partial through Forge's
+	 * {@code ModelEvent.RegisterAdditional}, which makes it retrievable by plain
+	 * {@link net.minecraft.resources.ResourceLocation} — no Create or Flywheel class is compiled
+	 * against or loaded. Callers gate on the block being the chain conveyor, so without Create this
+	 * is never reached.</p>
+	 *
+	 * <p>The yaw values mirror {@code ChainConveyorRenderer.renderChains}, which turns the guard by
+	 * {@code atan2(diff.x, diff.z)} of the connection vector: south 0°, east 90°, north 180°,
+	 * west 270°, about the block's centre.</p>
+	 */
+	public static void renderChainGuard(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffer,
+										BlockState state, Direction dir, int light, int overlay) {
+		if (!dir.getAxis().isHorizontal()) return;
+		BakedModel guard = Minecraft.getInstance().getModelManager()
+				.getModel(new net.minecraft.resources.ResourceLocation("create", "block/chain_conveyor/guard"));
+		float yaw = switch (dir) {
+			case EAST -> 90;
+			case NORTH -> 180;
+			case WEST -> 270;
+			default -> 0;
+		};
+		pose.pushPose();
+		pose.translate(0.5, 0.5, 0.5);
+		pose.mulPose(Axis.YP.rotationDegrees(yaw));
+		pose.translate(-0.5, -0.5, -0.5);
+		// One draw with a null render type: a standalone extra model has only the one quad bucket.
+		// Create buffers the guard into cutoutMipped; the ghost's faded buffer remaps that anyway.
+		var renderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
+		renderer.renderModel(pose.last(), buffer.getBuffer(RenderType.cutoutMipped()), state, guard,
+				1.0F, 1.0F, 1.0F, light, overlay, ModelData.EMPTY, null);
+		pose.popPose();
+	}
+
+	/**
 	 * Draws a block model into {@code consumer}, once per render type the model declares. The caller
 	 * picks the consumer (the previews use a translucent one for the ghost look), so this is not the
 	 * chunk-render path — it just makes sure dynamic models are asked for their quads the way Forge

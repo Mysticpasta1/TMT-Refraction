@@ -231,6 +231,8 @@ public class GuiBuilder extends Screen {
 			"   (without resetting the previous build).",
 			"Save progress: save the blueprint and keep editing.",
 			"Save & close: save the blueprint, then close.",
+			"   Saving never builds: a beam or signal already held",
+			"   must drop and re-fire before it triggers a build.",
 			"Export / Import: save or load the blueprint as a file.",
 			"Backups (below grids): every save adds one, filling",
 			"   1 → 9 oldest to newest (3 slots per builder tier).",
@@ -301,7 +303,8 @@ public class GuiBuilder extends Screen {
 				ItemStack stack = stock.getItem(slot);
 				Item item = stack.getItem();
 				if (!stack.isEmpty() && (item instanceof BlockItem || isFrameItem(item)
-						|| isPaintingItem(item) || isBucketItem(item)) && !palette.contains(item))
+						|| isPaintingItem(item) || isEndCrystalItem(item) || isBucketItem(item))
+						&& !palette.contains(item))
 					palette.add(item);
 			}
 			reloadFromTile();
@@ -365,6 +368,7 @@ public class GuiBuilder extends Screen {
 	private void addToPalette(@Nullable BlockState state, @Nullable CompoundTag tag) {
 		if (tag != null && tag.contains("entity")) {
 			Item entityItem = isPaintingTag(tag) ? Items.PAINTING
+					: tag.getString("entity").contains("end_crystal") ? Items.END_CRYSTAL
 					: tag.getString("entity").contains("glow") ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME;
 			if (!palette.contains(entityItem)) palette.add(entityItem);
 			return;
@@ -384,6 +388,11 @@ public class GuiBuilder extends Screen {
 
 	private static boolean isPaintingItem(@Nullable Item item) {
 		return item == Items.PAINTING;
+	}
+
+	/** End crystals paint as entity marker cells, like frames and paintings — they are not blocks. */
+	private static boolean isEndCrystalItem(@Nullable Item item) {
+		return item == Items.END_CRYSTAL;
 	}
 
 	/** True for any bucket item (water / lava / mod fluids) — painting one places its fluid. */
@@ -462,17 +471,6 @@ public class GuiBuilder extends Screen {
 		return true;
 	}
 
-	/** A red X: the cell holds nothing but is spoken for by the art hanging across it. */
-	private static void drawRedCross(GuiGraphics graphics, int cx, int cy, int cs) {
-		int pad = Math.max(1, cs / 6);
-		int thick = Math.max(1, cs / 10);
-		int span = cs - 2 * pad - thick;
-		for (int i = 0; i <= span; i++) {
-			graphics.fill(cx + pad + i, cy + pad + i, cx + pad + i + thick, cy + pad + i + thick, 0xFFE04040);
-			graphics.fill(cx + pad + i, cy + cs - pad - i - thick, cx + pad + i + thick, cy + cs - pad - i, 0xFFE04040);
-		}
-	}
-
 	/**
 	 * Blocks that keep the grid's top-down tilt even though they aren't solid cubes. A grid layer is
 	 * a horizontal slice, so anything that lies flat on the floor reads correctly from above and is
@@ -508,8 +506,7 @@ public class GuiBuilder extends Screen {
 	 */
 	static float berFitScale(BlockState state) {
 		if (state.getBlock() instanceof SignBlock) return 0.86f;
-		// A standing banner is nearly two blocks tall (pole to y ≈ 1.83); the grid gives it one cell.
-		if (state.getBlock() instanceof AbstractBannerBlock) return 0.55f;
+		// Banners never reach here: they are drawn full-size across their two cells (see drawBannerSlice).
 		return 1.0f;
 	}
 
@@ -520,10 +517,64 @@ public class GuiBuilder extends Screen {
 
 	/**
 	 * Cells a block covers on the layer below it: a banner's cloth hangs into the one underneath.
-	 * The banner itself is drawn in its own cell; the cell below is simply reserved.
+	 * The banner's upper half is drawn in its own cell, the lower half in the reserved cell — see
+	 * {@link #drawBannerSlice}.
 	 */
 	private static boolean reservesBelow(BlockState state) {
 		return state.getBlock() instanceof AbstractBannerBlock;
+	}
+
+	/** A standing banner's visual height in block units: pole top at y ≈ 1.83 (42/16 · ⅔ pole + base). */
+	private static final float BANNER_HEIGHT = 1.83f;
+
+	/** True for a cell reserved by a banner one layer up — the cell that holds the cloth's lower half. */
+	private boolean isBannerFootprint(@Nullable CompoundTag tag) {
+		if (tag == null || !tag.getBoolean("occupied") || !tag.contains("own_l")) return false;
+		int ol = tag.getInt("own_l"), ox = tag.getInt("own_x"), oz = tag.getInt("own_z");
+		if (ol < 0 || ol >= size || ox < 0 || ox >= size || oz < 0 || oz >= size) return false;
+		BlockState owner = grid[ol][ox][oz];
+		return owner != null && owner.getBlock() instanceof AbstractBannerBlock;
+	}
+
+	/**
+	 * Draws one cell's half of a banner. A standing banner is nearly two blocks tall, so — like a
+	 * painting's canvas — it is spread over its cells instead of being shrunk into one: the banner
+	 * is drawn full-size, stretched to exactly two cells (scale 2/{@link #BANNER_HEIGHT}), and each
+	 * cell scissors away the half that belongs to the other. {@code top} picks the anchor's (upper)
+	 * half; the reserved cell below draws the lower one. The scissor works on batched BER geometry
+	 * because {@code enableScissor}/{@code disableScissor} both flush the pending batch before
+	 * changing the scissor state.
+	 */
+	private void drawBannerSlice(GuiGraphics graphics, @Nullable BlockState state, int cx, int cy, int cs, boolean top) {
+		if (state == null || !(state.getBlock() instanceof EntityBlock eb)) return;
+		BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, state);
+		if (be == null) return;
+		be.setLevel(BlockPreviewHelper.previewLevel(Minecraft.getInstance().level));
+		var ber = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be);
+		if (ber == null) return;
+		PoseStack pose = graphics.pose();
+		// BER geometry is batched and only drawn at the next endBatch — a scissor around the render
+		// call alone clips nothing (see drawGrid's endBatch). Flush what other cells queued first,
+		// so the narrowed scissor can't eat it, then flush the banner while its cell scissor holds.
+		graphics.bufferSource().endBatch();
+		graphics.enableScissor((int) (cx * guiScale), (int) (cy * guiScale),
+				(int) ((cx + cs) * guiScale), (int) ((cy + cs) * guiScale));
+		pose.pushPose();
+		pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
+		pose.scale(cs, -cs, cs);
+		pose.translate(-0.5F, -0.5F, -0.5F);
+		// Stretch pole-plus-cloth (block-space y 0..BANNER_HEIGHT) onto two cells and slide the
+		// wanted half into this cell's 0..1 window: y' = s·y − 1 shows the top half, y' = s·y the
+		// bottom, meeting seamlessly at y = BANNER_HEIGHT/2.
+		float s = 2.0F / BANNER_HEIGHT;
+		pose.translate(0.5F, top ? -1.0F : 0.0F, 0.5F);
+		pose.scale(s, s, s);
+		pose.translate(-0.5F, 0.0F, -0.5F);
+		BlockPreviewHelper.renderBlockEntity(be, ber, 0.0F, pose, graphics.bufferSource(),
+				0xF000F0, OverlayTexture.NO_OVERLAY);
+		graphics.bufferSource().endBatch();
+		pose.popPose();
+		graphics.disableScissor();
 	}
 
 	/** Properties the property sub-menu excludes: direction + multi-cell structural parts. */
@@ -637,6 +688,9 @@ public class GuiBuilder extends Screen {
 		Block block = selectedBlock();
 		if (block == null) return false;                          // buckets, and an empty selection
 		BlockState def = block.defaultBlockState();
+		// A chain conveyor has no facing property, but its chain port points somewhere — the painted
+		// facing is kept as a preview-only cell tag (see TileBuilder.CHAIN_FACING).
+		if (TileBuilder.isChainConveyor(def)) return dir.getAxis().isHorizontal();
 		if (def.hasProperty(BlockStateProperties.FACING) || def.hasProperty(BlockStateProperties.AXIS)) return true;
 		if (def.hasProperty(BlockStateProperties.HORIZONTAL_FACING) || def.hasProperty(BlockStateProperties.ROTATION_16))
 			return dir.getAxis().isHorizontal();
@@ -733,6 +787,10 @@ public class GuiBuilder extends Screen {
 	private static Direction directionFromState(@Nullable BlockState state, @Nullable CompoundTag tag) {
 		if (tag != null && tag.contains("entity") && tag.contains("facing")) {
 			return Direction.values()[Math.floorMod(tag.getByte("facing"), 6)];
+		}
+		// A chain conveyor's painted port facing — the block itself has no facing property to read.
+		if (tag != null && tag.contains(TileBuilder.CHAIN_FACING)) {
+			return Direction.values()[Math.floorMod(tag.getByte(TileBuilder.CHAIN_FACING), 6)];
 		}
 		if (state == null) return null;
 		if (state.hasProperty(BlockStateProperties.FACING))
@@ -858,6 +916,17 @@ public class GuiBuilder extends Screen {
 			return;
 		}
 		Item item = selectedItem();
+		if (isEndCrystalItem(item)) {
+			// End-crystal cells: AIR grid state + an entity marker tag, no facing (a crystal just
+			// stands in its cell).
+			CompoundTag tag = new CompoundTag();
+			tag.putString("entity", "minecraft:end_crystal");
+			clearReserved(layer, x, z);
+			grid[layer][x][z] = Blocks.AIR.defaultBlockState();
+			cellPool[layer][x][z] = 0;
+			cellNbt[layer][x][z] = tag;
+			return;
+		}
 		if (isFrameItem(item)) {
 			// Item-frame cells: AIR grid state + an entity marker tag; the framed item (set via
 			// Shift+click) survives repainting so changing the facing doesn't clear it.
@@ -908,7 +977,14 @@ public class GuiBuilder extends Screen {
 		// placing a block in water does. Nothing else in the editor sets waterlogging.
 		if (here != null && isWaterBlock(here) && state.hasProperty(BlockStateProperties.WATERLOGGED))
 			state = state.setValue(BlockStateProperties.WATERLOGGED, true);
-		setCell(x, z, state, (byte) 0, null);
+		CompoundTag data = null;
+		// A chain conveyor's facing can't live in the blockstate (it has no facing property), so the
+		// painted facing rides along as a preview-only tag; placement strips it (TileBuilder).
+		if (TileBuilder.isChainConveyor(state) && paintFacing.getAxis().isHorizontal()) {
+			data = new CompoundTag();
+			data.putByte(TileBuilder.CHAIN_FACING, (byte) paintFacing.ordinal());
+		}
+		setCell(x, z, state, (byte) 0, data);
 	}
 
 	/** True for a water (not lava) fluid cell — the thing a block painted over it gets logged with. */
@@ -1226,14 +1302,24 @@ public class GuiBuilder extends Screen {
 		// dispatcher for one yields the missing-texture model, quads and all.
 		if (isPaintingFootprint(tag)) {
 			// A cell the canvas hangs across shows its own piece of the art, so the painting reads as one
-			// picture spread over its cells rather than an icon in one cell and red crosses in the rest.
+			// picture spread over its cells. If the variant has no texture to slice, every cell falls back
+			// to the same painting icon the anchor uses — never a red X, which read as an error rather
+			// than "this cell is part of a painting".
 			int ol = tag.getInt("own_l"), ox = tag.getInt("own_x"), oz = tag.getInt("own_z");
 			if (!drawPaintingSlice(graphics, cellNbt[ol][ox][oz], gridX - ox, gridZ - oz, layer - ol, cx, cy, cs)) {
 				pose.pushPose();
-				pose.translate(0, 0, 150);
-				drawRedCross(graphics, cx, cy, cs);
+				pose.translate(cx, cy, 100);
+				pose.scale(cs / 16.0f, cs / 16.0f, 1);
+				graphics.renderItem(new ItemStack(Items.PAINTING), 0, 0);
 				pose.popPose();
 			}
+			return;
+		}
+		// The cell a banner's cloth hangs into shows the banner's lower half, so the banner reads
+		// as one two-cell object rather than a shrunken icon over a blank reserved cell.
+		if (isBannerFootprint(tag)) {
+			drawBannerSlice(graphics, grid[tag.getInt("own_l")][tag.getInt("own_x")][tag.getInt("own_z")],
+					cx, cy, cs, false);
 			return;
 		}
 		if (isPaintingTag(tag)) {
@@ -1246,11 +1332,13 @@ public class GuiBuilder extends Screen {
 				pose.popPose();
 			}
 		} else if (tag != null && tag.contains("entity")) {
-			boolean glow = tag.getString("entity").contains("glow");
+			String ent = tag.getString("entity");
+			Item icon = ent.contains("end_crystal") ? Items.END_CRYSTAL
+					: ent.contains("glow") ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME;
 			pose.pushPose();
 			pose.translate(cx, cy, 100);
 			pose.scale(cs / 16.0f, cs / 16.0f, 1);
-			graphics.renderItem(new ItemStack(glow ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME), 0, 0);
+			graphics.renderItem(new ItemStack(icon), 0, 0);
 			pose.popPose();
 			if (tag.contains("item")) {
 				Item framed = ForgeRegistries.ITEMS.getValue(new ResourceLocation(tag.getString("item")));
@@ -1263,7 +1351,10 @@ public class GuiBuilder extends Screen {
 				}
 			}
 		} else if (state != null && !state.isAir()) {
-			if (BlockPreviewHelper.isFluid(state)) {
+			if (state.getBlock() instanceof AbstractBannerBlock) {
+				// The banner's own cell holds its upper half; the reserved cell below draws the rest.
+				drawBannerSlice(graphics, state, cx, cy, cs, true);
+			} else if (BlockPreviewHelper.isFluid(state)) {
 				// Fluids have no block model: fill the cell with the fluid's own still sprite, tinted the
 				// way the fluid tints itself. A flat colour made every mod fluid look like water.
 				int tint = BlockPreviewHelper.fluidTint(state, null, null);
@@ -1319,6 +1410,12 @@ public class GuiBuilder extends Screen {
 					pose.translate(-0.5F, -0.5F, -0.5F);
 					berDrew = BlockPreviewHelper.renderBlockEntity(be, ber, 0.0F, pose, graphics.bufferSource(),
 							0xF000F0, OverlayTexture.NO_OVERLAY);
+					// A chain conveyor's chain port, turned to the painted facing — Create only draws
+					// it per chain connection, which a blueprint cell doesn't have.
+					if (tag != null && tag.contains(TileBuilder.CHAIN_FACING) && TileBuilder.isChainConveyor(state))
+						BlockPreviewHelper.renderChainGuard(pose, graphics.bufferSource(), state,
+								Direction.values()[Math.floorMod(tag.getByte(TileBuilder.CHAIN_FACING), 6)],
+								0xF000F0, OverlayTexture.NO_OVERLAY);
 					pose.popPose();
 				}
 
@@ -1882,6 +1979,8 @@ public class GuiBuilder extends Screen {
 			return true;
 		}
 		if (tag != null && tag.contains("entity")) {
+			// Only frames hold a display item; a crystal cell has nothing to edit.
+			if (tag.getString("entity").contains("end_crystal")) return false;
 			openItemPicker(x, z);
 			return true;
 		}

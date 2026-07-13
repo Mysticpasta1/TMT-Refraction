@@ -205,6 +205,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 jar {
+    // Loader suffix, giving refraction-<mcversion>-<modversion>-forge.jar.
+    archiveClassifier = 'forge'
     // No Implementation-Timestamp: a build-time date makes the manifest differ on every run,
     // so jar (and therefore reobfJar) can never be UP-TO-DATE or served from the build cache.
     manifest {
