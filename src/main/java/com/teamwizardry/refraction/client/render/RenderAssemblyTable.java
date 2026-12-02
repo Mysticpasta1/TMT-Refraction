@@ -10,6 +10,11 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 public class RenderAssemblyTable implements BlockEntityRenderer<TileAssemblyTable> {
+	@Override
+	public net.minecraft.world.phys.AABB getRenderBoundingBox(TileAssemblyTable blockEntity) {
+		return new net.minecraft.world.phys.AABB(blockEntity.getBlockPos()).inflate(256);
+	}
+
 
 	@Override
 	public void render(TileAssemblyTable te, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {

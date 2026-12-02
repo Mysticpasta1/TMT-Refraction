@@ -1,16 +1,21 @@
 package com.teamwizardry.refraction.common.network;
 
-import com.teamwizardry.refraction.client.render.LaserRenderer;
+import com.teamwizardry.refraction.api.Constants;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.awt.*;
-import java.util.function.Supplier;
+import java.awt.Color;
 
-public record PacketLaserFX(Vec3 start, Vec3 end, Color color) {
+public record PacketLaserFX(Vec3 start, Vec3 end, Color color) implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<PacketLaserFX> TYPE =
+            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "laser_fx"));
+
+    public static final StreamCodec<FriendlyByteBuf, PacketLaserFX> STREAM_CODEC = StreamCodec.of(
+            (buf, msg) -> encode(msg, buf), PacketLaserFX::decode);
 
     public static void encode(PacketLaserFX msg, FriendlyByteBuf buf) {
         buf.writeDouble(msg.start.x);
@@ -29,12 +34,12 @@ public record PacketLaserFX(Vec3 start, Vec3 end, Color color) {
         return new PacketLaserFX(start, end, color);
     }
 
-    public static void handle(PacketLaserFX msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (FMLEnvironment.dist == Dist.CLIENT) {
-                LaserRenderer.add(msg.start, msg.end, msg.color);
-            }
-        });
-        ctx.get().setPacketHandled(true);
+    public static void handle(PacketLaserFX msg, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> ClientPacketHandler.laserFx(msg.start, msg.end, msg.color));
+    }
+
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

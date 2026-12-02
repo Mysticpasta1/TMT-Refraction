@@ -1,31 +1,29 @@
 package com.teamwizardry.refraction.common.network;
 
-import com.teamwizardry.refraction.client.render.LaserRenderer;
+import com.teamwizardry.refraction.api.Constants;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.function.Supplier;
+public class PacketLaserDisplayTick implements CustomPacketPayload {
 
-public class PacketLaserDisplayTick {
+    public static final CustomPacketPayload.Type<PacketLaserDisplayTick> TYPE =
+            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "laser_display_tick"));
+
+    public static final StreamCodec<FriendlyByteBuf, PacketLaserDisplayTick> STREAM_CODEC = StreamCodec.of(
+            (buf, msg) -> {
+            }, (buf) -> new PacketLaserDisplayTick());
 
     public PacketLaserDisplayTick() {
     }
 
-    public static void encode(PacketLaserDisplayTick msg, FriendlyByteBuf buf) {
+    public static void handle(PacketLaserDisplayTick msg, IPayloadContext ctx) {
+        ctx.enqueueWork(ClientPacketHandler::laserDisplayTick);
     }
 
-    public static PacketLaserDisplayTick decode(FriendlyByteBuf buf) {
-        return new PacketLaserDisplayTick();
-    }
-
-    public static void handle(PacketLaserDisplayTick msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (FMLEnvironment.dist == Dist.CLIENT) {
-                LaserRenderer.INSTANCE.update();
-            }
-        });
-        ctx.get().setPacketHandled(true);
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

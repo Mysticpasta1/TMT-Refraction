@@ -1,14 +1,14 @@
 package com.teamwizardry.refraction.common.caps;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.EnergyStorage;
 
 /**
  * @author WireSegal
  *
  * <p>1.20.1 port: the Tesla mod (net.darkhax.tesla) is dead, so all {@code ITesla*} interfaces and
  * the {@code @Optional}/{@code @CapabilityInject} machinery are removed. This is now a plain Forge
- * Energy {@link EnergyStorage} exposed through {@link net.minecraftforge.common.capabilities.ForgeCapabilities#ENERGY}
+ * Energy {@link EnergyStorage} exposed through {@link net.neoforged.neoforge.capabilities.Capabilities#ENERGY}
  * by the owning block-entity. {@code NBTTagCompound}->{@link CompoundTag} ({@code setInteger}->{@code putInt},
  * {@code getInteger}->{@code getInt}).</p>
  */

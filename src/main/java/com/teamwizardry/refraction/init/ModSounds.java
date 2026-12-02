@@ -2,10 +2,10 @@ package com.teamwizardry.refraction.init;
 
 import com.teamwizardry.refraction.api.Constants;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,12 +21,12 @@ import java.util.List;
 public final class ModSounds {
 
 	public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
-			DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, Constants.MOD_ID);
+			DeferredRegister.create(Registries.SOUND_EVENT, Constants.MOD_ID);
 
-	public static final RegistryObject<SoundEvent> CRACKLE = register("crackle");
+	public static final DeferredHolder<SoundEvent, SoundEvent> CRACKLE = register("crackle");
 
-	private static final List<RegistryObject<SoundEvent>> LIGHT_BRIDGE_OBJS = new ArrayList<>();
-	private static final List<RegistryObject<SoundEvent>> ELECTRICAL_HUM_OBJS = new ArrayList<>();
+	private static final List<DeferredHolder<SoundEvent, SoundEvent>> LIGHT_BRIDGE_OBJS = new ArrayList<>();
+	private static final List<DeferredHolder<SoundEvent, SoundEvent>> ELECTRICAL_HUM_OBJS = new ArrayList<>();
 
 	public static final ArrayList<SoundEvent> light_bridges = new ArrayList<>();
 	public static final ArrayList<SoundEvent> electrical_hums = new ArrayList<>();
@@ -43,8 +43,8 @@ public final class ModSounds {
 		ELECTRICAL_HUM_OBJS.forEach(o -> electrical_hums.add(o.get()));
 	}
 
-	private static RegistryObject<SoundEvent> register(String name) {
-		return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(Constants.MOD_ID, name)));
+	private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
+		return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
 	}
 
 	private ModSounds() {

@@ -1,5 +1,6 @@
 package com.teamwizardry.refraction.common.item;
 
+import com.teamwizardry.refraction.api.ItemData;
 import com.teamwizardry.refraction.api.ColorUtils;
 import com.teamwizardry.refraction.api.RefractionTooltips;
 import com.teamwizardry.refraction.common.entity.EntityGrenade;
@@ -41,24 +42,24 @@ public class ItemGrenade extends Item {
 
 	@Override
 	public void releaseUsing(@Nonnull ItemStack stack, @Nonnull Level world, @Nonnull LivingEntity entityLiving, int timeLeft) {
-		if (!stack.getOrCreateTag().contains("color")) return;
+		if (!ItemData.contains(stack, "color")) return;
 		if (!(entityLiving instanceof Player entityplayer)) return;
 
 		boolean shouldRemoveStack = entityplayer.getAbilities().instabuild
-				|| EnchantmentHelper.getItemEnchantmentLevel(Enchantments.INFINITY_ARROWS, stack) > 0;
+				|| EnchantmentHelper.getItemEnchantmentLevel(world.registryAccess().holderOrThrow(Enchantments.INFINITY), stack) > 0;
 
-		int i = this.getUseDuration(stack) - timeLeft;
+		int i = this.getUseDuration(stack, entityLiving) - timeLeft;
 		if (stack.isEmpty() && !shouldRemoveStack) return;
 
 		float f = BowItem.getPowerForTime(i);
 		if (f < 0.5F) return;
 
 		if (!world.isClientSide) {
-			Color color = new Color(stack.getOrCreateTag().getInt("color"), true);
+			Color color = new Color(ItemData.getInt(stack, "color", 0xFFFFFF), true);
 			EntityGrenade entityGrenade = new EntityGrenade(world, color, entityplayer);
 			entityGrenade.setPos(entityplayer.getX(), entityplayer.getY() + entityplayer.getEyeHeight(), entityplayer.getZ());
 			entityGrenade.shootFromRotation(entityplayer, entityplayer.getXRot(), entityplayer.getYRot(), 0.0F, f, 1.0F);
-			stack.hurtAndBreak(1, entityplayer, p -> p.broadcastBreakEvent(entityplayer.getUsedItemHand()));
+			stack.hurtAndBreak(1, entityplayer, entityplayer.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
 			world.addFreshEntity(entityGrenade);
 			entityGrenade.hurtMarked = true;
 		}
@@ -79,22 +80,22 @@ public class ItemGrenade extends Item {
 	@Nonnull
 	@Override
 	public UseAnim getUseAnimation(@Nonnull ItemStack stack) {
-		if (!stack.getOrCreateTag().contains("color")) return UseAnim.NONE;
+		if (!ItemData.contains(stack, "color")) return UseAnim.NONE;
 		return UseAnim.BOW;
 	}
 
 	@Override
-	public int getUseDuration(@Nonnull ItemStack stack) {
+	public int getUseDuration(@Nonnull ItemStack stack, @Nonnull LivingEntity entity) {
 		return 72000;
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.colorLine(stack, tooltip);
 	}
 
 	public Color getColor(ItemStack stack) {
-		Color c = new Color(stack.getOrCreateTag().contains("color") ? stack.getOrCreateTag().getInt("color") : 0xFFFFFF);
+		Color c = new Color(ItemData.getInt(stack, "color", 0xFFFFFF));
 		float[] comps = c.getRGBComponents(null);
 		c = new Color(
 				(float) Math.max(comps[0] - 0.12, 0),

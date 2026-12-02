@@ -1,37 +1,39 @@
 package com.teamwizardry.refraction.common.network;
 
-import net.minecraft.nbt.CompoundTag;
+import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.ItemData;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.awt.*;
-import java.util.function.Supplier;
+import java.awt.Color;
 
-public record PacketAmmoColorChange(int slot, Color color) {
+public record PacketAmmoColorChange(int slot, Color color) implements CustomPacketPayload {
 
-    public static void encode(PacketAmmoColorChange msg, FriendlyByteBuf buf) {
-        buf.writeInt(msg.slot);
-        buf.writeInt(msg.color.getRGB());
-    }
+    public static final CustomPacketPayload.Type<PacketAmmoColorChange> TYPE =
+            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "ammo_color_change"));
 
-    public static PacketAmmoColorChange decode(FriendlyByteBuf buf) {
-        int slot = buf.readInt();
-        Color color = new Color(buf.readInt(), true);
-        return new PacketAmmoColorChange(slot, color);
-    }
+    public static final StreamCodec<FriendlyByteBuf, PacketAmmoColorChange> STREAM_CODEC = StreamCodec.of(
+            (buf, msg) -> {
+                buf.writeInt(msg.slot);
+                buf.writeInt(msg.color.getRGB());
+            },
+            buf -> new PacketAmmoColorChange(buf.readInt(), new Color(buf.readInt(), true)));
 
-    public static void handle(PacketAmmoColorChange msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            var player = ctx.get().getSender();
+    public static void handle(PacketAmmoColorChange msg, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            var player = ctx.player();
             if (player != null) {
                 ItemStack stack = player.getInventory().getItem(msg.slot);
-                if (!stack.isEmpty()) {
-                    CompoundTag tag = stack.getOrCreateTag();
-                    tag.putInt("color", msg.color.getRGB());
-                }
+                if (!stack.isEmpty()) ItemData.putInt(stack, "color", msg.color.getRGB());
             }
         });
-        ctx.get().setPacketHandled(true);
+    }
+
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

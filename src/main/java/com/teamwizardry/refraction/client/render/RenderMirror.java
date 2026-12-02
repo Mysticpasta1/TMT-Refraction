@@ -14,6 +14,11 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class RenderMirror implements BlockEntityRenderer<TileMirror> {
+	@Override
+	public net.minecraft.world.phys.AABB getRenderBoundingBox(TileMirror blockEntity) {
+		return new net.minecraft.world.phys.AABB(blockEntity.getBlockPos()).inflate(256);
+	}
+
 
 	// Head pivot height, in blocks — matches the original 1.12 renderer (translate(0, 0.5, 0)).
 	private static final float HEAD_PIVOT_Y = 0.5f;
@@ -21,8 +26,8 @@ public class RenderMirror implements BlockEntityRenderer<TileMirror> {
 	@Override
 	public void render(TileMirror te, float partialTicks, PoseStack ps, MultiBufferSource buffer, int packedLight, int packedOverlay) {
 		Minecraft mc = Minecraft.getInstance();
-		BakedModel arms = mc.getModelManager().getModel(ModModelLoaders.MIRROR_ARMS);
-		BakedModel head = mc.getModelManager().getModel(ModModelLoaders.MIRROR_HEAD);
+		BakedModel arms = mc.getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(ModModelLoaders.MIRROR_ARMS));
+		BakedModel head = mc.getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(ModModelLoaders.MIRROR_HEAD));
 		ModelBlockRenderer renderer = mc.getBlockRenderer().getModelRenderer();
 		BlockState state = te.getBlockState();
 		VertexConsumer vc = buffer.getBuffer(Sheets.cutoutBlockSheet());

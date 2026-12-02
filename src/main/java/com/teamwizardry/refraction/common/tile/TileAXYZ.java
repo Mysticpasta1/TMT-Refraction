@@ -46,14 +46,14 @@ public class TileAXYZ extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag) {
-		super.saveAdditional(tag);
+	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(tag, registries);
 		if (partner != null) tag.putString("partner", partner.toString());
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag tag) {
-		super.load(tag);
+	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(tag, registries);
 		partner = tag.contains("partner") ? DimWithPos.fromString(tag.getString("partner")) : null;
 		registerIfBound();
 	}

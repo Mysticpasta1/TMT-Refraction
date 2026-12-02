@@ -1,14 +1,15 @@
 package com.teamwizardry.refraction.init.recipies;
 
+import com.teamwizardry.refraction.api.ItemData;
 import com.teamwizardry.refraction.init.ModItems;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
@@ -17,13 +18,13 @@ public class RecipeScrewDriver extends CustomRecipe {
 
 	public static final RecipeSerializer<RecipeScrewDriver> SERIALIZER = new SimpleCraftingRecipeSerializer<>(RecipeScrewDriver::new);
 
-	public RecipeScrewDriver(ResourceLocation id, CraftingBookCategory category) {
-		super(id, category);
+	public RecipeScrewDriver(CraftingBookCategory category) {
+		super(category);
 	}
 
 	@Override
-	public boolean matches(CraftingContainer inv, Level worldIn) {
-		for (int i = 0; i < inv.getContainerSize(); i++) {
+	public boolean matches(CraftingInput inv, Level worldIn) {
+		for (int i = 0; i < inv.size(); i++) {
 			ItemStack stack = inv.getItem(i);
 			if (!stack.isEmpty() && stack.getItem() == ModItems.SCREW_DRIVER.get()) {
 				return true;
@@ -33,9 +34,9 @@ public class RecipeScrewDriver extends CustomRecipe {
 	}
 
 	@Override
-	public ItemStack assemble(CraftingContainer inv, net.minecraft.core.RegistryAccess access) {
+	public ItemStack assemble(CraftingInput inv, HolderLookup.Provider registries) {
 		ItemStack baseItem = null;
-		for (int i = 0; i < inv.getContainerSize(); i++) {
+		for (int i = 0; i < inv.size(); i++) {
 			ItemStack stack = inv.getItem(i);
 			if (!stack.isEmpty() && stack.getItem() == ModItems.SCREW_DRIVER.get()) {
 				baseItem = stack;
@@ -45,8 +46,7 @@ public class RecipeScrewDriver extends CustomRecipe {
 		if (baseItem == null) return ItemStack.EMPTY;
 
 		ItemStack copy = baseItem.copy();
-		CompoundTag tag = copy.getOrCreateTag();
-		tag.putBoolean("invertX", !tag.getBoolean("invertX"));
+		ItemData.putBoolean(copy, "invertX", !ItemData.getBoolean(copy, "invertX"));
 		return copy;
 	}
 
@@ -55,15 +55,10 @@ public class RecipeScrewDriver extends CustomRecipe {
 		return true;
 	}
 
-	@Override
-	public ItemStack getResultItem(net.minecraft.core.RegistryAccess access) {
-		return ItemStack.EMPTY;
-	}
-
 	@NotNull
 	@Override
-	public NonNullList<ItemStack> getRemainingItems(CraftingContainer inv) {
-		NonNullList<ItemStack> remaining = NonNullList.withSize(inv.getContainerSize(), ItemStack.EMPTY);
+	public NonNullList<ItemStack> getRemainingItems(CraftingInput inv) {
+		NonNullList<ItemStack> remaining = NonNullList.withSize(inv.size(), ItemStack.EMPTY);
 		for (int i = 0; i < remaining.size(); i++) {
 			ItemStack item = inv.getItem(i);
 			if (item.hasCraftingRemainingItem()) {
@@ -76,5 +71,10 @@ public class RecipeScrewDriver extends CustomRecipe {
 	@Override
 	public RecipeSerializer<?> getSerializer() {
 		return SERIALIZER;
+	}
+
+	@Override
+	public RecipeType<?> getType() {
+		return RecipeType.CRAFTING;
 	}
 }

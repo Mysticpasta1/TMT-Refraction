@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p>1.20.1 mapping: {@code World} -> {@link Level}, {@code EnumFacing} -> {@link Direction},
  * {@code MathHelper} -> {@link Mth}, {@code world.isRemote} -> {@code level.isClientSide}. The
- * LibrarianLib {@code ItemNBTHelper} is replaced by {@link ItemStack#getOrCreateTag()}.</p>
+ * LibrarianLib {@code ItemNBTHelper} is replaced by {@link ItemData}.</p>
  */
 public interface IPrecision {
 
@@ -55,9 +55,7 @@ public interface IPrecision {
 		}
 
 		public static int getRotationIndex(ItemStack stack) {
-			int i = stack.getOrCreateTag().contains(MODE_TAG)
-					? stack.getOrCreateTag().getInt(MODE_TAG)
-					: DEFAULT_MULTIPLIER;
+			int i = ItemData.getInt(stack, MODE_TAG, DEFAULT_MULTIPLIER);
 			return Mth.clamp(i, 0, multipliers.length - 1);
 		}
 	}

@@ -2,24 +2,23 @@ package com.teamwizardry.refraction.api.beam;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.Cancelable;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import javax.annotation.Nonnull;
 
 /**
  * Fired whenever a beam hits an entity, from {@link Beam#spawn()}.
  * <br>
- * {@link Cancelable}: cancelling lets the beam pass through the entity. No result.
+ * Cancelling lets the beam pass through the entity. No result.
  * <br>
- * Fired on the {@link MinecraftForge#EVENT_BUS}.
+ * Fired on the {@link net.neoforged.neoforge.common.NeoForge#EVENT_BUS}.
  *
- * <p>1.20.1: event classes now live in {@code net.minecraftforge.eventbus.api}; {@code World}->{@link Level},
+ * <p>NeoForge 1.21: cancelling is expressed with {@link ICancellableEvent}; {@code World}->{@link Level},
  * {@code net.minecraft.entity.Entity}->{@link Entity}.</p>
  */
-@Cancelable
-public class BeamHitEntityEvent extends Event {
+public class BeamHitEntityEvent extends Event implements ICancellableEvent {
 	@Nonnull
 	private final Level world;
 	@Nonnull

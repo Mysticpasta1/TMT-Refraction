@@ -8,6 +8,7 @@ import com.teamwizardry.refraction.common.effect.EffectAesthetic;
 import com.teamwizardry.refraction.common.tile.TileProjector;
 import com.teamwizardry.refraction.init.ModBlockEntities;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
+import java.util.List;
 import javax.annotation.Nullable;
 
 /**
@@ -73,7 +75,7 @@ public class BlockProjector extends Block implements EntityBlock, ILightSink {
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull java.util.List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
 

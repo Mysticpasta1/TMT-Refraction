@@ -1,0 +1,53 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "c:storage_blocks/iron"
+    },
+    {
+      "tag": "c:dusts/redstone"
+    },
+    {
+      "tag": "c:dusts/redstone"
+    },
+    {
+      "tag": "c:gems/diamond"
+    }
+  ],
+  "result": {
+    "id": "refraction:builder"
+  },
+  "min_color": [
+    0,
+    255,
+    0,
+    64
+  ],
+  "max_color": [
+    0,
+    255,
+    0,
+    192
+  ]
+}

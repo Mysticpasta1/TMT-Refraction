@@ -1,71 +1,70 @@
 package com.teamwizardry.refraction.common.core;
 
 import com.teamwizardry.refraction.api.ConfigValues;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
-@Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = com.teamwizardry.refraction.api.Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
 public final class RefractionConfig {
 
     private RefractionConfig() {}
 
-    public static final ForgeConfigSpec COMMON;
+    public static final ModConfigSpec COMMON;
 
     // Beam
-    public static final ForgeConfigSpec.IntValue BEAM_RANGE;
-    public static final ForgeConfigSpec.IntValue DISTANCE_LOSS;
-    public static final ForgeConfigSpec.IntValue BEAM_BOUNCE_LIMIT;
-    public static final ForgeConfigSpec.IntValue BEAM_PARTICLE_LIFE;
-    public static final ForgeConfigSpec.IntValue BEAM_EFFECT_TRIGGER_CHANCE;
-    public static final ForgeConfigSpec.BooleanValue ADDITIVE_BLENDING;
-    public static final ForgeConfigSpec.BooleanValue USE_FLAT_BEAM_TEXTURE;
+    public static final ModConfigSpec.IntValue BEAM_RANGE;
+    public static final ModConfigSpec.IntValue DISTANCE_LOSS;
+    public static final ModConfigSpec.IntValue BEAM_BOUNCE_LIMIT;
+    public static final ModConfigSpec.IntValue BEAM_PARTICLE_LIFE;
+    public static final ModConfigSpec.IntValue BEAM_EFFECT_TRIGGER_CHANCE;
+    public static final ModConfigSpec.BooleanValue ADDITIVE_BLENDING;
+    public static final ModConfigSpec.BooleanValue USE_FLAT_BEAM_TEXTURE;
 
     // Source strengths
-    public static final ForgeConfigSpec.IntValue SOLAR_ALPHA;
-    public static final ForgeConfigSpec.IntValue GLOWSTONE_ALPHA;
-    public static final ForgeConfigSpec.IntValue ELECTRIC_ALPHA;
-    public static final ForgeConfigSpec.IntValue GLOWSTONE_FUEL_EXPIRE_DELAY;
+    public static final ModConfigSpec.IntValue SOLAR_ALPHA;
+    public static final ModConfigSpec.IntValue GLOWSTONE_ALPHA;
+    public static final ModConfigSpec.IntValue ELECTRIC_ALPHA;
+    public static final ModConfigSpec.IntValue GLOWSTONE_FUEL_EXPIRE_DELAY;
 
     // Energy
-    public static final ForgeConfigSpec.IntValue MAX_TESLA;
-    public static final ForgeConfigSpec.IntValue TESLA_PER_TICK;
+    public static final ModConfigSpec.IntValue MAX_TESLA;
+    public static final ModConfigSpec.IntValue TESLA_PER_TICK;
 
     // Beam harm
-    public static final ForgeConfigSpec.BooleanValue ALL_BEAM_HARM_PLAYERS;
-    public static final ForgeConfigSpec.BooleanValue ALL_BEAM_HARM_NON_PLAYERS;
+    public static final ModConfigSpec.BooleanValue ALL_BEAM_HARM_PLAYERS;
+    public static final ModConfigSpec.BooleanValue ALL_BEAM_HARM_NON_PLAYERS;
 
     // Armor reflection
-    public static final ForgeConfigSpec.DoubleValue PLAYER_BEAM_REFLECT_STRENGTH_DIVSION;
+    public static final ModConfigSpec.DoubleValue PLAYER_BEAM_REFLECT_STRENGTH_DIVSION;
 
     // Misc
-    public static final ForgeConfigSpec.BooleanValue DISABLE_PHOTON_CANNON;
+    public static final ModConfigSpec.BooleanValue DISABLE_PHOTON_CANNON;
 
     // Optics
-    public static final ForgeConfigSpec.DoubleValue AIR_IOR;
-    public static final ForgeConfigSpec.DoubleValue GLASS_IOR;
-    public static final ForgeConfigSpec.DoubleValue RED_IOR;
-    public static final ForgeConfigSpec.DoubleValue GREEN_IOR;
-    public static final ForgeConfigSpec.DoubleValue BLUE_IOR;
+    public static final ModConfigSpec.DoubleValue AIR_IOR;
+    public static final ModConfigSpec.DoubleValue GLASS_IOR;
+    public static final ModConfigSpec.DoubleValue RED_IOR;
+    public static final ModConfigSpec.DoubleValue GREEN_IOR;
+    public static final ModConfigSpec.DoubleValue BLUE_IOR;
 
     // Fail chances
-    public static final ForgeConfigSpec.IntValue EXTRA_FAIL_CHANCE_GREEN;
-    public static final ForgeConfigSpec.IntValue EXTRA_FAIL_CHANCE_YELLOW;
-    public static final ForgeConfigSpec.IntValue EXTRA_FAIL_CHANCE_RED;
-    public static final ForgeConfigSpec.IntValue EXTRA_FAIL_CHANCE_PINK;
-    public static final ForgeConfigSpec.IntValue EXTRA_FAIL_CHANCE_PURPLE;
-    public static final ForgeConfigSpec.IntValue EXTRA_FAIL_CHANCE_ITEM_SMELTING;
+    public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_GREEN;
+    public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_YELLOW;
+    public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_RED;
+    public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_PINK;
+    public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_PURPLE;
+    public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_ITEM_SMELTING;
 
     // Cross-mod integration
-    public static final ForgeConfigSpec.DoubleValue ENERGY_PER_POTENCY;
-    public static final ForgeConfigSpec.DoubleValue JOULES_PER_POTENCY;
-    public static final ForgeConfigSpec.DoubleValue MANA_PER_POTENCY;
-    public static final ForgeConfigSpec.IntValue TINKERS_MIN_TEMPERATURE;
-    public static final ForgeConfigSpec.IntValue TINKERS_MAX_TEMPERATURE;
+    public static final ModConfigSpec.DoubleValue ENERGY_PER_POTENCY;
+    public static final ModConfigSpec.DoubleValue JOULES_PER_POTENCY;
+    public static final ModConfigSpec.DoubleValue MANA_PER_POTENCY;
+    public static final ModConfigSpec.DoubleValue LUMEN_PER_POTENCY;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         builder.comment("Beam settings").push("beam");
         BEAM_RANGE = builder
@@ -106,7 +105,7 @@ public final class RefractionConfig {
                 .defineInRange("glowstone_fuel_expire_delay", 500, 1, 10000);
         builder.pop();
 
-        builder.comment("Energy (Forge Energy) settings").push("energy");
+        builder.comment("Energy (NeoForge Energy) settings").push("energy");
         MAX_TESLA = builder
                 .comment("Max energy stored in the electric laser.")
                 .defineInRange("max_tesla", 100000, 1, 10000000);
@@ -177,7 +176,7 @@ public final class RefractionConfig {
 
         builder.comment("Cross-mod integration. Each section only applies when the mod is installed.").push("integration");
         ENERGY_PER_POTENCY = builder
-                .comment("Forge Energy inserted per point of beam potency per tick.",
+                .comment("NeoForge Energy inserted per point of beam potency per tick.",
                         "Keep below tesla_per_tick / electric_alpha (50/64 by default) so an electric",
                         "laser cannot be wired into a loop that generates more energy than it burns.")
                 .defineInRange("energy_per_potency", 0.5, 0.0, 64.0);
@@ -188,12 +187,10 @@ public final class RefractionConfig {
                 .comment("Botania mana per point of beam potency per tick. 0.04 makes a full-strength",
                         "beam worth about 10 mana/tick, comparable to a few endoflames.")
                 .defineInRange("mana_per_potency", 0.04, 0.0, 16.0);
-        TINKERS_MIN_TEMPERATURE = builder
-                .comment("Tinkers' temperature a barely-lit red beam sustains. Solid fuel is 800.")
-                .defineInRange("tinkers_min_temperature", 800, 1, 10000);
-        TINKERS_MAX_TEMPERATURE = builder
-                .comment("Tinkers' temperature a full-strength red beam sustains. Blazing blood is 1500.")
-                .defineInRange("tinkers_max_temperature", 1500, 1, 10000);
+        LUMEN_PER_POTENCY = builder
+                .comment("Astral Sorcery lumen inserted into a lumen handler per point of beam potency.",
+                        "0.5 makes a full-strength beam worth about 127 lumen/tick.")
+                .defineInRange("lumen_per_potency", 0.5, 0.0, 64.0);
         builder.pop();
 
         COMMON = builder.build();
@@ -201,7 +198,7 @@ public final class RefractionConfig {
 
     @SubscribeEvent
     public static void onModConfigEvent(final ModConfigEvent event) {
-        ForgeConfigSpec spec = COMMON;
+        ModConfigSpec spec = COMMON;
         if (spec == null || !spec.isLoaded())
             return;
 
@@ -244,7 +241,6 @@ public final class RefractionConfig {
         ConfigValues.ENERGY_PER_POTENCY = ENERGY_PER_POTENCY.get();
         ConfigValues.JOULES_PER_POTENCY = JOULES_PER_POTENCY.get();
         ConfigValues.MANA_PER_POTENCY = MANA_PER_POTENCY.get();
-        ConfigValues.TINKERS_MIN_TEMPERATURE = TINKERS_MIN_TEMPERATURE.get();
-        ConfigValues.TINKERS_MAX_TEMPERATURE = TINKERS_MAX_TEMPERATURE.get();
+        ConfigValues.LUMEN_PER_POTENCY = LUMEN_PER_POTENCY.get();
     }
 }

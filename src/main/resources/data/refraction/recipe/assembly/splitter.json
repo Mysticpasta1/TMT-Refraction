@@ -1,0 +1,38 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    }
+  ],
+  "result": {
+    "id": "refraction:splitter"
+  },
+  "min_color": [
+    0,
+    255,
+    0,
+    16
+  ],
+  "max_color": [
+    0,
+    255,
+    0,
+    32
+  ]
+}

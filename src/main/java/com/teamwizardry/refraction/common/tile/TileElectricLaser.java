@@ -15,10 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -28,16 +25,13 @@ import java.util.UUID;
 /**
  * Created by Demoniaque
  *
- * <p>1.20.1 port: Tesla is gone; energy is exposed as a Forge Energy capability
- * ({@link ForgeCapabilities#ENERGY}) via a {@link LazyOptional} instead of the old
- * {@code hasCapability}/{@code getCapability} pair keyed on {@code CapabilityEnergy}. The tile still
- * implements {@link IEnergyStorage} (delegating to {@link DualEnergyStorage}) for convenience.</p>
+ * <p>1.20.1 port: Tesla is gone; energy is exposed as a NeoForge Energy capability by
+ * {@code ModCapabilities}. The tile still implements {@link IEnergyStorage} (delegating to
+ * {@link DualEnergyStorage}) for convenience.</p>
  */
 public class TileElectricLaser extends BlockEntity implements IEnergyStorage, IBeamOwner {
 
 	public DualEnergyStorage energy = new DualEnergyStorage(ConfigValues.MAX_TESLA, ConfigValues.TESLA_PER_TICK * 2, ConfigValues.TESLA_PER_TICK);
-	private final LazyOptional<IEnergyStorage> energyCap = LazyOptional.of(() -> energy);
-
 	@Nullable
 	private UUID beamOwner;
 
@@ -64,9 +58,9 @@ public class TileElectricLaser extends BlockEntity implements IEnergyStorage, IB
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag compound) {
-		super.load(compound);
-		energy.deserializeNBT(compound.getCompound("energy"));
+	public void loadAdditional(@Nonnull CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(compound, registries);
+		energy.deserializeNBT(registries, compound.getCompound("energy"));
 		beamOwner = IBeamOwner.load(compound);
 	}
 
@@ -83,23 +77,10 @@ public class TileElectricLaser extends BlockEntity implements IEnergyStorage, IB
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag compound) {
-		super.saveAdditional(compound);
-		compound.put("energy", energy.serializeNBT());
+	protected void saveAdditional(@Nonnull CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(compound, registries);
+		compound.put("energy", energy.serializeNBT(registries));
 		IBeamOwner.save(compound, beamOwner);
-	}
-
-	@Nonnull
-	@Override
-	public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction facing) {
-		if (capability == ForgeCapabilities.ENERGY) return energyCap.cast();
-		return super.getCapability(capability, facing);
-	}
-
-	@Override
-	public void invalidateCaps() {
-		super.invalidateCaps();
-		energyCap.invalidate();
 	}
 
 	@Override

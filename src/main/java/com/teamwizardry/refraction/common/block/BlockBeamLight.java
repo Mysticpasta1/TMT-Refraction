@@ -32,36 +32,12 @@ import javax.annotation.Nonnull;
 public class BlockBeamLight extends Block {
 
 	public static final IntegerProperty LEVEL = BlockStateProperties.LEVEL;
-	/**
-	 * Quantized beam colour. Vanilla lighting ignores it, but the Colorful Lighting mod reads it
-	 * through {@code assets/refraction/light/emitters.json} per-state entries, so red beams cast
-	 * red light when that mod is installed.
-	 */
+	/** Quantized beam colour, kept for future coloured-light engines; vanilla lighting ignores it. */
 	public static final net.minecraft.world.level.block.state.properties.EnumProperty<Tint> COLOR =
 			net.minecraft.world.level.block.state.properties.EnumProperty.create("color", Tint.class);
 
 	/** Cadence of the self-check tick; also the upper bound on how long an orphan can linger. */
 	public static final int CHECK_INTERVAL = 5;
-
-	/**
-	 * When Colorful Lighting is installed it provides ALL of the beam's light (per-state coloured
-	 * emitters with explicit brightness in {@code light/emitters.json}), so the block must emit no
-	 * vanilla light — otherwise white block-light washes out the colour. Without the mod, vanilla
-	 * light from LEVEL is the fallback. Lazy: resolved on first light query, after mod discovery.
-	 */
-	private static Boolean colorfulLightingLoaded;
-
-	/**
-	 * Whether the Colorful Lighting mod is present. Public because {@link BeamLightTracker} spaces its
-	 * emitters more sparsely when it is — Colorful Lighting propagates and blends coloured light between
-	 * sources, so the path needs far fewer light blocks than vanilla's per-block placement.
-	 */
-	public static boolean hasColorfulLighting() {
-		if (colorfulLightingLoaded == null)
-			colorfulLightingLoaded = net.minecraftforge.fml.ModList.get() != null
-					&& net.minecraftforge.fml.ModList.get().isLoaded("colorful_lighting");
-		return colorfulLightingLoaded;
-	}
 
 	public BlockBeamLight() {
 		super(BlockBehaviour.Properties.of()
@@ -70,7 +46,7 @@ public class BlockBeamLight extends Block {
 				.replaceable()
 				.noLootTable()
 				.randomTicks()
-				.lightLevel(state -> hasColorfulLighting() ? 0 : state.getValue(LEVEL)));
+				.lightLevel(state -> state.getValue(LEVEL)));
 		registerDefaultState(stateDefinition.any().setValue(LEVEL, 15).setValue(COLOR, Tint.WHITE));
 	}
 
@@ -107,7 +83,7 @@ public class BlockBeamLight extends Block {
 		}
 
 		/**
-		 * Must match the serialized name: the Colorful Lighting mod resolves per-state config keys
+		 * Keep the serialized names stable for existing worlds.
 		 * ("color=red") via {@code getValue(property).toString()}, so the default enum toString
 		 * ("RED") would silently never match and every beam light would fall back to white.
 		 */
@@ -178,7 +154,7 @@ public class BlockBeamLight extends Block {
 	 * Removes the light with {@link BeamLightTracker#LIGHT_FLAGS} rather than the default
 	 * {@code removeBlock}, which would run neighbour and shape updates on all six sides. This block has
 	 * no collision, shape or redstone behaviour, so those updates do nothing but cost — and under
-	 * Colorful Lighting a moving beam removes hundreds of these per second.
+	 * a moving beam removes hundreds of these per second.
 	 */
 	private static void expire(ServerLevel level, BlockPos pos) {
 		level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), BeamLightTracker.LIGHT_FLAGS);

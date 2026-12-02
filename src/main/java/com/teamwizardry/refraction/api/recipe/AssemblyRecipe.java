@@ -10,8 +10,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -77,7 +77,7 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 	/**
 	 * Resolves a 1.12 ore-dictionary style name to an item tag. CamelCase vanilla-material names
 	 * ({@code ingotIron}, {@code gemDiamond}, {@code dustRedstone}, {@code blockIron}, ...) map to the
-	 * standard {@code forge:} tags; anything else is treated as a mod tag under {@code refraction:}.
+	 * standard {@code c:} tags; anything else is treated as a mod tag under {@code refraction:}.
 	 */
 	public static TagKey<Item> tag(String name) {
 		String forge;
@@ -93,8 +93,8 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 			}
 		}
 		if (forge != null)
-			return ItemTags.create(new ResourceLocation("forge", forge));
-		return ItemTags.create(new ResourceLocation(com.teamwizardry.refraction.api.Constants.MOD_ID, name.toLowerCase(java.util.Locale.ROOT)));
+			return ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", forge));
+		return ItemTags.create(ResourceLocation.fromNamespaceAndPath(com.teamwizardry.refraction.api.Constants.MOD_ID, name.toLowerCase(java.util.Locale.ROOT)));
 	}
 
 	public List<Ingredient> getRecipe() {

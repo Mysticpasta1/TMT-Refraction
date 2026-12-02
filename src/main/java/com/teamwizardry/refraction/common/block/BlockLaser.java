@@ -15,6 +15,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
@@ -71,7 +72,7 @@ public class BlockLaser extends Block implements EntityBlock, IBeamImmune, ISoun
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
 
@@ -110,14 +111,14 @@ public class BlockLaser extends Block implements EntityBlock, IBeamImmune, ISoun
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public InteractionResult use(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
+	public net.minecraft.world.ItemInteractionResult useItemOn(@Nonnull ItemStack heldStack, @Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
 		ItemStack heldItem = playerIn.getItemInHand(hand);
 
 		if (!heldItem.isEmpty()) {
-			if (heldItem.getItem() != Items.GLOWSTONE_DUST) return InteractionResult.PASS;
+			if (heldItem.getItem() != Items.GLOWSTONE_DUST) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 
 			TileLaser laser = getTE(worldIn, pos);
-			if (laser == null) return InteractionResult.PASS;
+			if (laser == null) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 			if (!worldIn.isClientSide) {
 				ItemStack stack = heldItem.copy();
 				stack.setCount(1);
@@ -135,7 +136,7 @@ public class BlockLaser extends Block implements EntityBlock, IBeamImmune, ISoun
 				playerIn.displayClientMessage(net.minecraft.network.chat.Component.translatable(
 						"tooltip.refraction.glowstone", laser.inventory.getStackInSlot(0).getCount(), 64), true);
 		}
-		return InteractionResult.sidedSuccess(worldIn.isClientSide);
+		return net.minecraft.world.ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
 	}
 
 	@Nullable

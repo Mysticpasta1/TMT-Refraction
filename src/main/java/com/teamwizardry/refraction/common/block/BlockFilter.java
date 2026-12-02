@@ -2,6 +2,7 @@ package com.teamwizardry.refraction.common.block;
 
 import com.google.common.collect.Lists;
 import com.teamwizardry.refraction.api.IOpticConnectable;
+import com.teamwizardry.refraction.api.ItemData;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.EffectTracker;
 import com.teamwizardry.refraction.api.beam.ILightSink;
@@ -10,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -59,12 +61,15 @@ public class BlockFilter extends Block implements ILightSink, IOpticConnectable 
 		return SHAPE;
 	}
 
-	/** A filter item stack carrying the given colour (colour is stored as the meta/damage value). */
+	/** A filter item stack carrying the given colour in the {@code FilterColor} custom-data key. */
 	public static ItemStack stackFor(EnumFilterType type) {
 		ItemStack stack = new ItemStack(ModItems.FILTER.get());
-		stack.setDamageValue(type.ordinal());
+		ItemData.putInt(stack, FILTER_COLOR_TAG, type.ordinal());
 		return stack;
 	}
+
+	/** Custom-data key holding the filter's {@link EnumFilterType} ordinal. */
+	public static final String FILTER_COLOR_TAG = "FilterColor";
 
 	@Nonnull
 	@Override
@@ -74,7 +79,7 @@ public class BlockFilter extends Block implements ILightSink, IOpticConnectable 
 
 	@Nonnull
 	@Override
-	public ItemStack getCloneItemStack(@Nonnull BlockState state, HitResult target, @Nonnull BlockGetter level, @Nonnull BlockPos pos, Player player) {
+	public ItemStack getCloneItemStack(@Nonnull net.minecraft.world.level.LevelReader level, @Nonnull BlockPos pos, @Nonnull BlockState state) {
 		return stackFor(state.getValue(TYPE));
 	}
 
@@ -100,20 +105,29 @@ public class BlockFilter extends Block implements ILightSink, IOpticConnectable 
 	}
 
 	public enum EnumFilterType implements StringRepresentable {
-		// Order defines the meta/damage id used by the assembly recipes (applyMeta) — append only.
-		WHITE(0xFFFFFF), RED(0xFF0000), GREEN(0x00FF00), BLUE(0x0000FF),
-		CYAN(0x00FFFF), YELLOW(0xFFFF00), MAGENTA(0xFF00FF), PINK(0xFFAFAF),
-		ORANGE(0xFFA500), LIGHT_BLUE(0x00BFFF), LIME(0x80FF00), GRAY(0x808080),
-		LIGHT_GRAY(0xC0C0C0), PURPLE(0x8000FF), BROWN(0x8B4513), BLACK(0x000000);
+		// Order defines the FilterColor id used by the assembly recipes — append only.
+		// Each constant maps to the normal Minecraft dye of the same name, so one filter exists
+		// for every vanilla dye colour while old damage ids keep working.
+		WHITE(DyeColor.WHITE), RED(DyeColor.RED), GREEN(DyeColor.GREEN), BLUE(DyeColor.BLUE),
+		CYAN(DyeColor.CYAN), YELLOW(DyeColor.YELLOW), MAGENTA(DyeColor.MAGENTA), PINK(DyeColor.PINK),
+		ORANGE(DyeColor.ORANGE), LIGHT_BLUE(DyeColor.LIGHT_BLUE), LIME(DyeColor.LIME), GRAY(DyeColor.GRAY),
+		LIGHT_GRAY(DyeColor.LIGHT_GRAY), PURPLE(DyeColor.PURPLE), BROWN(DyeColor.BROWN), BLACK(DyeColor.BLACK);
 
+		private final DyeColor dyeColor;
 		public final int color;
 		public final float red, green, blue;
 
-		EnumFilterType(int color) {
-			this.color = color;
+		EnumFilterType(DyeColor dyeColor) {
+			this.dyeColor = dyeColor;
+			// Drop the opaque alpha byte; the renderer adds 0xFF where it needs it.
+			this.color = dyeColor.getTextureDiffuseColor() & 0xFFFFFF;
 			red = ((color & 0xFF0000) >> 16) / 255f;
 			green = ((color & 0xFF00) >> 8) / 255f;
 			blue = ((color & 0xFF)) / 255f;
+		}
+
+		public DyeColor getDyeColor() {
+			return dyeColor;
 		}
 
 		@Override
@@ -122,7 +136,7 @@ public class BlockFilter extends Block implements ILightSink, IOpticConnectable 
 			return name().toLowerCase();
 		}
 
-		/** Same as the serialized name — Colorful Lighting matches state keys via toString(). */
+		/** Keep the serialized name stable for existing worlds and recipe data. */
 		@Override
 		@Nonnull
 		public String toString() {

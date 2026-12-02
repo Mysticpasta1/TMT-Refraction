@@ -7,8 +7,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.util.INBTSerializable;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * Created by Demoniaque.
@@ -17,7 +16,7 @@ import net.minecraftforge.server.ServerLifecycleHooks;
  * string; {@code FMLCommonHandler...getWorld(int)} is replaced by
  * {@link ServerLifecycleHooks#getCurrentServer()} + {@link MinecraftServer#getLevel}.</p>
  */
-public class SpeakerNode implements INBTSerializable<CompoundTag> {
+public class SpeakerNode {
 
 	public Speaker speaker;
 	public BlockPos pos;
@@ -35,7 +34,6 @@ public class SpeakerNode implements INBTSerializable<CompoundTag> {
 	SpeakerNode() {
 	}
 
-	@Override
 	public CompoundTag serializeNBT() {
 		CompoundTag nbt = new CompoundTag();
 		nbt.put("speaker", speaker.serializeNBT());
@@ -47,13 +45,12 @@ public class SpeakerNode implements INBTSerializable<CompoundTag> {
 		return nbt;
 	}
 
-	@Override
 	public void deserializeNBT(CompoundTag nbt) {
 		speaker = new Speaker();
 		speaker.deserializeNBT(nbt.getCompound("speaker"));
 		pos = BlockPos.of(nbt.getLong("pos"));
 		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(nbt.getString("dim")));
+		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(nbt.getString("dim")));
 		world = server == null ? null : server.getLevel(dim);
 		queue = nbt.getInt("queue");
 		tick = nbt.getInt("tick");

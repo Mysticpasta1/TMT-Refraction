@@ -27,11 +27,6 @@ public class TileReflectionChamber extends MultipleBeamTile {
 		super(ModBlockEntities.REF_CHAMBER.get(), pos, state);
 	}
 
-	@Nonnull
-	@Override
-	public AABB getRenderBoundingBox() {
-		return new AABB(getBlockPos()).inflate(256);
-	}
 
 	@Override
 	public void serverTick() {

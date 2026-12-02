@@ -26,7 +26,7 @@ public class JEIRefractionPlugin implements IModPlugin {
 	@Nonnull
 	@Override
 	public ResourceLocation getPluginUid() {
-		return new ResourceLocation(Constants.MOD_ID, "jei_plugin");
+		return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "jei_plugin");
 	}
 
 	@Override
@@ -41,7 +41,7 @@ public class JEIRefractionPlugin implements IModPlugin {
 		java.util.List<AssemblyTableRecipe> recipes = new java.util.ArrayList<>();
 		net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
 		if (level != null)
-			recipes.addAll(level.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLY_TYPE.get()));
+			for (net.minecraft.world.item.crafting.RecipeHolder<AssemblyTableRecipe> holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLY_TYPE.get())) recipes.add(holder.value());
 		for (IAssemblyBehavior behavior : AssemblyBehaviors.getBehaviors().values())
 			if (behavior instanceof AssemblyTableRecipe recipe) recipes.add(recipe);
 		registration.addRecipes(ASSEMBLY_TYPE, recipes);

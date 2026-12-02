@@ -13,7 +13,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -24,7 +23,7 @@ import java.awt.Color;
  * <p>1.20.1 port: {@code DataParameter}->{@link EntityDataAccessor}/{@link SynchedEntityData};
  * {@code onUpdate}->{@link #tick}; {@code motionX/Y/Z}+{@code move}->{@link #setDeltaMovement}/
  * {@link #move}; {@code applyEntityCollision}->{@link #push}; {@code world.removeEntity}->
- * {@link #discard}; NBT read/write renamed; spawn packet via {@link NetworkHooks}.</p>
+ * {@link #discard}; NBT read/write renamed.</p>
  */
 public class EntityPlasma extends Entity {
 
@@ -102,7 +101,7 @@ public class EntityPlasma extends Entity {
 
 		if (entityIn instanceof LivingEntity living) {
 			Color color = new Color(getEntityData().get(DATA_COLOR), true);
-			entityIn.setSecondsOnFire(color.getAlpha() / 50);
+			entityIn.igniteForSeconds(color.getAlpha() / 50f);
 			living.knockback(color.getAlpha() / 200.0, 0.1, 0.1);
 		}
 		discard();
@@ -114,12 +113,12 @@ public class EntityPlasma extends Entity {
 	}
 
 	@Override
-	protected void defineSynchedData() {
-		this.getEntityData().define(DATA_COLOR, 0);
-		this.getEntityData().define(DATA_COLLIDED, false);
-		this.getEntityData().define(DATA_X, 0f);
-		this.getEntityData().define(DATA_Y, 0f);
-		this.getEntityData().define(DATA_Z, 0f);
+	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+		builder.define(DATA_COLOR, 0);
+		builder.define(DATA_COLLIDED, false);
+		builder.define(DATA_X, 0f);
+		builder.define(DATA_Y, 0f);
+		builder.define(DATA_Z, 0f);
 	}
 
 	@Override
@@ -138,9 +137,4 @@ public class EntityPlasma extends Entity {
 		compound.putDouble("look_z", getEntityData().get(DATA_Z));
 	}
 
-	@Nonnull
-	@Override
-	public Packet<ClientGamePacketListener> getAddEntityPacket() {
-		return NetworkHooks.getEntitySpawningPacket(this);
-	}
 }

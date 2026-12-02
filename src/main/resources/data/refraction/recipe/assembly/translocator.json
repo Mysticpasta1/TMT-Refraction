@@ -1,0 +1,39 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "c:ender_pearls"
+    },
+    {
+      "tag": "c:ingots/iron"
+    }
+  ],
+  "result": {
+    "count": 4,
+    "id": "refraction:translocator"
+  },
+  "min_color": [
+    255,
+    0,
+    96,
+    128
+  ],
+  "max_color": [
+    255,
+    0,
+    160,
+    255
+  ]
+}

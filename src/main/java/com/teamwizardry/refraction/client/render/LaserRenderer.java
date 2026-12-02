@@ -9,10 +9,10 @@ import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.client.core.RenderLaserUtil;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 import org.joml.Matrix4f;
 
 import java.awt.Color;
@@ -25,7 +25,7 @@ public class LaserRenderer {
 	protected Map<LaserRenderInfo, Integer> lasers = new ConcurrentHashMap<>();
 
 	private LaserRenderer() {
-		MinecraftForge.EVENT_BUS.register(this);
+		NeoForge.EVENT_BUS.register(this);
 	}
 
 	public static void add(Vec3 start, Vec3 end, Color color) {
@@ -73,14 +73,12 @@ public class LaserRenderer {
 			RenderSystem.defaultBlendFunc();
 		}
 
-		Tesselator tessellator = Tesselator.getInstance();
-		BufferBuilder bb = tessellator.getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
 		for (LaserRenderInfo info : lasers.keySet())
 			RenderLaserUtil.renderLaser(info.color, info.start, info.end, matrix, bb);
 
-		Tesselator.getInstance().end();
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
 
 		if (ConfigValues.ADDITIVE_BLENDING) {
 			RenderSystem.defaultBlendFunc();

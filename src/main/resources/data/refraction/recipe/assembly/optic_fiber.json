@@ -1,0 +1,45 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "c:gems/diamond"
+    },
+    {
+      "tag": "c:gems/diamond"
+    }
+  ],
+  "result": {
+    "count": 4,
+    "id": "refraction:optic_fiber"
+  },
+  "min_color": [
+    96,
+    0,
+    255,
+    64
+  ],
+  "max_color": [
+    160,
+    0,
+    255,
+    128
+  ]
+}

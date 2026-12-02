@@ -39,7 +39,7 @@ public class ItemLaserPen extends Item {
 	}
 
 	@Override
-	public int getUseDuration(@Nonnull ItemStack stack) {
+	public int getUseDuration(@Nonnull ItemStack stack, @Nonnull LivingEntity entity) {
 		return 1000;
 	}
 

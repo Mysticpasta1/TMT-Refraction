@@ -1,0 +1,47 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:laser_translocator"
+    },
+    {
+      "tag": "refraction:laser_translocator"
+    },
+    {
+      "tag": "refraction:laser_translocator"
+    },
+    {
+      "tag": "refraction:laser_translocator"
+    },
+    {
+      "tag": "refraction:laser_translocator"
+    },
+    {
+      "tag": "refraction:laser_translocator"
+    },
+    {
+      "item": "minecraft:chorus_flower"
+    },
+    {
+      "item": "minecraft:piston"
+    },
+    {
+      "item": "minecraft:piston"
+    }
+  ],
+  "result": {
+    "id": "refraction:axyz"
+  },
+  "min_color": [
+    96,
+    1,
+    255,
+    200
+  ],
+  "max_color": [
+    160,
+    64,
+    255,
+    255
+  ]
+}

@@ -4,9 +4,9 @@ package com.teamwizardry.refraction.api;
  * @author WireSegal
  *
  * <p>Ported off LibrarianLib's annotation-driven config. The values below are the former defaults;
- * to make them user-configurable again, bind them to a {@link net.minecraftforge.common.ForgeConfigSpec}
+ * to make them user-configurable again, bind them to a {@link net.neoforged.neoforge.common.ModConfigSpec}
  * in a {@code RefractionConfig} class registered via
- * {@code ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, spec)} and copy the parsed
+ * {@code modContainer.registerConfig(ModConfig.Type.COMMON, spec)} and copy the parsed
  * values into these fields on {@code ModConfigEvent}.</p>
  */
 public final class ConfigValues {
@@ -64,7 +64,7 @@ public final class ConfigValues {
 	public static int EXTRA_FAIL_CHANCE_ITEM_SMELTING = 100;
 
 	/**
-	 * Forge Energy inserted per point of beam potency per tick.
+	 * NeoForge Energy inserted per point of beam potency per tick.
 	 *
 	 * <p>Must stay below {@code TESLA_PER_TICK / ELECTRIC_ALPHA} (by default {@code 50/64 ≈ 0.78}) or
 	 * an electric laser aimed into an energy acceptor that feeds it back produces more energy than it
@@ -75,10 +75,8 @@ public final class ConfigValues {
 	public static double JOULES_PER_POTENCY = 0.2;
 	/** Botania mana per point of beam potency per tick. */
 	public static double MANA_PER_POTENCY = 0.04;
-	/** Lowest Tinkers' temperature a red beam can sustain (Tinkers' solid fuel is 800). */
-	public static int TINKERS_MIN_TEMPERATURE = 800;
-	/** Highest Tinkers' temperature a red beam can sustain (Tinkers' blazing blood is 1500). */
-	public static int TINKERS_MAX_TEMPERATURE = 1500;
+	/** Astral Sorcery lumen inserted per point of beam potency. */
+	public static double LUMEN_PER_POTENCY = 0.5;
 
 	private ConfigValues() {
 	}

@@ -22,7 +22,7 @@ public final class StarRenderHelper {
 		if (ticks >= 100)
 			ticks = 200 - ticks - 1;
 
-		float f1 = (ticks + Minecraft.getInstance().getFrameTime()) / 200F;
+		float f1 = (ticks + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) / 200F;
 		float f2 = 0F;
 		if (f1 > 0.7F)
 			f2 = (f1 - 0.7F) / 0.2F;
@@ -42,19 +42,18 @@ public final class StarRenderHelper {
 		Matrix4f matrix = poseStack.last().pose();
 
 		for (int i = 0; i < (f1 + f1 * f1) / 2F * 90F + 30F; i++) {
-			BufferBuilder buffer = tessellator.getBuilder();
-			buffer.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+			BufferBuilder buffer = tessellator.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
 			float f3 = random.nextFloat() * 20F + 5F + f2 * 10F;
 			float f4 = random.nextFloat() * 2F + 1F + f2 * 2F;
 			float r = ((color & 0xFF0000) >> 16) / 255F;
 			float g = ((color & 0xFF00) >> 8) / 255F;
 			float b = (color & 0xFF) / 255F;
-			buffer.vertex(matrix, 0, 0, 0).color(r, g, b, 1F - f2).endVertex();
-			buffer.vertex(matrix, (float)(-0.866D * f4), f3, (float)(-0.5F * f4)).color(0, 0, 0, 0).endVertex();
-			buffer.vertex(matrix, (float)(0.866D * f4), f3, (float)(-0.5F * f4)).color(0, 0, 0, 0).endVertex();
-			buffer.vertex(matrix, 0, f3, (float)(1F * f4)).color(0, 0, 0, 0).endVertex();
-			buffer.vertex(matrix, (float)(-0.866D * f4), f3, (float)(-0.5F * f4)).color(0, 0, 0, 0).endVertex();
-			tessellator.end();
+			buffer.addVertex(matrix, 0, 0, 0).setColor(r, g, b, 1F - f2);
+			buffer.addVertex(matrix, (float)(-0.866D * f4), f3, (float)(-0.5F * f4)).setColor(0, 0, 0, 0);
+			buffer.addVertex(matrix, (float)(0.866D * f4), f3, (float)(-0.5F * f4)).setColor(0, 0, 0, 0);
+			buffer.addVertex(matrix, 0, f3, (float)(1F * f4)).setColor(0, 0, 0, 0);
+			buffer.addVertex(matrix, (float)(-0.866D * f4), f3, (float)(-0.5F * f4)).setColor(0, 0, 0, 0);
+			com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
 		}
 
 		poseStack.popPose();

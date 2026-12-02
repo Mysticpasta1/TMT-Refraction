@@ -7,15 +7,14 @@ import com.teamwizardry.refraction.api.PosUtils;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.beam.BeamHitEvent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
@@ -40,7 +39,7 @@ public final class IntegrationEvents {
 	 *
 	 * <p>The first absorber to claim a block wins and the rest are skipped, so a block that speaks two
 	 * energy languages is not paid twice. Mekanism machines, for instance, expose both a laser receptor
-	 * and a Forge Energy acceptor backed by the same internal buffer.</p>
+	 * and a NeoForge Energy acceptor backed by the same internal buffer.</p>
 	 *
 	 * <p>Handlers only apply side effects; none of them alter the {@link BeamHitEvent} result, so the
 	 * beam terminates at the block the way it normally would.</p>
@@ -48,19 +47,6 @@ public final class IntegrationEvents {
 	@FunctionalInterface
 	public interface BeamAbsorber {
 		boolean absorb(Level level, BlockPos pos, BlockEntity be, Beam beam, int potency);
-	}
-
-	/**
-	 * Melts one item off an item entity held in a beam, returning true when it did.
-	 *
-	 * <p>Item entities never reach {@link #onBeamHit}; they are swept up by
-	 * {@link com.teamwizardry.refraction.api.beam.EffectTracker} and handed to
-	 * {@link com.teamwizardry.refraction.common.effect.EffectBurn#runEntity}, which is where this hook is
-	 * called from.</p>
-	 */
-	@FunctionalInterface
-	public interface ItemMelter {
-		boolean melt(Level level, ItemEntity entity, int potency);
 	}
 
 	/**
@@ -75,9 +61,6 @@ public final class IntegrationEvents {
 	private static final List<BeamAbsorber> ABSORBERS = new ArrayList<>();
 
 	@Nullable
-	private static ItemMelter itemMelter = null;
-
-	@Nullable
 	private static BeamRangeLimiter rangeLimiter = null;
 
 	private IntegrationEvents() {
@@ -87,38 +70,29 @@ public final class IntegrationEvents {
 	public static void init() {
 		List<String> active = new ArrayList<>();
 
-		// Order matters: the mod-specific absorbers get first refusal, and chargeForgeEnergy is the
-		// fallback for everything that only speaks Forge Energy.
+		// Order matters: the mod-specific absorbers get first refusal, and chargeNeoForgeEnergy is the
+		// fallback for everything that only speaks NeoForge Energy.
 		if (ModList.get().isLoaded("mekanism")) {
 			ABSORBERS.add(MekanismIntegration.beamAbsorber());
-			MekanismIntegration.registerLaserReceptors();
 			active.add("mekanism");
 		}
 		if (ModList.get().isLoaded("botania")) {
 			ABSORBERS.add(BotaniaIntegration.beamAbsorber());
 			active.add("botania");
 		}
-		if (ModList.get().isLoaded("tconstruct")) {
-			itemMelter = TinkersIntegration::melt;
-			active.add("tconstruct");
+		if (ModList.get().isLoaded("astralsorcery")) {
+			ABSORBERS.add(AstralIntegration.beamAbsorber());
+			active.add("astralsorcery");
 		}
 		if (ModList.get().isLoaded("ftbchunks")) {
 			rangeLimiter = FTBChunksIntegration.rangeLimiter();
 			active.add("ftbchunks");
 		}
 
-		ABSORBERS.add(IntegrationEvents::chargeForgeEnergy);
+		ABSORBERS.add(IntegrationEvents::chargeNeoForgeEnergy);
 
-		MinecraftForge.EVENT_BUS.register(IntegrationEvents.class);
-		LOGGER.info("Refraction integrations active: {}", active.isEmpty() ? "none (Forge Energy only)" : String.join(", ", active));
-	}
-
-	/**
-	 * Offers {@code entity} to whichever mod can melt it. False when nothing can, leaving the caller to
-	 * smelt it the vanilla way.
-	 */
-	public static boolean tryMeltItem(Level level, ItemEntity entity, int potency) {
-		return itemMelter != null && itemMelter.melt(level, entity, potency);
+		NeoForge.EVENT_BUS.register(IntegrationEvents.class);
+		LOGGER.info("Refraction integrations active: {}", active.isEmpty() ? "none (NeoForge Energy only)" : String.join(", ", active));
 	}
 
 	/**
@@ -158,21 +132,20 @@ public final class IntegrationEvents {
 	}
 
 	/**
-	 * Charges any Forge Energy acceptor, which covers Mekanism's machines along with most other tech
+	 * Charges any NeoForge Energy acceptor, which covers Mekanism's machines along with most other tech
 	 * mods. Refraction's own block entities are skipped: the electric laser accepts energy, and
 	 * letting a beam charge one would turn two lasers pointed at each other into a generator.
 	 */
-	private static boolean chargeForgeEnergy(Level level, BlockPos pos, BlockEntity be, Beam beam, int potency) {
-		ResourceLocation id = ForgeRegistries.BLOCK_ENTITY_TYPES.getKey(be.getType());
+	private static boolean chargeNeoForgeEnergy(Level level, BlockPos pos, BlockEntity be, Beam beam, int potency) {
+		ResourceLocation id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType());
 		if (id != null && Constants.MOD_ID.equals(id.getNamespace())) return false;
 
 		int energy = (int) (potency * ConfigValues.ENERGY_PER_POTENCY);
 		if (energy <= 0) return false;
 
-		return be.getCapability(ForgeCapabilities.ENERGY, hitFace(beam)).map(storage -> {
-			if (!storage.canReceive()) return false;
-			return storage.receiveEnergy(energy, false) > 0;
-		}).orElse(false);
+		net.neoforged.neoforge.energy.IEnergyStorage storage = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, hitFace(beam));
+		if (storage == null || !storage.canReceive()) return false;
+		return storage.receiveEnergy(energy, false) > 0;
 	}
 
 	/** The face the beam struck, or null when it did not land on a block face. */

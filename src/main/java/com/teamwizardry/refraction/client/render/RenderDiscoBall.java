@@ -18,6 +18,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.awt.*;
 
 public class RenderDiscoBall implements BlockEntityRenderer<TileDiscoBall> {
+	@Override
+	public net.minecraft.world.phys.AABB getRenderBoundingBox(TileDiscoBall blockEntity) {
+		return new net.minecraft.world.phys.AABB(blockEntity.getBlockPos()).inflate(256);
+	}
+
 
 	@Override
 	public void render(TileDiscoBall te, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
@@ -27,7 +32,7 @@ public class RenderDiscoBall implements BlockEntityRenderer<TileDiscoBall> {
 		boolean powered = level.getBestNeighborSignal(te.getBlockPos()) > 0 || level.hasNeighborSignal(te.getBlockPos());
 
 		Minecraft mc = Minecraft.getInstance();
-		BakedModel model = mc.getModelManager().getModel(ModModelLoaders.DISCO_BALL);
+		BakedModel model = mc.getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(ModModelLoaders.DISCO_BALL));
 		ModelBlockRenderer renderer = mc.getBlockRenderer().getModelRenderer();
 		BlockState state = te.getBlockState();
 		VertexConsumer vc = buffer.getBuffer(Sheets.cutoutBlockSheet());

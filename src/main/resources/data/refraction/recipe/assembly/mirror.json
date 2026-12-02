@@ -1,0 +1,38 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "item": "minecraft:glass_pane"
+    },
+    {
+      "item": "minecraft:glass_pane"
+    },
+    {
+      "item": "minecraft:glass_pane"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    }
+  ],
+  "result": {
+    "id": "refraction:mirror"
+  },
+  "min_color": [
+    255,
+    255,
+    255,
+    16
+  ],
+  "max_color": [
+    255,
+    255,
+    255,
+    64
+  ]
+}

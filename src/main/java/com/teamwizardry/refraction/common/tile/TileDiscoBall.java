@@ -101,11 +101,6 @@ public class TileDiscoBall extends MultipleBeamTile {
 		return count;
 	}
 
-	@Nonnull
-	@Override
-	public AABB getRenderBoundingBox() {
-		return new AABB(getBlockPos()).inflate(256);
-	}
 
 	@Override
 	public void serverTick() {

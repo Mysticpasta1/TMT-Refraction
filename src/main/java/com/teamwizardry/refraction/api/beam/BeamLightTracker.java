@@ -7,9 +7,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -30,32 +30,23 @@ public class BeamLightTracker {
 
 	/**
 	 * Vanilla lighting does not propagate colour, so every block along the beam gets its own marker to
-	 * keep the light hugging the beam. Colorful Lighting <em>does</em> propagate and blend colour between
-	 * sources, so under it the path is lit with far fewer markers — see {@link #spacing()}. Fewer markers
-	 * means proportionally fewer coloured-light flood-fills as a beam sweeps, which is the whole cost.
+	 * keep the light hugging the beam.
 	 */
 	private static final int VANILLA_SPACING = 1;
-	/**
-	 * Under Colorful Lighting a level-N source lights ~N blocks out, and beam levels never drop below 4
-	 * ({@link BlockBeamLight}), so markers 3 apart still overlap and leave no gaps — at a third of the
-	 * block churn.
-	 */
-	private static final int COLORED_SPACING = 3;
 	private static final int TTL = 5;
 
 	/**
 	 * Beam lights carry no collision, shape or redstone behaviour, so placing and removing them needs
 	 * neither neighbour updates nor shape updates — only a client sync. Dropping those flags removes six
 	 * neighbour notifications (and their {@code updateShape} calls) per block touched, which for a
-	 * sweeping beam under Colorful Lighting is the difference between a stutter and none. Lighting still
-	 * updates: the light engine reacts to the emission change through the chunk, independent of these
-	 * flags.
+	 * sweeping beam is the difference between a stutter and none. Lighting still updates: the light
+	 * engine reacts to the emission change through the chunk, independent of these flags.
 	 */
 	public static final int LIGHT_FLAGS = net.minecraft.world.level.block.Block.UPDATE_CLIENTS
 			| net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE;
 
 	private static int spacing() {
-		return BlockBeamLight.hasColorfulLighting() ? COLORED_SPACING : VANILLA_SPACING;
+		return VANILLA_SPACING;
 	}
 
 	private static final Map<Level, Map<BlockPos, Integer>> LIGHTS = new WeakHashMap<>();
@@ -68,7 +59,7 @@ public class BeamLightTracker {
 	private static final Map<Level, Map<BlockPos, Long>> CLAIMS = new WeakHashMap<>();
 
 	static {
-		MinecraftForge.EVENT_BUS.register(new BeamLightTracker());
+		NeoForge.EVENT_BUS.register(new BeamLightTracker());
 	}
 
 	/** Beams that light nothing: their markers would move every tick, at the cost of a light update each. */
@@ -143,9 +134,9 @@ public class BeamLightTracker {
 	}
 
 	@SubscribeEvent
-	public void serverTick(TickEvent.LevelTickEvent event) {
-		if (event.phase != TickEvent.Phase.END || event.level.isClientSide) return;
-		Map<BlockPos, Integer> lights = LIGHTS.get(event.level);
+	public void serverTick(LevelTickEvent.Post event) {
+		if (event.getLevel().isClientSide) return;
+		Map<BlockPos, Integer> lights = LIGHTS.get(event.getLevel());
 		if (lights == null || lights.isEmpty()) return;
 
 		// Only the freshness map is maintained here — expired entries are dropped and the block's
@@ -154,9 +145,9 @@ public class BeamLightTracker {
 		lights.replaceAll((pos, ttl) -> ttl - 1);
 
 		// Claim stamps from earlier ticks are stale by definition; drop them to bound the map.
-		Map<BlockPos, Long> claims = CLAIMS.get(event.level);
+		Map<BlockPos, Long> claims = CLAIMS.get(event.getLevel());
 		if (claims != null) {
-			long now = event.level.getGameTime();
+			long now = event.getLevel().getGameTime();
 			claims.values().removeIf(stamp -> stamp < now);
 		}
 	}

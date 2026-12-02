@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABB",
+    " CD",
+    "  D"
+  ],
+  "key": {
+    "A": {
+      "item": "refraction:lens"
+    },
+    "B": {
+      "tag": "c:ingots/iron"
+    },
+    "C": {
+      "tag": "refraction:optic_fiber"
+    },
+    "D": {
+      "tag": "refraction:ingot_reflective_alloy"
+    }
+  },
+  "result": {
+    "id": "refraction:photon_cannon"
+  }
+}

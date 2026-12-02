@@ -13,9 +13,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -72,7 +72,7 @@ public class EffectDisperse extends Effect {
 				BlockEntity tileEntity = world.getBlockEntity(pos);
 				if (tileEntity == null) continue;
 
-				IItemHandler handler = tileEntity.getCapability(ForgeCapabilities.ITEM_HANDLER, hit.getDirection()).orElse(null);
+				IItemHandler handler = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, tileEntity.getBlockPos(), hit.getDirection());
 				if (handler == null) continue;
 
 				ItemStack newStack = ItemHandlerHelper.insertItem(handler, itemEntity.getItem(), false);

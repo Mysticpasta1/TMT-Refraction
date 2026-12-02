@@ -4,6 +4,7 @@ import com.teamwizardry.refraction.api.MultipleBeamTile;
 import com.teamwizardry.refraction.api.beam.Beam;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.init.ModBlockEntities;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -32,11 +33,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.wrapper.InvWrapper;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -129,7 +126,7 @@ public class TileBuilder extends MultipleBeamTile {
 
 	/** Create's chain conveyor, matched by id so this never loads (or needs) a Create class. */
 	public static boolean isChainConveyor(BlockState state) {
-		ResourceLocation key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+		ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
 		return key != null && key.getNamespace().equals("create") && key.getPath().equals("chain_conveyor");
 	}
 
@@ -211,8 +208,8 @@ public class TileBuilder extends MultipleBeamTile {
 	 * count; the delegation is resolved per call so the cached LazyOptional stays valid across
 	 * group changes.
 	 */
-	private final LazyOptional<net.minecraftforge.items.IItemHandler> inventoryCap =
-			LazyOptional.of(() -> new net.minecraftforge.items.IItemHandler() {
+	private final net.neoforged.neoforge.items.IItemHandler inventoryCap =
+			new net.neoforged.neoforge.items.IItemHandler() {
 				private InvWrapper target() {
 					return new InvWrapper(groupInventory());
 				}
@@ -249,7 +246,11 @@ public class TileBuilder extends MultipleBeamTile {
 				public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
 					return true;
 				}
-			});
+			};
+
+	public net.neoforged.neoforge.items.IItemHandler inventoryHandler(net.minecraft.core.Direction side) {
+		return inventoryCap;
+	}
 
 	public TileBuilder(BlockPos pos, BlockState state) {
 		super(ModBlockEntities.BUILDER.get(), pos, state);
@@ -816,7 +817,7 @@ public class TileBuilder extends MultipleBeamTile {
 		if (data == null || data.contains("entity")) return data == null;
 		BlockEntity be = level.getBlockEntity(target);
 		if (be == null) return false;
-		CompoundTag current = be.saveWithoutMetadata();
+		CompoundTag current = be.saveWithoutMetadata(level.registryAccess());
 		CompoundTag merged = current.copy();
 		merged.merge(data);
 		return merged.equals(current);
@@ -852,9 +853,9 @@ public class TileBuilder extends MultipleBeamTile {
 	private void applyCellData(BlockPos target, CompoundTag data) {
 		BlockEntity be = level.getBlockEntity(target);
 		if (be == null) return;
-		CompoundTag merged = be.saveWithoutMetadata();
+		CompoundTag merged = be.saveWithoutMetadata(level.registryAccess());
 		merged.merge(data);
-		be.load(merged);
+		be.loadWithComponents(merged, level.registryAccess());
 		be.setChanged();
 		BlockState s = level.getBlockState(target);
 		level.sendBlockUpdated(target, s, s, Block.UPDATE_ALL);
@@ -873,7 +874,7 @@ public class TileBuilder extends MultipleBeamTile {
 		ItemFrame frame = glow ? new GlowItemFrame(level, target, dir) : new ItemFrame(level, target, dir);
 		if (!frame.survives()) return false;
 		if (data.contains("item")) {
-			Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(data.getString("item")));
+			Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.getString("item")));
 			if (item != null && item != Items.AIR) {
 				int itemSlot = findStockedItemSlot(item);
 				if (itemSlot >= 0) {
@@ -899,7 +900,7 @@ public class TileBuilder extends MultipleBeamTile {
 		Direction dir = Direction.values()[Math.floorMod(data.getByte("facing"), 6)];
 		if (!dir.getAxis().isHorizontal()) dir = Direction.NORTH;
 		// The cell is the canvas's corner; vanilla wants the block the canvas hangs around.
-		int[] size = paintingCells(data.contains("variant") ? data.getString("variant") : null);
+		int[] size = paintingCells(level, data.contains("variant") ? data.getString("variant") : null);
 		BlockPos hang = target.offset(paintingAnchorOffset(dir, size[0], size[1]));
 		CompoundTag entTag = new CompoundTag();
 		entTag.putString("id", "minecraft:painting");
@@ -970,7 +971,7 @@ public class TileBuilder extends MultipleBeamTile {
 		int max = Math.min(inv.getContainerSize(), activeInventorySize());
 		for (int slot = 0; slot < max; slot++) {
 			ItemStack stack = inv.getItem(slot);
-			if (!stack.isEmpty() && stack.getItem() instanceof BucketItem bucket && bucket.getFluid().isSame(fluid))
+			if (!stack.isEmpty() && stack.getItem() instanceof BucketItem bucket && bucket.content.isSame(fluid))
 				return slot;
 		}
 		return -1;
@@ -1084,11 +1085,12 @@ public class TileBuilder extends MultipleBeamTile {
 	}
 
 	/** A painting's size in cells, from its variant id. Unknown variants count as 1×1. */
-	public static int[] paintingCells(@Nullable String variantId) {
+	public static int[] paintingCells(net.minecraft.world.level.Level level, @Nullable String variantId) {
 		if (variantId != null) {
 			net.minecraft.world.entity.decoration.PaintingVariant v =
-					net.minecraft.core.registries.BuiltInRegistries.PAINTING_VARIANT.get(new net.minecraft.resources.ResourceLocation(variantId));
-			if (v != null) return new int[]{Math.max(1, v.getWidth() / 16), Math.max(1, v.getHeight() / 16)};
+					level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT)
+							.get(net.minecraft.resources.ResourceLocation.parse(variantId));
+			if (v != null) return new int[]{Math.max(1, v.width() / 16), Math.max(1, v.height() / 16)};
 		}
 		return new int[]{1, 1};
 	}
@@ -1123,8 +1125,8 @@ public class TileBuilder extends MultipleBeamTile {
 	// ─── Save / sync ──────────────────────────────────────────────────────────
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag nbt) {
-		super.saveAdditional(nbt);
+	protected void saveAdditional(@Nonnull CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(nbt, registries);
 		int span = gridSize();
 		nbt.putInt("grid_size", span);
 		ListTag list = new ListTag();
@@ -1134,7 +1136,7 @@ public class TileBuilder extends MultipleBeamTile {
 					for (int k = 0; k < span; k++) {
 						BlockState state = grid[i][j][k];
 						if (state == null) continue;
-						ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+						ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
 						if (id == null) continue;
 						CompoundTag compound = new CompoundTag();
 						compound.putString("block", id.toString());
@@ -1176,7 +1178,7 @@ public class TileBuilder extends MultipleBeamTile {
 					}
 		}
 		nbt.put("grid_saver", list);
-		nbt.put("inventory", inventory.createTag());
+		nbt.put("inventory", inventory.createTag(registries));
 		nbt.putBoolean("preview", preview);
 		nbt.putBoolean("armed", armed);
 		nbt.putBoolean("await_fresh_trigger", awaitFreshTrigger);
@@ -1200,7 +1202,7 @@ public class TileBuilder extends MultipleBeamTile {
 			c.putByte("dir_mask", pool.dirMask);
 			ListTag blockList = new ListTag();
 			for (Block b : pool.blocks) {
-				ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+				ResourceLocation id = BuiltInRegistries.BLOCK.getKey(b);
 				if (id == null) continue;
 				CompoundTag bc = new CompoundTag();
 				bc.putString("block", id.toString());
@@ -1252,16 +1254,16 @@ public class TileBuilder extends MultipleBeamTile {
 	 */
 	@Nonnull
 	@Override
-	public CompoundTag getUpdateTag() {
-		CompoundTag tag = super.getUpdateTag();
+	public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+		CompoundTag tag = super.getUpdateTag(registries);
 		tag.remove("backups");
 		tag.putInt("backup_count", backups.size());
 		return tag;
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag nbt) {
-		super.load(nbt);
+	public void loadAdditional(@Nonnull CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(nbt, registries);
 		if (nbt.contains("backup_count", Tag.TAG_INT)) clientBackupCount = nbt.getInt("backup_count");
 		int span = nbt.contains("grid_size", Tag.TAG_INT)
 				? Math.max(SIZE, Math.min(SIZE * (1 << (MAX_CUBE - 1)), nbt.getInt("grid_size"))) : SIZE;
@@ -1278,7 +1280,7 @@ public class TileBuilder extends MultipleBeamTile {
 			if (layer < 0 || layer >= span || x < 0 || x >= span || y < 0 || y >= span) continue;
 			Block block = null;
 			if (compound.contains("block")) {
-				block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(compound.getString("block")));
+				block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(compound.getString("block")));
 			} else if ("PLACED".equals(compound.getString("type"))) {
 				block = Blocks.QUARTZ_BLOCK;
 			}
@@ -1330,7 +1332,7 @@ public class TileBuilder extends MultipleBeamTile {
 			}
 		}
 		if (nbt.contains("inventory", Tag.TAG_LIST))
-			inventory.fromTag(nbt.getList("inventory", Tag.TAG_COMPOUND));
+			inventory.fromTag(nbt.getList("inventory", Tag.TAG_COMPOUND), registries);
 		if (nbt.contains("preview")) preview = nbt.getBoolean("preview");
 		if (nbt.contains("armed")) armed = nbt.getBoolean("armed");
 		if (nbt.contains("await_fresh_trigger")) awaitFreshTrigger = nbt.getBoolean("await_fresh_trigger");
@@ -1409,8 +1411,8 @@ public class TileBuilder extends MultipleBeamTile {
 
 	/** Reads a BlockState written by {@link net.minecraft.nbt.NbtUtils#writeBlockState}. */
 	public static BlockState readBlockStateNbt(CompoundTag nbt) {
-		ResourceLocation id = new ResourceLocation(nbt.getString("Name"));
-		Block block = ForgeRegistries.BLOCKS.getValue(id);
+		ResourceLocation id = ResourceLocation.parse(nbt.getString("Name"));
+		Block block = BuiltInRegistries.BLOCK.get(id);
 		if (block == null) return Blocks.AIR.defaultBlockState();
 		BlockState state = block.defaultBlockState();
 		if (nbt.contains("Properties", Tag.TAG_COMPOUND)) {
@@ -1429,31 +1431,11 @@ public class TileBuilder extends MultipleBeamTile {
 
 	private static void readPoolBlocks(ListTag list, RandomPool into) {
 		for (int q = 0; q < list.size(); q++) {
-			Block b = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(list.getCompound(q).getString("block")));
+			Block b = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(list.getCompound(q).getString("block")));
 			if (b != null && b != Blocks.AIR && !into.blocks.contains(b)) into.blocks.add(b);
 		}
 	}
 
 	// ─── Capabilities / rendering ─────────────────────────────────────────────
 
-	@Nonnull
-	@Override
-	public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction facing) {
-		if (capability == ForgeCapabilities.ITEM_HANDLER) return inventoryCap.cast();
-		return super.getCapability(capability, facing);
-	}
-
-	@Override
-	public void invalidateCaps() {
-		super.invalidateCaps();
-		inventoryCap.invalidate();
-	}
-
-	@Nonnull
-	@Override
-	public AABB getRenderBoundingBox() {
-		// Wide enough for the ghost preview: the region reaches ~4×SIZE for a lone builder and
-		// up to ~8×SIZE (a 64³ region behind the bank) for a 3³ cube.
-		return new AABB(worldPosition).inflate(SIZE * 2 * Math.max(2, buildScale()) + 2);
-	}
 }

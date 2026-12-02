@@ -109,16 +109,16 @@ public class TileFrictionDrill extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag cmp) {
-		super.saveAdditional(cmp);
+	protected void saveAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(cmp, registries);
 		cmp.putInt("ticksPassed", ticksPassed);
 		cmp.putBoolean("tick", tick);
 		if (lastBeam != null) cmp.put("last_beam", lastBeam.serializeNBT());
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag cmp) {
-		super.load(cmp);
+	public void loadAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(cmp, registries);
 		ticksPassed = cmp.getInt("ticksPassed");
 		tick = cmp.getBoolean("tick");
 		if (cmp.contains("last_beam"))

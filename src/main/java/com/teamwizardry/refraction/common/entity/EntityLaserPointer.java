@@ -18,8 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.IEntityAdditionalSpawnData;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
 import javax.annotation.Nonnull;
 import java.lang.ref.WeakReference;
@@ -30,10 +29,10 @@ import java.util.UUID;
  *
  * <p>1.20.1 port: LibrarianLib {@code LivingBaseEntityMod}->plain {@link Entity};
  * {@code DataParameter}->{@link EntityDataAccessor}; {@code rayTraceBlocks}->{@link Level#clip};
- * Forge {@code IEntityAdditionalSpawnData} now takes a {@link FriendlyByteBuf}; spawn packet via
- * {@link NetworkHooks}. This is a transient positional marker for the laser-pen beam render.</p>
+ * NeoForge {@link IEntityWithComplexSpawn} carries the spawn data; this is a transient positional
+ * marker for the laser-pen beam render.</p>
  */
-public class EntityLaserPointer extends Entity implements IEntityAdditionalSpawnData {
+public class EntityLaserPointer extends Entity implements IEntityWithComplexSpawn {
 
 	public static final EntityDataAccessor<Byte> AXIS_HIT = SynchedEntityData.defineId(EntityLaserPointer.class, EntityDataSerializers.BYTE);
 	public static final EntityDataAccessor<Boolean> HAND_HIT = SynchedEntityData.defineId(EntityLaserPointer.class, EntityDataSerializers.BOOLEAN);
@@ -99,9 +98,9 @@ public class EntityLaserPointer extends Entity implements IEntityAdditionalSpawn
 	}
 
 	@Override
-	protected void defineSynchedData() {
-		this.getEntityData().define(AXIS_HIT, (byte) 0);
-		this.getEntityData().define(HAND_HIT, false);
+	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+		builder.define(AXIS_HIT, (byte) 0);
+		builder.define(HAND_HIT, false);
 	}
 
 	@Override
@@ -113,23 +112,18 @@ public class EntityLaserPointer extends Entity implements IEntityAdditionalSpawn
 	}
 
 	@Override
-	public void writeSpawnData(FriendlyByteBuf buffer) {
+	public void writeSpawnData(net.minecraft.network.RegistryFriendlyByteBuf buffer) {
 		Player p = player == null ? null : player.get();
 		buffer.writeBoolean(p == null);
 		if (p != null) buffer.writeUUID(p.getUUID());
 	}
 
 	@Override
-	public void readSpawnData(FriendlyByteBuf buffer) {
+	public void readSpawnData(net.minecraft.network.RegistryFriendlyByteBuf buffer) {
 		if (!buffer.readBoolean()) {
 			UUID uuid = buffer.readUUID();
 			player = new WeakReference<>(level().getPlayerByUUID(uuid));
 		}
 	}
 
-	@Nonnull
-	@Override
-	public Packet<ClientGamePacketListener> getAddEntityPacket() {
-		return NetworkHooks.getEntitySpawningPacket(this);
-	}
 }

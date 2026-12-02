@@ -4,7 +4,6 @@ import com.teamwizardry.refraction.api.CapsUtils;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.api.beam.Effect;
-import com.teamwizardry.refraction.integration.IntegrationEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -23,10 +22,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.neoforged.neoforge.capabilities.Capabilities;
 
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -62,13 +61,13 @@ public class EffectBurn extends Effect {
 	public void runFinalBlock(Level world, BlockPos pos, int potency) {
 		Direction side = beam.trace instanceof BlockHitResult hit ? hit.getDirection() : null;
 		BlockEntity tile = world.getBlockEntity(pos);
-		if (tile != null && (tile instanceof Container || tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent())) {
+		if (tile != null && (tile instanceof Container || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, side) != null)) {
 			// A red beam held on an inventory incinerates its contents, item by item.
 			if (ThreadLocalRandom.current().nextInt(4) != 0) return;
 			int amount = Math.max(1, potency / 50);
 			boolean burned = false;
 
-			IItemHandler cap = tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
+			IItemHandler cap = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, side);
 			if (cap != null) {
 				int lastSlot = CapsUtils.getLastOccupiedSlot(cap);
 				if (CapsUtils.getOccupiedSlotCount(cap) > 0)
@@ -104,24 +103,21 @@ public class EffectBurn extends Effect {
 		if (entity instanceof ItemEntity item) {
 			ItemStack stack = item.getItem();
 			if (!world.isClientSide && (ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING == 1 || ThreadLocalRandom.current().nextInt(ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING) == 0)) {
-				// Tinkers' melting wins when a tank is there to catch the fluid; otherwise smelt normally.
-				if (!IntegrationEvents.tryMeltItem(world, item, potency)) {
-					ItemStack result = world.getRecipeManager()
-							.getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), world)
-							.map(recipe -> recipe.getResultItem(world.registryAccess()))
-							.orElse(ItemStack.EMPTY);
-					if (!result.isEmpty()) {
-						ItemEntity cooked = new ItemEntity(world, item.getX(), item.getY(), item.getZ(), result.copy());
-						cooked.setNoPickUpDelay();
-						cooked.setDeltaMovement(entity.getDeltaMovement());
-						world.addFreshEntity(cooked);
-						stack.shrink(1);
-						item.setItem(stack); // sync changes to client
-					}
+				ItemStack result = world.getRecipeManager()
+						.getRecipeFor(RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(stack), world)
+						.map(holder -> holder.value().getResultItem(world.registryAccess()))
+						.orElse(ItemStack.EMPTY);
+				if (!result.isEmpty()) {
+					ItemEntity cooked = new ItemEntity(world, item.getX(), item.getY(), item.getZ(), result.copy());
+					cooked.setNoPickUpDelay();
+					cooked.setDeltaMovement(entity.getDeltaMovement());
+					world.addFreshEntity(cooked);
+					stack.shrink(1);
+					item.setItem(stack); // sync changes to client
 				}
 			}
 			pass = false;
 		}
-		if (pass) entity.setSecondsOnFire(potency);
+		if (pass) entity.igniteForSeconds(potency);
 	}
 }

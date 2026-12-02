@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -106,14 +107,14 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
 
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public InteractionResult use(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
+	public net.minecraft.world.ItemInteractionResult useItemOn(@Nonnull ItemStack stack, @Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
 		// Sneak + use opens the blueprint editor (pure client screen); plain use opens the
 		// material inventory. A full cube bank acts as one machine, so both route to the group
 		// anchor: one shared blueprint and one shared (expanded) inventory.
@@ -123,10 +124,10 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 				BlockPos target = te != null && te.groupCube() >= 2 ? te.groupAnchor() : pos;
 				// Called straight (see ClientScreens): a DistExecutor lambda would pin GuiBuilder
 				// into this class's constant pool and break dedicated-server loading.
-				if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT)
+				if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT)
 					com.teamwizardry.refraction.client.ClientScreens.openBuilder(target);
 			}
-			return InteractionResult.sidedSuccess(worldIn.isClientSide);
+			return net.minecraft.world.ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
 		}
 		if (!worldIn.isClientSide && playerIn instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
 			TileBuilder te = getTE(worldIn, pos);
@@ -134,7 +135,7 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 				TileBuilder target = te.groupCube() >= 2 && worldIn.getBlockEntity(te.groupAnchor()) instanceof TileBuilder anchor
 						? anchor : te;
 				int size = target.activeInventorySize();
-				net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer, new net.minecraft.world.MenuProvider() {
+				serverPlayer.openMenu(new net.minecraft.world.MenuProvider() {
 					@Nonnull
 					@Override
 					public Component getDisplayName() {
@@ -148,7 +149,7 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 				}, buf -> buf.writeVarInt(size));
 			}
 		}
-		return InteractionResult.sidedSuccess(worldIn.isClientSide);
+		return net.minecraft.world.ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
 	}
 
 	@Nullable

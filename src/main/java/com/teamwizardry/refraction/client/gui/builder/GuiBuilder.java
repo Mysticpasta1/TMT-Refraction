@@ -6,7 +6,7 @@ import com.mojang.math.Axis;
 import com.teamwizardry.refraction.client.core.BlockPreviewHelper;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraftforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import com.teamwizardry.refraction.common.network.PacketBuilderArm;
 import com.teamwizardry.refraction.common.network.PacketBuilderGridSaver;
 import com.teamwizardry.refraction.common.network.PacketBuilderRestoreBackup;
@@ -51,14 +51,13 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import net.minecraft.client.color.block.BlockColors;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
@@ -311,7 +310,7 @@ public class GuiBuilder extends Screen {
 			// Reopening the editor cancels a build in progress: you are about to change the
 			// blueprint out from under it, and "Build and close" re-arms it anyway.
 			if (builder.isArmed())
-				PacketHandler.CHANNEL.sendToServer(new PacketBuilderArm(location, false, false));
+				PacketHandler.sendToServer(new PacketBuilderArm(location, false, false));
 		}
 	}
 
@@ -431,11 +430,13 @@ public class GuiBuilder extends Screen {
 	private boolean drawPaintingSlice(GuiGraphics graphics, @Nullable CompoundTag owner, int dx, int dz, int dl,
 									  int cx, int cy, int cs) {
 		if (!isPaintingTag(owner) || !owner.contains("variant")) return false;
-		PaintingVariant variant = BuiltInRegistries.PAINTING_VARIANT.get(new ResourceLocation(owner.getString("variant")));
+		net.minecraft.core.Registry<PaintingVariant> variants = Minecraft.getInstance().level.registryAccess()
+				.registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT);
+		PaintingVariant variant = variants.get(ResourceLocation.parse(owner.getString("variant")));
 		if (variant == null) return false;
 
-		int w = Math.max(1, variant.getWidth() / 16);
-		int h = Math.max(1, variant.getHeight() / 16);
+		int w = Math.max(1, variant.width() / 16);
+		int h = Math.max(1, variant.height() / 16);
 
 		// Which piece of the canvas this cell holds. The art runs along the wall from the anchor, so the
 		// column is however many steps along that run this cell sits; the row counts up the layers, and
@@ -875,7 +876,7 @@ public class GuiBuilder extends Screen {
 		int saveProgY = saveCloseY - btnH - gap;
 		int buildY = saveProgY - btnH - gap;
 		buttons.add(new Btn(bx, buildY, btnW, btnH, "Build and close", () -> {
-			PacketHandler.CHANNEL.sendToServer(new PacketBuilderArm(location, true, true));
+			PacketHandler.sendToServer(new PacketBuilderArm(location, true, true));
 			onClose();
 		}));
 		buttons.add(new Btn(bx, saveProgY, btnW, btnH, "Save progress", this::saveProgress));
@@ -948,7 +949,7 @@ public class GuiBuilder extends Screen {
 		BlockState here = grid[layer][x][z];
 		if (item instanceof BucketItem bucket) {
 			// A bucket paints the fluid it holds (water, lava, or any mod fluid).
-			Fluid fluid = bucket.getFluid();
+			Fluid fluid = bucket.content;
 			// A water bucket over a waterloggable block waterlogs it rather than washing it away.
 			// Idempotent: painting the same cell again (or dragging across it) must not fall through
 			// and replace the block with a water source. Only water waterlogs; lava always paints.
@@ -999,7 +1000,7 @@ public class GuiBuilder extends Screen {
 	private static int[] paintingCells(@Nullable String variantId) {
 		// One definition of a painting's footprint, shared with the tile that places it — the editor and
 		// the placement must agree on how many cells a canvas covers, or the two drift apart.
-		return TileBuilder.paintingCells(variantId);
+		return TileBuilder.paintingCells(Minecraft.getInstance().level, variantId);
 	}
 
 	/**
@@ -1341,7 +1342,7 @@ public class GuiBuilder extends Screen {
 			graphics.renderItem(new ItemStack(icon), 0, 0);
 			pose.popPose();
 			if (tag.contains("item")) {
-				Item framed = ForgeRegistries.ITEMS.getValue(new ResourceLocation(tag.getString("item")));
+				Item framed = BuiltInRegistries.ITEM.get(ResourceLocation.parse(tag.getString("item")));
 				if (framed != null && framed != Items.AIR) {
 					pose.pushPose();
 					pose.translate(cx + cs * 0.25f, cy + cs * 0.25f, 250);
@@ -1391,9 +1392,9 @@ public class GuiBuilder extends Screen {
 				if (ber != null) {
 					if (tag != null && tag.contains("front_text", Tag.TAG_COMPOUND)) {
 						try {
-							CompoundTag beTag = be.saveWithoutMetadata();
+							CompoundTag beTag = be.saveWithoutMetadata(Minecraft.getInstance().level.registryAccess());
 							beTag.merge(tag);
-							be.load(beTag);
+							be.loadWithComponents(beTag, Minecraft.getInstance().level.registryAccess());
 						} catch (Exception ignored) {
 						}
 					}
@@ -1546,7 +1547,7 @@ public class GuiBuilder extends Screen {
 			boolean any = false;
 			for (int i = 0; i < Math.min(4, messages.size()); i++) {
 				try {
-					Component c = Component.Serializer.fromJson(messages.getString(i));
+					Component c = Component.Serializer.fromJson(messages.getString(i), Minecraft.getInstance().level.registryAccess());
 					if (c != null && !c.getString().isEmpty()) {
 						lines.add(Component.literal(" §7> ").append(c));
 						any = true;
@@ -1592,7 +1593,7 @@ public class GuiBuilder extends Screen {
 
 	@Override
 	public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		renderBackground(graphics);
+		renderBackground(graphics, 0, 0, 0);
 
 		graphics.pose().pushPose();
 		graphics.pose().scale(guiScale, guiScale, 1.0f);
@@ -2014,7 +2015,7 @@ public class GuiBuilder extends Screen {
 		ListTag messages = tag.getCompound("front_text").getList("messages", Tag.TAG_STRING);
 		for (int i = 0; i < Math.min(4, messages.size()); i++) {
 			try {
-				Component c = Component.Serializer.fromJson(messages.getString(i));
+				Component c = Component.Serializer.fromJson(messages.getString(i), Minecraft.getInstance().level.registryAccess());
 				if (c != null) out[i] = c.getString();
 			} catch (Exception ignored) {
 			}
@@ -2032,7 +2033,7 @@ public class GuiBuilder extends Screen {
 		for (EditBox box : signBoxes) {
 			String line = box.getValue();
 			if (!line.isEmpty()) any = true;
-			messages.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal(line))));
+			messages.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal(line), Minecraft.getInstance().level.registryAccess())));
 		}
 		CompoundTag tag = null;
 		if (any) {
@@ -2071,7 +2072,7 @@ public class GuiBuilder extends Screen {
 		CompoundTag tag = cellNbt[editLayer][editX][editZ];
 		if (tag != null) {
 			if (item == null) tag.remove("item");
-			else tag.putString("item", String.valueOf(ForgeRegistries.ITEMS.getKey(item)));
+			else tag.putString("item", String.valueOf(BuiltInRegistries.ITEM.getKey(item)));
 		}
 		pickerOpen = false;
 	}
@@ -2081,8 +2082,10 @@ public class GuiBuilder extends Screen {
 		editX = x;
 		editZ = z;
 		paintingVariants.clear();
-		for (PaintingVariant v : BuiltInRegistries.PAINTING_VARIANT)
-			paintingVariants.add(BuiltInRegistries.PAINTING_VARIANT.getKey(v));
+		net.minecraft.core.Registry<PaintingVariant> variants = Minecraft.getInstance().level.registryAccess()
+				.registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT);
+		for (PaintingVariant v : variants)
+			paintingVariants.add(variants.getKey(v));
 		paintingVariants.sort((a, b) -> a.toString().compareTo(b.toString()));
 		paintingOpen = true;
 	}
@@ -2233,7 +2236,7 @@ public class GuiBuilder extends Screen {
 			int px = subPx + 14 + (idx % PICKER_COLS) * PALETTE_SLOT;
 			int py = subPy + 24 + (idx / PICKER_COLS) * PALETTE_SLOT;
 			boolean isCurrent = current != null
-					&& current.equals(String.valueOf(ForgeRegistries.ITEMS.getKey(pickerItems.get(i))));
+					&& current.equals(String.valueOf(BuiltInRegistries.ITEM.getKey(pickerItems.get(i))));
 			boolean hover = wmx >= px - 1 && wmx < px + PALETTE_SLOT - 2 && wmy >= py - 1 && wmy < py + PALETTE_SLOT - 2;
 			graphics.fill(px - 1, py - 1, px + PALETTE_SLOT - 2, py + PALETTE_SLOT - 2,
 					isCurrent ? COLOR_SELECT : (hover ? COLOR_BTN_HOVER : COLOR_BTN));
@@ -2407,7 +2410,7 @@ public class GuiBuilder extends Screen {
 			if (mouseX >= dx && mouseX < dx + 14 && mouseY >= bkY && mouseY < bkY + 14) {
 				seenTileGrid = builder.grid;
 				awaitingRestore = true;
-				PacketHandler.CHANNEL.sendToServer(new PacketBuilderRestoreBackup(location, i));
+				PacketHandler.sendToServer(new PacketBuilderRestoreBackup(location, i));
 				status("Restoring backup " + (i + 1) + "…");
 				return true;
 			}
@@ -2418,7 +2421,7 @@ public class GuiBuilder extends Screen {
 	@Override
 	public void tick() {
 		super.tick();
-		if (signOpen) for (EditBox box : signBoxes) box.tick();
+		if (signOpen) // EditBox ticks itself while focused in 1.21.
 		// A requested restore lands as a tile sync that swaps the tile's grid array instance.
 		if (awaitingRestore && builder != null && builder.grid != seenTileGrid) {
 			awaitingRestore = false;
@@ -2706,7 +2709,8 @@ public class GuiBuilder extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		double delta = scrollY;
 		if (pickerOpen) {
 			scrollPicker(delta > 0 ? -1 : 1);
 			return true;
@@ -2734,7 +2738,7 @@ public class GuiBuilder extends Screen {
 
 	/** Pushes the current editor state (grid, pools, view) to the server tile. */
 	private void sendGrid() {
-		PacketHandler.CHANNEL.sendToServer(new PacketBuilderGridSaver(location, grid, preview, cellPool, cellNbt,
+		PacketHandler.sendToServer(new PacketBuilderGridSaver(location, grid, preview, cellPool, cellNbt,
 				pools, layer, gridZoom, panX, panY));
 	}
 
@@ -2766,7 +2770,7 @@ public class GuiBuilder extends Screen {
 				for (int k = 0; k < size; k++) {
 					BlockState state = grid[i][j][k];
 					if (state == null) continue;
-					ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+					ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
 					if (id == null) continue;
 					CompoundTag compound = new CompoundTag();
 					compound.putString("block", id.toString());
@@ -2801,7 +2805,7 @@ public class GuiBuilder extends Screen {
 			c.putByte("dir_mask", pool.dirMask);
 			ListTag blockList = new ListTag();
 			for (Block b : pool.blocks) {
-				ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+				ResourceLocation id = BuiltInRegistries.BLOCK.getKey(b);
 				if (id == null) continue;
 				CompoundTag bc = new CompoundTag();
 				bc.putString("block", id.toString());
@@ -2835,7 +2839,7 @@ public class GuiBuilder extends Screen {
 			pool.dirMask = c.getByte("dir_mask");
 			ListTag blockList = c.getList("blocks", Tag.TAG_COMPOUND);
 			for (int b = 0; b < blockList.size(); b++) {
-				Block block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(blockList.getCompound(b).getString("block")));
+				Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(blockList.getCompound(b).getString("block")));
 				if (block != null && block != Blocks.AIR && !pool.blocks.contains(block)) pool.blocks.add(block);
 			}
 			pools.add(pool);
@@ -2852,7 +2856,7 @@ public class GuiBuilder extends Screen {
 				dropped++;
 				continue;
 			}
-			Block block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(compound.getString("block")));
+			Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(compound.getString("block")));
 			CompoundTag data = compound.contains("data", Tag.TAG_COMPOUND)
 					? compound.getCompound("data").copy() : null;
 			// AIR cells are only meaningful as entity markers (frames / paintings) or painting
@@ -2952,7 +2956,7 @@ public class GuiBuilder extends Screen {
 			if (path == null) return; // cancelled
 			if (!path.endsWith(".nbt")) path += ".nbt";
 			try {
-				NbtIo.writeCompressed(tag, new File(path));
+				NbtIo.writeCompressed(tag, new File(path).toPath());
 				status("Exported to " + new File(path).getName());
 			} catch (IOException e) {
 				status("Export failed: " + e.getMessage());
@@ -2977,7 +2981,7 @@ public class GuiBuilder extends Screen {
 			}
 			if (path == null) return; // cancelled
 			try {
-				CompoundTag tag = NbtIo.readCompressed(new File(path));
+				CompoundTag tag = NbtIo.readCompressed(new File(path).toPath(), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
 				Minecraft.getInstance().execute(() -> applyBlueprintTag(tag));
 			} catch (IOException e) {
 				status("Import failed: " + e.getMessage());

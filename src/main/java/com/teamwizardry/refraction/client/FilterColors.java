@@ -1,23 +1,25 @@
 package com.teamwizardry.refraction.client;
 
 import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.api.ItemData;
 import com.teamwizardry.refraction.common.block.BlockFilter;
 import com.teamwizardry.refraction.common.item.ItemGrenade;
 import com.teamwizardry.refraction.common.item.ItemLightCartridge;
 import com.teamwizardry.refraction.common.item.ItemPhotonCannon;
 import com.teamwizardry.refraction.init.ModBlocks;
 import com.teamwizardry.refraction.init.ModItems;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterColorHandlersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 /**
  * Tints the filter block/item model (which carries {@code tintindex: 0}) by its colour. The block
  * colour comes from its {@link BlockFilter#TYPE} state; the item colour comes from the stack's
- * meta/damage value.
+ * {@code FilterColor} custom-data key.
  */
-@Mod.EventBusSubscriber(modid = Constants.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class FilterColors {
 
 	@SubscribeEvent
@@ -30,7 +32,7 @@ public class FilterColors {
 	public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
 		event.register((stack, tintIndex) -> {
 			BlockFilter.EnumFilterType[] types = BlockFilter.EnumFilterType.values();
-			int meta = stack.getDamageValue();
+			int meta = ItemData.getInt(stack, BlockFilter.FILTER_COLOR_TAG, 0);
 			int color = (meta >= 0 && meta < types.length) ? types[meta].color : 0xFFFFFF;
 			return 0xFF000000 | color;
 		}, ModItems.FILTER.get());

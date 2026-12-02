@@ -1,13 +1,21 @@
 package com.teamwizardry.refraction.common.network;
 
+import com.teamwizardry.refraction.api.Constants;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.awt.*;
-import java.util.function.Supplier;
+import java.awt.Color;
 
-public record PacketBeamParticle(Vec3 initPos, Vec3 endPos, Color color) {
+public record PacketBeamParticle(Vec3 initPos, Vec3 endPos, Color color) implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<PacketBeamParticle> TYPE =
+            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "beam_particle"));
+
+    public static final StreamCodec<FriendlyByteBuf, PacketBeamParticle> STREAM_CODEC = StreamCodec.of(
+            (buf, msg) -> encode(msg, buf), PacketBeamParticle::decode);
 
     public static void encode(PacketBeamParticle msg, FriendlyByteBuf buf) {
         buf.writeDouble(msg.initPos.x);
@@ -26,11 +34,12 @@ public record PacketBeamParticle(Vec3 initPos, Vec3 endPos, Color color) {
         return new PacketBeamParticle(initPos, endPos, color);
     }
 
-    public static void handle(PacketBeamParticle msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // TODO: spawn beam particles using vanilla particle system
-            // Previously used LibrarianLib's ParticleBuilder/ParticleSpawner
-        });
-        ctx.get().setPacketHandled(true);
+    public static void handle(PacketBeamParticle msg, IPayloadContext ctx) {
+        // TODO: spawn beam particles using vanilla particle system.
+    }
+
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

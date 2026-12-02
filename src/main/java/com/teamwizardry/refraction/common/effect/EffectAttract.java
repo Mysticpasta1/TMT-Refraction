@@ -14,8 +14,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -88,7 +88,7 @@ public class EffectAttract extends Effect {
 			ItemStack stack = inv.removeItem(lastSlot, Math.min(slotStack.getCount(), amount));
 			if (!stack.isEmpty()) extractItem(world, hit, stack);
 		} else {
-			IItemHandler cap = tile.getCapability(ForgeCapabilities.ITEM_HANDLER, hit.getDirection()).orElse(null);
+			IItemHandler cap = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, tile.getBlockPos(), hit.getDirection());
 			if (cap == null) return;
 			int lastSlot = CapsUtils.getLastOccupiedSlot(cap);
 			if (CapsUtils.getOccupiedSlotCount(cap) > 0) {

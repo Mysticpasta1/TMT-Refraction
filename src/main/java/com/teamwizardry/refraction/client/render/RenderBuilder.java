@@ -7,6 +7,7 @@ import org.joml.Matrix4f;
 import com.teamwizardry.refraction.client.core.BlockPreviewHelper;
 import com.teamwizardry.refraction.common.block.BlockBuilder;
 import com.teamwizardry.refraction.common.tile.TileBuilder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -33,7 +34,6 @@ import net.minecraft.world.entity.decoration.GlowItemFrame;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -48,6 +48,11 @@ import java.util.Map;
 import java.util.Random;
 
 public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
+	@Override
+	public net.minecraft.world.phys.AABB getRenderBoundingBox(TileBuilder blockEntity) {
+		return new net.minecraft.world.phys.AABB(blockEntity.getBlockPos()).inflate(256);
+	}
+
 
 	@Override
 	public void render(TileBuilder te, float partialTicks, PoseStack ps, MultiBufferSource buffer, int packedLight, int packedOverlay) {
@@ -171,7 +176,7 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 									Direction pdir = Direction.values()[Math.floorMod(data.getByte("facing"), 6)];
 									if (!pdir.getAxis().isHorizontal()) pdir = Direction.NORTH;
 									String variant = data.contains("variant") ? data.getString("variant") : null;
-									int[] size = TileBuilder.paintingCells(variant);
+									int[] size = TileBuilder.paintingCells(te.getLevel(), variant);
 									hang = TileBuilder.paintingAnchorOffset(pdir, size[0], size[1]);
 									CompoundTag et = new CompoundTag();
 									et.putString("id", "minecraft:painting");
@@ -185,7 +190,7 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 									ItemFrame frame = glow ? new GlowItemFrame(lvl, BlockPos.ZERO, fdir)
 											: new ItemFrame(lvl, BlockPos.ZERO, fdir);
 									if (data.contains("item")) {
-										Item it = ForgeRegistries.ITEMS.getValue(new ResourceLocation(data.getString("item")));
+										Item it = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.getString("item")));
 										if (it != null && it != Items.AIR) frame.setItem(new ItemStack(it), false);
 									}
 									entity = frame;
@@ -270,9 +275,9 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 						// same text the placed sign will carry.
 						if (cellData != null && cellData.contains("front_text")) {
 							try {
-								CompoundTag beTag = be.saveWithoutMetadata();
+								CompoundTag beTag = be.saveWithoutMetadata(be.getLevel().registryAccess());
 								beTag.merge(cellData);
-								be.load(beTag);
+								be.loadWithComponents(beTag, be.getLevel().registryAccess());
 							} catch (Exception ignored) { }
 						}
 						ps.pushPose();
@@ -440,16 +445,13 @@ public class RenderBuilder implements BlockEntityRenderer<TileBuilder> {
 		return rt -> {
 			VertexConsumer parent = buffer.getBuffer(ghostRenderType(rt));
 			return new VertexConsumer() {
-				public VertexConsumer vertex(double x, double y, double z) { parent.vertex(x, y, z); return this; }
-				public VertexConsumer color(int r, int g, int b, int a) { parent.color(r, g, b, (int) (a * alpha)); return this; }
-				public VertexConsumer color(float r, float g, float b, float a) { parent.color(r, g, b, a * alpha); return this; }
-				public VertexConsumer uv(float u, float v) { parent.uv(u, v); return this; }
-				public VertexConsumer overlayCoords(int u, int v) { parent.overlayCoords(u, v); return this; }
-				public VertexConsumer uv2(int u, int v) { parent.uv2(u, v); return this; }
-				public VertexConsumer normal(float x, float y, float z) { parent.normal(x, y, z); return this; }
-				public void endVertex() { parent.endVertex(); }
-				public void defaultColor(int r, int g, int b, int a) { parent.defaultColor(r, g, b, a); }
-				public void unsetDefaultColor() { parent.unsetDefaultColor(); }
+				public VertexConsumer addVertex(float x, float y, float z) { parent.addVertex(x, y, z); return this; }
+				public VertexConsumer setColor(int r, int g, int b, int a) { parent.setColor(r, g, b, (int) (a * alpha)); return this; }
+				public VertexConsumer setColor(float r, float g, float b, float a) { parent.setColor(r, g, b, a * alpha); return this; }
+				public VertexConsumer setUv(float u, float v) { parent.setUv(u, v); return this; }
+				public VertexConsumer setUv1(int u, int v) { parent.setUv1(u, v); return this; }
+				public VertexConsumer setUv2(int u, int v) { parent.setUv2(u, v); return this; }
+				public VertexConsumer setNormal(float x, float y, float z) { parent.setNormal(x, y, z); return this; }
 			};
 		};
 	}

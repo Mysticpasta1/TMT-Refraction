@@ -10,6 +10,7 @@ import com.teamwizardry.refraction.api.raytrace.Tri;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
@@ -60,8 +61,8 @@ public class BlockLens extends Block implements ILaserTrace, ILightSink {
 		// Render the internal refraction/reflection segments (entry -> exit) so the beam visually
 		// connects through the glass instead of appearing to jump to the exit face.
 		if (world instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-			com.teamwizardry.refraction.common.network.PacketHandler.CHANNEL.send(
-					net.minecraftforge.network.PacketDistributor.TRACKING_CHUNK.with(() -> serverLevel.getChunkAt(BlockPos.containing(start))),
+			com.teamwizardry.refraction.common.network.PacketHandler.sendToTrackingChunk(serverLevel,
+					serverLevel.getChunkAt(BlockPos.containing(start)).getPos(),
 					new com.teamwizardry.refraction.common.network.PacketLaserFX(start, end, color));
 		}
 	}
@@ -169,7 +170,7 @@ public class BlockLens extends Block implements ILaserTrace, ILightSink {
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
 

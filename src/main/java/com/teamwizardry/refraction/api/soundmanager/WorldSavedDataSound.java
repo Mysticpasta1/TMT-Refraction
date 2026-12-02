@@ -7,7 +7,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nonnull;
 
@@ -32,7 +32,7 @@ public final class WorldSavedDataSound {
 		if (server == null) return new SoundSavedData();
 		ServerLevel overworld = server.overworld();
 		return overworld.getDataStorage().computeIfAbsent(
-				SoundSavedData::load, SoundSavedData::new, SOUND);
+				new SavedData.Factory<>(SoundSavedData::new, SoundSavedData::load), SOUND);
 	}
 
 	public static class SoundSavedData extends SavedData {
@@ -40,7 +40,7 @@ public final class WorldSavedDataSound {
 		public SoundSavedData() {
 		}
 
-		public static SoundSavedData load(CompoundTag compound) {
+		public static SoundSavedData load(CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries) {
 			SoundSavedData data = new SoundSavedData();
 			CompoundTag nodes = compound.getCompound("speakerNodes");
 			for (String key : nodes.getAllKeys()) {
@@ -60,7 +60,7 @@ public final class WorldSavedDataSound {
 
 		@Override
 		@Nonnull
-		public CompoundTag save(@Nonnull CompoundTag compound) {
+		public CompoundTag save(@Nonnull CompoundTag compound, @Nonnull net.minecraft.core.HolderLookup.Provider registries) {
 			CompoundTag speakerNodesTag = new CompoundTag();
 			for (SpeakerNode node : SoundManager.speakerNodes)
 				speakerNodesTag.put(node.pos.asLong() + "", node.serializeNBT());

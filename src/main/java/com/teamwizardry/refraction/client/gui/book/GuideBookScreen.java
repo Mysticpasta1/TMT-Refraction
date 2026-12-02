@@ -19,8 +19,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -248,7 +248,7 @@ public class GuideBookScreen extends Screen {
         categories = new ArrayList<>();
         entries = new LinkedHashMap<>();
 
-        JsonObject bookJson = loadJson(new ResourceLocation(Constants.MOD_ID, "book/book.json"));
+        JsonObject bookJson = loadJson(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "book/book.json"));
         if (bookJson == null) return;
 
         JsonArray cats = bookJson.getAsJsonArray("categories");
@@ -269,9 +269,9 @@ public class GuideBookScreen extends Screen {
 
             for (String entryRef : entryIds) {
                 if (entries.containsKey(entryRef)) continue;
-                ResourceLocation entryLoc = new ResourceLocation(entryRef);
+                ResourceLocation entryLoc = ResourceLocation.parse(entryRef);
                 String path = "book/" + entryLoc.getPath() + ".json";
-                JsonObject entryJson = loadJson(new ResourceLocation(entryLoc.getNamespace(), path));
+                JsonObject entryJson = loadJson(ResourceLocation.fromNamespaceAndPath(entryLoc.getNamespace(), path));
                 if (entryJson == null) continue;
 
                 String eTitle = getString(entryJson, "title");
@@ -433,7 +433,7 @@ public class GuideBookScreen extends Screen {
                         }
                         case PICTURE -> {
                             // "refraction:textures/gui/tabletimages/foo.png"
-                            ResourceLocation tex = new ResourceLocation(part.extra1);
+                            ResourceLocation tex = ResourceLocation.parse(part.extra1);
                             int[] size = pngSize(tex);
                             int drawW = Math.min(PAGE_WIDTH - 4, size[0]);
                             int drawH = Math.max(1, size[1] * drawW / Math.max(1, size[0]));
@@ -480,8 +480,8 @@ public class GuideBookScreen extends Screen {
         if (behavior instanceof AssemblyRecipe recipe) return recipe.getResult();
         if (behavior instanceof ColorConsumingBehavior recipe) return recipe.getResult();
         if (minecraft != null && minecraft.level != null) {
-            Optional<? extends Recipe<?>> vanilla = minecraft.level.getRecipeManager().byKey(new ResourceLocation(recipeId));
-            if (vanilla.isPresent()) return vanilla.get().getResultItem(minecraft.level.registryAccess());
+            Optional<? extends net.minecraft.world.item.crafting.RecipeHolder<?>> vanilla = minecraft.level.getRecipeManager().byKey(ResourceLocation.parse(recipeId));
+            if (vanilla.isPresent()) return vanilla.get().value().getResultItem(minecraft.level.registryAccess());
         }
         return ItemStack.EMPTY;
     }
@@ -518,7 +518,7 @@ public class GuideBookScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         lastMouseX = mouseX;
         lastMouseY = mouseY;
-        renderBackground(graphics);
+        renderBackground(graphics, 0, 0, 0);
 
         int bx = (width - BG_WIDTH) / 2;
         int by = (height - BG_HEIGHT) / 2;
@@ -631,7 +631,8 @@ public class GuideBookScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		double delta = scrollY;
         flip(delta < 0 ? 1 : -1);
         return true;
     }

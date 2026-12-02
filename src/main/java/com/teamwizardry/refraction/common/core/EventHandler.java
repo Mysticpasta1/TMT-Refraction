@@ -22,16 +22,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nonnull;
 import java.awt.*;
@@ -42,7 +41,7 @@ public class EventHandler {
 	public static final EventHandler INSTANCE = new EventHandler();
 
 	private EventHandler() {
-		MinecraftForge.EVENT_BUS.register(this);
+		NeoForge.EVENT_BUS.register(this);
 	}
 
 	@SubscribeEvent
@@ -58,7 +57,7 @@ public class EventHandler {
 	@SubscribeEvent
 	public void handleGlass(BeamHitEvent event) {
 		if (event.getState().getBlock() instanceof ILightSink) return;
-		if (event.getResult() != Event.Result.DEFAULT) return;
+		if (event.getResult() != BeamHitEvent.Result.DEFAULT) return;
 
 		Beam beam = event.getBeam();
 		Color dye;
@@ -72,7 +71,7 @@ public class EventHandler {
 
 		Color color = new Color(dye.getRed(), dye.getGreen(), dye.getBlue(), (int) (beam.getAlpha() / 1.4));
 		fireColor(event.getWorld(), event.getPos(), event.getState(), beam.finalLoc, beam.finalLoc.subtract(beam.initLoc).normalize(), ConfigValues.GLASS_IOR, color, beam);
-		event.setResult(Event.Result.DENY);
+		event.setResult(BeamHitEvent.Result.DENY);
 	}
 
 	private void fireColor(Level world, BlockPos pos, BlockState state, Vec3 hitPos, Vec3 ref, double IORMod, Color color, Beam beam) {
@@ -194,14 +193,12 @@ public class EventHandler {
 	}
 
 	@SubscribeEvent
-	public void tick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {
-		if (event.phase == net.minecraftforge.event.TickEvent.Phase.START) {
-			var server = ServerLifecycleHooks.getCurrentServer();
-			if (server != null) {
-				var packet = new PacketLaserDisplayTick();
-				server.getPlayerList().getPlayers().forEach(player ->
-						PacketHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet));
-			}
+	public void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Pre event) {
+		var server = ServerLifecycleHooks.getCurrentServer();
+		if (server != null) {
+			var packet = new PacketLaserDisplayTick();
+			server.getPlayerList().getPlayers().forEach(player ->
+					PacketHandler.sendToPlayer(player, packet));
 		}
 	}
 }

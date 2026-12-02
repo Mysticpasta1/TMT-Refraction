@@ -8,8 +8,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -71,7 +71,7 @@ public class ColorConsumingBehavior implements IAssemblyBehavior {
 		if (ticks >= 200) {
 			CapsUtils.clearInventory(items);
 			ItemStack stack = result.copy();
-			stack.getOrCreateTag().putInt("color", color.getRGB());
+			com.teamwizardry.refraction.api.ItemData.putInt(stack, "color", color.getRGB());
 			output.setStackInSlot(0, stack);
 			return false;
 		}

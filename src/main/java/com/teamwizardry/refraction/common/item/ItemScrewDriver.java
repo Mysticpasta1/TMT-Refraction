@@ -1,6 +1,7 @@
 package com.teamwizardry.refraction.common.item;
 
 import com.teamwizardry.refraction.api.IPrecision;
+import com.teamwizardry.refraction.api.ItemData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -61,7 +62,7 @@ public class ItemScrewDriver extends Item {
 
 		if (ori == i) return InteractionResult.FAIL;
 
-		stack.getOrCreateTag().putInt(MODE_TAG, i);
+		ItemData.putInt(stack, MODE_TAG, i);
 		return InteractionResult.SUCCESS;
 	}
 }

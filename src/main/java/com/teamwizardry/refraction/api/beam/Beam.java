@@ -19,10 +19,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.util.INBTSerializable;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.Event;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import com.teamwizardry.refraction.integration.IntegrationEvents;
 
@@ -39,9 +38,9 @@ import java.awt.Color;
  * {@link CompoundTag}, {@code RayTraceResult}->{@link HitResult}, {@code FMLCommonHandler}->
  * {@link ServerLifecycleHooks}, and dimensions are now a {@link ResourceKey}&lt;{@link Level}&gt;
  * (stored by its {@link ResourceLocation}) rather than an int id. The Forge event bus and
- * {@link Event.Result} moved to {@code net.minecraftforge.eventbus.api}.</p>
+ * {@link BeamHitEvent.Result} is event-local now that NeoForge removed {@code Event.Result}.</p>
  */
-public class Beam implements INBTSerializable<CompoundTag> {
+public class Beam {
 
 	public Vec3 initLoc;
 	public Vec3 slope;
@@ -236,20 +235,24 @@ public class Beam implements INBTSerializable<CompoundTag> {
 				BlockPos pos = ((BlockHitResult) trace).getBlockPos();
 				BlockState state = world.getBlockState(pos);
 				BeamHitEvent event = new BeamHitEvent(world, this, pos, state);
-				MinecraftForge.EVENT_BUS.post(event);
-				if (event.getResult() == Event.Result.DEFAULT) {
+				NeoForge.EVENT_BUS.post(event);
+				if (event.getResult() == BeamHitEvent.Result.DEFAULT) {
 					traceCompleted = true;
 					if (state.getBlock() instanceof ILightSink) {
 						traceCompleted = ((ILightSink) state.getBlock()).handleBeam(world, pos, this);
 						pass = false;
 					}
 				} else {
-					traceCompleted = event.getResult() == Event.Result.DENY;
-					pass = event.getResult() == Event.Result.ALLOW;
+					traceCompleted = event.getResult() == BeamHitEvent.Result.DENY;
+					pass = event.getResult() == BeamHitEvent.Result.ALLOW;
 				}
+			} else if (trace instanceof EntityHitResult entityHit) {
+				BeamHitEntityEvent entityEvent = new BeamHitEntityEvent(world, this, entityHit.getEntity());
+				NeoForge.EVENT_BUS.post(entityEvent);
+				traceCompleted = !entityEvent.isCanceled();
 			} else {
-				traceCompleted = trace.getType() != HitResult.Type.ENTITY ||
-						!MinecraftForge.EVENT_BUS.post(new BeamHitEntityEvent(world, this, ((EntityHitResult) trace).getEntity()));
+				// HitResult.Type.MISS (or any future type): nothing was hit, so the beam stops here.
+				traceCompleted = true;
 			}
 			if (!traceCompleted) traceCompleted = recast();
 		}
@@ -279,7 +282,7 @@ public class Beam implements INBTSerializable<CompoundTag> {
 				createSimilarBeam(entity.getViewVector(0)).setEntitySkip(entity).spawn();
 			} else if (((entity instanceof Player && ConfigValues.ALL_BEAM_HARM_PLAYERS) || ConfigValues.ALL_BEAM_HARM_NON_PLAYERS)
 					&& getAlpha() >= 32 && !isAesthetic()) {
-				entity.setSecondsOnFire(1);
+				entity.igniteForSeconds(1);
 				// maxHurtResistantTime -> invulnerableTime (the hurt-immunity counter) in 1.20.1.
 				entity.invulnerableTime = Math.max(5, (10 - (getAlpha() / 255) * 10));
 			}
@@ -318,7 +321,6 @@ public class Beam implements INBTSerializable<CompoundTag> {
 		return super.hashCode();
 	}
 
-	@Override
 	public CompoundTag serializeNBT() {
 		CompoundTag compound = new CompoundTag();
 		compound.putDouble("init_loc_x", initLoc.x);
@@ -338,11 +340,10 @@ public class Beam implements INBTSerializable<CompoundTag> {
 		return compound;
 	}
 
-	@Override
 	public void deserializeNBT(CompoundTag nbt) {
 		if (nbt.contains("dim")) {
 			MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-			ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(nbt.getString("dim")));
+			ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(nbt.getString("dim")));
 			world = server == null ? null : server.getLevel(key);
 		} else throw new NullPointerException("'dim' key not found or missing in deserialized beam object.");
 		if (nbt.contains("init_loc_x") && nbt.contains("init_loc_y") && nbt.contains("init_loc_z")) {

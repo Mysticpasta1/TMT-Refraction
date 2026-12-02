@@ -118,17 +118,17 @@ public class PreviewLevel extends Level {
 
 	@Nullable
 	@Override
-	public MapItemSavedData getMapData(String id) {
+	public MapItemSavedData getMapData(net.minecraft.world.level.saveddata.maps.MapId id) {
 		return delegate.getMapData(id);
 	}
 
 	@Override
-	public int getFreeMapId() {
-		return 0;
+	public net.minecraft.world.level.saveddata.maps.MapId getFreeMapId() {
+		return delegate.getFreeMapId();
 	}
 
 	@Override
-	public void setMapData(String id, MapItemSavedData data) {
+	public void setMapData(net.minecraft.world.level.saveddata.maps.MapId id, MapItemSavedData data) {
 	}
 
 	@Override
@@ -140,7 +140,37 @@ public class PreviewLevel extends Level {
 	}
 
 	@Override
-	public void gameEvent(GameEvent event, Vec3 pos, GameEvent.Context context) {
+	public void gameEvent(net.minecraft.core.Holder<GameEvent> event, Vec3 pos, GameEvent.Context context) {
+	}
+
+	@Override
+	public net.minecraft.world.TickRateManager tickRateManager() {
+		return delegate.tickRateManager();
+	}
+
+	@Override
+	public net.minecraft.world.item.alchemy.PotionBrewing potionBrewing() {
+		return delegate.potionBrewing();
+	}
+
+	@Override
+	public void setDayTimeFraction(float dayTimeFraction) {
+		delegate.setDayTimeFraction(dayTimeFraction);
+	}
+
+	@Override
+	public float getDayTimeFraction() {
+		return delegate.getDayTimeFraction();
+	}
+
+	@Override
+	public float getDayTimePerTick() {
+		return delegate.getDayTimePerTick();
+	}
+
+	@Override
+	public void setDayTimePerTick(float dayTimePerTick) {
+		delegate.setDayTimePerTick(dayTimePerTick);
 	}
 
 	@Override

@@ -13,6 +13,7 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
@@ -27,7 +28,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -53,7 +54,7 @@ public class BlockAssemblyTable extends Block implements EntityBlock, ILightSink
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
 
@@ -68,18 +69,18 @@ public class BlockAssemblyTable extends Block implements EntityBlock, ILightSink
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public InteractionResult use(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
+	public net.minecraft.world.ItemInteractionResult useItemOn(@Nonnull ItemStack heldStack, @Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
 		ItemStack heldItem = playerIn.getItemInHand(hand);
 
 		if (!worldIn.isClientSide) {
 			TileAssemblyTable table = getTE(worldIn, pos);
-			if (table == null) return InteractionResult.PASS;
+			if (table == null) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 
 			if (table.behavior != null) {
 				boolean allowedToEdit = table.behavior.canEditItems(table.inventory, table.output, table.craftingTime);
 				if (allowedToEdit)
 					table.behavior = null;
-				else return InteractionResult.SUCCESS;
+				else return net.minecraft.world.ItemInteractionResult.SUCCESS;
 			}
 
 			if (!table.output.getStackInSlot(0).isEmpty()) {
@@ -97,7 +98,7 @@ public class BlockAssemblyTable extends Block implements EntityBlock, ILightSink
 			table.setChanged();
 			table.sync();
 		}
-		return InteractionResult.sidedSuccess(worldIn.isClientSide);
+		return net.minecraft.world.ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
 	}
 
 	@SuppressWarnings("deprecation")

@@ -48,15 +48,15 @@ public class TileSpectrometer extends MultipleBeamTile {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag) {
-		super.saveAdditional(tag);
+	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(tag, registries);
 		tag.putInt("currentColor", currentColor.getRGB());
 		tag.putInt("alpha", alpha);
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag tag) {
-		super.load(tag);
+	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(tag, registries);
 		if (tag.contains("currentColor")) currentColor = new Color(tag.getInt("currentColor"), true);
 		alpha = tag.getInt("alpha");
 	}

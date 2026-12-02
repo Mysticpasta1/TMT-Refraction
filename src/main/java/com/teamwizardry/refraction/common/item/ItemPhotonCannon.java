@@ -1,5 +1,6 @@
 package com.teamwizardry.refraction.common.item;
 
+import com.teamwizardry.refraction.api.ItemData;
 import com.teamwizardry.refraction.api.ColorUtils;
 import com.teamwizardry.refraction.api.IAmmo;
 import com.teamwizardry.refraction.api.IAmmoConsumer;
@@ -38,10 +39,10 @@ public class ItemPhotonCannon extends Item implements IAmmoConsumer {
 	@Override
 	public InteractionResultHolder<ItemStack> use(@Nonnull Level worldIn, Player playerIn, @Nonnull InteractionHand hand) {
 		ItemStack stack = playerIn.getItemInHand(hand);
-		if (stack.getTag() == null || !stack.getTag().contains("color"))
+		if (!ItemData.contains(stack, "color"))
 			return InteractionResultHolder.fail(stack);
 
-		Color color = new Color(stack.getTag().getInt("color"), true);
+		Color color = new Color(ItemData.getInt(stack, "color", 0xFFFFFF), true);
 		ItemStack ammo = IAmmoConsumer.findAmmo(playerIn, color);
 		if (ammo == null) return InteractionResultHolder.fail(stack);
 		IAmmo ammoItem = (IAmmo) ammo.getItem();
@@ -50,7 +51,7 @@ public class ItemPhotonCannon extends Item implements IAmmoConsumer {
 
 		int ammoColor = ammoItem.getInternalColor(ammo);
 		if (ammoColor != color.getRGB())
-			stack.getOrCreateTag().putInt("color", ammoColor);
+			ItemData.putInt(stack, "color", ammoColor);
 
 		if (!playerIn.getAbilities().instabuild)
 			ammoItem.drain(ammo, 1, false);
@@ -70,12 +71,12 @@ public class ItemPhotonCannon extends Item implements IAmmoConsumer {
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable Level level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.colorLine(stack, tooltip);
 	}
 
 	public Color getColor(ItemStack stack) {
-		Color c = new Color(stack.getOrCreateTag().contains("color") ? stack.getOrCreateTag().getInt("color") : 0xFFFFFF);
+		Color c = new Color(ItemData.getInt(stack, "color", 0xFFFFFF));
 		float[] comps = c.getRGBComponents(null);
 		c = new Color(
 				(float) Math.max(comps[0] - 0.12, 0),

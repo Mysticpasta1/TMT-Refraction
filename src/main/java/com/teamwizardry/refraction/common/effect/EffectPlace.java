@@ -18,10 +18,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.IPlantable;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.common.util.FakePlayerFactory;
-import net.minecraftforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -37,7 +36,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>1.20.1 port: {@code EntityItem}->{@link ItemEntity}, {@code EntityPlayerMP}->{@link ServerPlayer},
  * {@code WorldServer}->{@link ServerLevel}, {@code FakePlayer#interactionManager.processRightClickBlock}
  * -> {@code fakePlayer.gameMode.useItemOn(...)} taking a {@link BlockHitResult}. Item-type checks use
- * {@link BlockItem}/{@link HoeItem}/{@link IPlantable} ({@code ItemBlockSpecial}/{@code ItemSkull} are
+ * {@link BlockItem}/{@link HoeItem} ({@code ItemBlockSpecial}/{@code ItemSkull} are
  * gone — heads are ordinary {@link BlockItem}s now).</p>
  */
 public class EffectPlace extends Effect {
@@ -124,7 +123,7 @@ public class EffectPlace extends Effect {
 	public static boolean isValidItem(ItemStack stack) {
 		if (!stack.isEmpty()) {
 			Item item = stack.getItem();
-			return item instanceof BlockItem || item instanceof IPlantable || item instanceof HoeItem;
+			return item instanceof BlockItem || item instanceof HoeItem;
 		}
 		return false;
 	}

@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "DDD"
+  ],
+  "key": {
+    "A": {
+      "tag": "c:dyes/red"
+    },
+    "B": {
+      "tag": "c:dyes/green"
+    },
+    "C": {
+      "tag": "c:dyes/blue"
+    },
+    "D": {
+      "tag": "c:ingots/iron"
+    },
+    "E": {
+      "item": "refraction:reflective_alloy"
+    },
+    "F": {
+      "tag": "c:glass_panes"
+    }
+  },
+  "result": {
+    "id": "refraction:spectrometer"
+  }
+}

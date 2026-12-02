@@ -1,0 +1,74 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "c:storage_blocks/iron"
+    },
+    {
+      "tag": "c:dusts/redstone"
+    },
+    {
+      "tag": "c:dusts/redstone"
+    },
+    {
+      "tag": "c:dusts/redstone"
+    },
+    {
+      "tag": "c:dusts/glowstone"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    },
+    {
+      "tag": "refraction:lens_glass"
+    }
+  ],
+  "result": {
+    "id": "refraction:laser"
+  },
+  "min_color": [
+    255,
+    64,
+    64,
+    32
+  ],
+  "max_color": [
+    255,
+    106,
+    106,
+    128
+  ]
+}

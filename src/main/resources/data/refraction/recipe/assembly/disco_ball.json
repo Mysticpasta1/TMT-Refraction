@@ -1,0 +1,41 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "tag": "c:gems/diamond"
+    },
+    {
+      "tag": "c:gems/diamond"
+    },
+    {
+      "tag": "c:gems/diamond"
+    },
+    {
+      "tag": "c:gems/diamond"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    }
+  ],
+  "result": {
+    "id": "refraction:disco_ball"
+  },
+  "min_color": [
+    255,
+    0,
+    255,
+    64
+  ],
+  "max_color": [
+    255,
+    0,
+    255,
+    128
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "refraction:grenade"
+    },
+    "title": {
+      "translate": "advancement.refraction.grenade"
+    },
+    "description": {
+      "translate": "advancement.refraction.grenade.desc",
+      "italic": true
+    }
+  },
+  "parent": "refraction:crafted_prism",
+  "criteria": {
+    "craft_book": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "refraction:grenade"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -16,11 +16,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -30,8 +26,8 @@ import java.util.UUID;
 /**
  * Created by Demoniaque
  *
- * <p>1.20.1 port: LibrarianLib's {@code ModuleInventory}/auto-sync becomes a Forge
- * {@link ItemStackHandler} exposed as an {@link ForgeCapabilities#ITEM_HANDLER} capability;
+ * <p>1.20.1 port: LibrarianLib's {@code ModuleInventory}/auto-sync becomes a NeoForge
+ * {@link ItemStackHandler} exposed as an item-handler capability by {@code ModCapabilities};
  * {@code BlockDirectional.FACING}->{@link BlockStateProperties#FACING};
  * {@code net.minecraft.init.Items}->{@link Items}. The glowstone glitter particle effect (formerly
  * {@code ParticleBuilder}/{@code ParticleSpawner} inside a client runnable — which also incorrectly
@@ -56,8 +52,6 @@ public class TileLaser extends BlockEntity implements IBeamOwner {
 			setChanged();
 		}
 	};
-	private final LazyOptional<IItemHandler> inventoryCap = LazyOptional.of(() -> inventory);
-
 	public int tick = 0;
 
 	public TileLaser(BlockPos pos, BlockState state) {
@@ -87,19 +81,6 @@ public class TileLaser extends BlockEntity implements IBeamOwner {
 		}
 	}
 
-	@Nonnull
-	@Override
-	public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction facing) {
-		if (capability == ForgeCapabilities.ITEM_HANDLER) return inventoryCap.cast();
-		return super.getCapability(capability, facing);
-	}
-
-	@Override
-	public void invalidateCaps() {
-		super.invalidateCaps();
-		inventoryCap.invalidate();
-	}
-
 	@Nullable
 	@Override
 	public UUID getBeamOwner() {
@@ -113,17 +94,17 @@ public class TileLaser extends BlockEntity implements IBeamOwner {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag) {
-		super.saveAdditional(tag);
-		tag.put("inventory", inventory.serializeNBT());
+	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(tag, registries);
+		tag.put("inventory", inventory.serializeNBT(registries));
 		tag.putInt("tick", tick);
 		IBeamOwner.save(tag, beamOwner);
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag tag) {
-		super.load(tag);
-		if (tag.contains("inventory")) inventory.deserializeNBT(tag.getCompound("inventory"));
+	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(tag, registries);
+		if (tag.contains("inventory")) inventory.deserializeNBT(registries, tag.getCompound("inventory"));
 		tick = tag.getInt("tick");
 		beamOwner = IBeamOwner.load(tag);
 	}

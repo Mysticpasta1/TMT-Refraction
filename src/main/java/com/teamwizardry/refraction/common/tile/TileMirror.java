@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
@@ -45,11 +46,6 @@ public class TileMirror extends BlockEntity {
 		super(ModBlockEntities.MIRROR.get(), pos, state);
 	}
 
-	/** Rendered at full extent so the reflected beam is never frustum-culled. */
-	@Override
-	public AABB getRenderBoundingBox() {
-		return new AABB(getBlockPos()).inflate(256);
-	}
 
 	public float getRotX() {
 		return powered ? rotXPowered : rotXUnpowered;
@@ -91,9 +87,9 @@ public class TileMirror extends BlockEntity {
 	}
 
 	@Override
-	public CompoundTag getUpdateTag() {
-		CompoundTag tag = super.getUpdateTag();
-		saveAdditional(tag);
+	public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+		CompoundTag tag = super.getUpdateTag(registries);
+		saveAdditional(tag, registries);
 		return tag;
 	}
 
@@ -197,8 +193,8 @@ public class TileMirror extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(CompoundTag tag) {
-		super.saveAdditional(tag);
+	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(tag, registries);
 		tag.putFloat("rotXUnpowered", rotXUnpowered);
 		tag.putFloat("rotYUnpowered", rotYUnpowered);
 		tag.putFloat("rotXPowered", rotXPowered);
@@ -214,8 +210,8 @@ public class TileMirror extends BlockEntity {
 	}
 
 	@Override
-	public void load(CompoundTag tag) {
-		super.load(tag);
+	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(tag, registries);
 		rotXUnpowered = tag.getFloat("rotXUnpowered");
 		rotYUnpowered = tag.getFloat("rotYUnpowered");
 		rotXPowered = tag.getFloat("rotXPowered");

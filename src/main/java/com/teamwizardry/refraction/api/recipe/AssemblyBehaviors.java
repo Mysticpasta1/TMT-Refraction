@@ -2,7 +2,7 @@ package com.teamwizardry.refraction.api.recipe;
 
 import com.google.common.collect.HashBiMap;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.fml.ModLoadingContext;
+import net.neoforged.fml.ModLoadingContext;
 
 import java.awt.Color;
 import java.util.function.Function;

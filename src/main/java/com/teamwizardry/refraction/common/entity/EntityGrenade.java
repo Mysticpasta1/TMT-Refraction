@@ -44,7 +44,7 @@ public class EntityGrenade extends ThrowableProjectile {
 	/**
 	 * The burst, fixed once at detonation. Re-rolling direction and colour every tick (as this used to)
 	 * meant every ray's light trail landed on fresh blocks each tick, so the light tracker re-set — and
-	 * Colorful Lighting re-flooded — every block, every tick, for the whole 50-tick burst, then left the
+	 * Lighting re-flooded — every block, every tick, for the whole 50-tick burst, then left the
 	 * scattered trails to linger. Frozen rays fired from a frozen origin lay the same short trails every
 	 * tick, so the tracker's steady state skips them entirely after the first tick and they fade together.
 	 */
@@ -70,8 +70,8 @@ public class EntityGrenade extends ThrowableProjectile {
 	}
 
 	@Override
-	protected void defineSynchedData() {
-		this.getEntityData().define(DATA_COLOR, 0);
+	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+		builder.define(DATA_COLOR, 0);
 	}
 
 	private void applyColor(Color color) {

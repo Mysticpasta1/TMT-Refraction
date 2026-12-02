@@ -5,11 +5,10 @@ import com.teamwizardry.refraction.api.IAmmo;
 import com.teamwizardry.refraction.api.IAmmoConsumer;
 import com.teamwizardry.refraction.init.ModItems;
 import net.minecraft.client.Minecraft;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.SubscribeEvent;
 
 import java.awt.*;
 import java.util.HashSet;
@@ -26,20 +25,18 @@ public class GunOverlay {
 	private static final float SELECTOR_ALPHA = 0.7F;
 
 	public GunOverlay() {
-		MinecraftForge.EVENT_BUS.register(this);
+		NeoForge.EVENT_BUS.register(this);
 	}
 
 	@SubscribeEvent
-	public void overlay(RenderGuiOverlayEvent.Post event) {
+	public void overlay(RenderGuiEvent.Post event) {
 		ItemStack stack = getItemInHand(ModItems.PHOTON_CANNON.get());
-		if (event.getOverlay().id().getPath().contains("hotbar")) return;
 		if (stack == null) return;
 
 		var res = Minecraft.getInstance().getWindow();
 		int posX = res.getGuiScaledWidth();
 		int posY = res.getGuiScaledHeight();
 
-		CompoundTag compound = stack.getTag();
 		var player = Minecraft.getInstance().player;
 		if (player.isShiftKeyDown()) {
 			List<ItemStack> ammoList = IAmmoConsumer.findAllAmmo(player);
@@ -54,28 +51,24 @@ public class GunOverlay {
 			float anglePerSegment = anglePerColor / numSegmentsPerArc;
 			float angle = 0;
 
-			Color gunColor = Color.WHITE;
-			if (compound != null && compound.contains("color"))
-				gunColor = new Color(compound.getInt("color"));
+			Color gunColor = new Color(com.teamwizardry.refraction.api.ItemData.getInt(stack, "color", 0xFFFFFF));
 
 			var poseStack = event.getGuiGraphics().pose();
 			poseStack.pushPose();
 			poseStack.translate(posX / 2f, posY / 2f, 0);
 
-			Tesselator tess = Tesselator.getInstance();
-			BufferBuilder bb = tess.getBuilder();
 			for (Color color : colors) {
 				float[] colorVals = color.getRGBColorComponents(null);
-				bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+				BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 				for (int i = 0; i < numSegmentsPerArc; i++) {
 					int currentRadius = SELECTOR_RADIUS + (gunColor.equals(color) ? SELECTOR_SHIFT : 0);
 					float currentAngle = i * anglePerSegment + angle;
-					bb.vertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
-					bb.vertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
-					bb.vertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
-					bb.vertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).color(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA).endVertex();
+					bb.addVertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
+					bb.addVertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
+					bb.addVertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
+					bb.addVertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
 				}
-				tess.end();
+				com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
 				angle += anglePerColor;
 			}
 

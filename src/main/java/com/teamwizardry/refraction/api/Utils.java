@@ -3,6 +3,7 @@ package com.teamwizardry.refraction.api;
 import com.teamwizardry.refraction.api.beam.IReflectiveArmor;
 import com.teamwizardry.refraction.api.internal.DummyInternalHandler;
 import com.teamwizardry.refraction.api.internal.IInternalHandler;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -15,7 +16,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -137,15 +137,15 @@ public final class Utils {
 
 	@Nullable
 	public static ItemStack getStackFromString(String itemId) {
-		ResourceLocation location = new ResourceLocation(itemId);
+		ResourceLocation location = ResourceLocation.parse(itemId);
 		ItemStack stack = null;
 
-		if (ForgeRegistries.ITEMS.containsKey(location)) {
-			Item item = ForgeRegistries.ITEMS.getValue(location);
+		if (BuiltInRegistries.ITEM.containsKey(location)) {
+			Item item = BuiltInRegistries.ITEM.get(location);
 			if (item != null) stack = new ItemStack(item);
 
-		} else if (ForgeRegistries.BLOCKS.containsKey(location)) {
-			Block block = ForgeRegistries.BLOCKS.getValue(location);
+		} else if (BuiltInRegistries.BLOCK.containsKey(location)) {
+			Block block = BuiltInRegistries.BLOCK.get(location);
 			if (block != null) stack = new ItemStack(block);
 
 		}

@@ -44,8 +44,8 @@ public abstract class MultipleBeamTile extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag cmp) {
-		super.saveAdditional(cmp);
+	protected void saveAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(cmp, registries);
 		if (outputBeam != null)
 			cmp.put("output", outputBeam.serializeNBT());
 
@@ -58,8 +58,8 @@ public abstract class MultipleBeamTile extends BlockEntity {
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag cmp) {
-		super.load(cmp);
+	public void loadAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(cmp, registries);
 		if (cmp.contains("output"))
 			outputBeam = new Beam(cmp.getCompound("output"));
 
@@ -73,9 +73,9 @@ public abstract class MultipleBeamTile extends BlockEntity {
 
 	@Nonnull
 	@Override
-	public CompoundTag getUpdateTag() {
+	public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
 		CompoundTag tag = new CompoundTag();
-		saveAdditional(tag);
+		saveAdditional(tag, registries);
 		return tag;
 	}
 

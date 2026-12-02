@@ -1,11 +1,12 @@
 package com.teamwizardry.refraction.common.network;
 
+import com.teamwizardry.refraction.api.Constants;
 import com.teamwizardry.refraction.common.tile.TileBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.network.NetworkEvent;
-
-import java.util.function.Supplier;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
  * Toggles a confirm-armed build on the builder: {@code arm = true} starts placing (without needing
@@ -14,21 +15,22 @@ import java.util.function.Supplier;
  * from the latest painted grid. The current blueprint is sent separately by the editor's save packet
  * so the server builds from the latest painted grid.
  */
-public record PacketBuilderArm(BlockPos pos, boolean arm, boolean reset) {
+public record PacketBuilderArm(BlockPos pos, boolean arm, boolean reset) implements CustomPacketPayload {
 
-	public static void encode(PacketBuilderArm msg, FriendlyByteBuf buf) {
-		buf.writeBlockPos(msg.pos);
-		buf.writeBoolean(msg.arm);
-		buf.writeBoolean(msg.reset);
-	}
+	public static final CustomPacketPayload.Type<PacketBuilderArm> TYPE =
+			new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "builder_arm"));
 
-	public static PacketBuilderArm decode(FriendlyByteBuf buf) {
-		return new PacketBuilderArm(buf.readBlockPos(), buf.readBoolean(), buf.readBoolean());
-	}
+	public static final StreamCodec<FriendlyByteBuf, PacketBuilderArm> STREAM_CODEC = StreamCodec.of(
+			(buf, msg) -> {
+				buf.writeBlockPos(msg.pos);
+				buf.writeBoolean(msg.arm);
+				buf.writeBoolean(msg.reset);
+			},
+			buf -> new PacketBuilderArm(buf.readBlockPos(), buf.readBoolean(), buf.readBoolean()));
 
-	public static void handle(PacketBuilderArm msg, Supplier<NetworkEvent.Context> ctx) {
-		ctx.get().enqueueWork(() -> {
-			var player = ctx.get().getSender();
+	public static void handle(PacketBuilderArm msg, IPayloadContext ctx) {
+		ctx.enqueueWork(() -> {
+			var player = ctx.player();
 			if (player != null) {
 				var world = player.getCommandSenderWorld();
 				if (world.getBlockEntity(msg.pos) instanceof TileBuilder builder) {
@@ -46,6 +48,10 @@ public record PacketBuilderArm(BlockPos pos, boolean arm, boolean reset) {
 				}
 			}
 		});
-		ctx.get().setPacketHandled(true);
+	}
+
+	@Override
+	public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+		return TYPE;
 	}
 }

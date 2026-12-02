@@ -13,12 +13,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -33,7 +29,7 @@ import java.util.Map;
  * <p>1.20.1 port: extends the ported {@link MultipleBeamTile}. LibrarianLib's custom byte-stream sync
  * ({@code readCustomBytes}/{@code writeCustomBytes} + {@code CommonUtilMethods}) is dropped in favour
  * of vanilla NBT sync (inherited {@code getUpdateTag}/{@code getUpdatePacket}); the two inventories
- * are exposed as {@link ForgeCapabilities#ITEM_HANDLER} capabilities (output on {@link Direction#DOWN},
+ * are exposed as NeoForge item-handler capabilities (output on {@link Direction#DOWN},
  * inventory on the other sides). The assembly-recipe API ({@code AssemblyBehaviors}/
  * {@code IAssemblyBehavior}) and the progress/done particle packets are part of later milestones and
  * are referenced/stubbed here.</p>
@@ -106,9 +102,6 @@ public class TileAssemblyTable extends MultipleBeamTile {
 		}
 	};
 
-	private final LazyOptional<IItemHandler> outputCap = LazyOptional.of(() -> output);
-	private final LazyOptional<IItemHandler> inventoryCap = LazyOptional.of(() -> inventory);
-
 	public int craftingTime = 0;
 
 	public TileAssemblyTable(BlockPos pos, BlockState state) {
@@ -116,22 +109,22 @@ public class TileAssemblyTable extends MultipleBeamTile {
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag cmp) {
-		super.load(cmp);
+	public void loadAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(cmp, registries);
 		behaviorKey = cmp.contains("behavior") && !cmp.getString("behavior").isEmpty()
 				? cmp.getString("behavior") : null;
 		behavior = null; // re-resolved on the next tick, once a level (and recipe manager) exists
-		inventory.deserializeNBT(cmp.getCompound("items"));
-		output.deserializeNBT(cmp.getCompound("beamOutputs"));
+		inventory.deserializeNBT(registries, cmp.getCompound("items"));
+		output.deserializeNBT(registries, cmp.getCompound("beamOutputs"));
 		craftingTime = cmp.getInt("craftingTime");
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag cmp) {
-		super.saveAdditional(cmp);
+	protected void saveAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(cmp, registries);
 		if (behaviorKey != null) cmp.putString("behavior", behaviorKey);
-		cmp.put("items", inventory.serializeNBT());
-		cmp.put("beamOutputs", output.serializeNBT());
+		cmp.put("items", inventory.serializeNBT(registries));
+		cmp.put("beamOutputs", output.serializeNBT(registries));
 		cmp.putInt("craftingTime", craftingTime);
 	}
 
@@ -142,8 +135,8 @@ public class TileAssemblyTable extends MultipleBeamTile {
 	private Iterable<Map.Entry<String, IAssemblyBehavior>> allBehaviors() {
 		List<Map.Entry<String, IAssemblyBehavior>> all = new ArrayList<>();
 		if (level != null)
-			for (AssemblyTableRecipe recipe : level.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLY_TYPE.get()))
-				all.add(Map.entry(recipe.getId().toString(), recipe));
+			for (net.minecraft.world.item.crafting.RecipeHolder<AssemblyTableRecipe> holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLY_TYPE.get()))
+				all.add(Map.entry(holder.id().toString(), holder.value()));
 		for (Map.Entry<String, IAssemblyBehavior> entry : AssemblyBehaviors.getBehaviors().entrySet())
 			all.add(Map.entry(entry.getKey(), entry.getValue()));
 		return all;
@@ -166,26 +159,6 @@ public class TileAssemblyTable extends MultipleBeamTile {
 		return null;
 	}
 
-	@Nonnull
-	@Override
-	public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction facing) {
-		if (capability == ForgeCapabilities.ITEM_HANDLER)
-			return (facing == Direction.DOWN ? outputCap : inventoryCap).cast();
-		return super.getCapability(capability, facing);
-	}
-
-	@Override
-	public void invalidateCaps() {
-		super.invalidateCaps();
-		outputCap.invalidate();
-		inventoryCap.invalidate();
-	}
-
-	@Nonnull
-	@Override
-	public AABB getRenderBoundingBox() {
-		return new AABB(getBlockPos()).inflate(256);
-	}
 
 	@Override
 	public void serverTick() {
@@ -206,7 +179,7 @@ public class TileAssemblyTable extends MultipleBeamTile {
 							4, 0.3, 0.15, 0.3, 0.0);
 			} else {
 				EventAssemblyTableCraft eventAssemblyTableCraft = new EventAssemblyTableCraft(level, worldPosition, output.getStackInSlot(0));
-				MinecraftForge.EVENT_BUS.post(eventAssemblyTableCraft);
+				NeoForge.EVENT_BUS.post(eventAssemblyTableCraft);
 				this.behavior = null;
 				behaviorKey = null;
 				// Done: green flash (was PacketAssemblyDoneParticles).

@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "refraction:prism"
+    },
+    "title": {
+      "translate": "advancement.refraction.prism"
+    },
+    "description": {
+      "translate": "advancement.refraction.prism.desc",
+      "italic": true
+    },
+    "background": "refraction:textures/block/reflective_alloy_block.png"
+  },
+  "criteria": {
+    "craft_book": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "refraction:prism"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

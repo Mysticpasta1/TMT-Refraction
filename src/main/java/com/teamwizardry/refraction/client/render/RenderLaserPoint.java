@@ -17,7 +17,7 @@ import javax.annotation.Nonnull;
 
 public class RenderLaserPoint extends EntityRenderer<EntityLaserPointer> {
 
-	private static final ResourceLocation LOC = new ResourceLocation(Constants.MOD_ID, "textures/laser_dot.png");
+	private static final ResourceLocation LOC = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/laser_dot.png");
 
 	public RenderLaserPoint(EntityRendererProvider.Context ctx) {
 		super(ctx);
@@ -53,52 +53,51 @@ public class RenderLaserPoint extends EntityRenderer<EntityLaserPointer> {
 		RenderSystem.setShaderColor(1, 0, 0, 1);
 
 		Tesselator t = Tesselator.getInstance();
-		BufferBuilder bb = t.getBuilder();
 
 		Matrix4f mat = poseStack.last().pose();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+		BufferBuilder bb = t.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 
 		double M = 0.1;
 		double m = -0.1;
 		double o = -margin;
 
 		if (isX || all) {
-			bb.vertex(mat, (float) -o, (float) m, (float) m).uv(0, 0).endVertex();
-			bb.vertex(mat, (float) -o, (float) m, (float) M).uv(1, 0).endVertex();
-			bb.vertex(mat, (float) -o, (float) M, (float) M).uv(1, 1).endVertex();
-			bb.vertex(mat, (float) -o, (float) M, (float) m).uv(0, 1).endVertex();
+			bb.addVertex(mat, (float) -o, (float) m, (float) m).setUv(0, 0);
+			bb.addVertex(mat, (float) -o, (float) m, (float) M).setUv(1, 0);
+			bb.addVertex(mat, (float) -o, (float) M, (float) M).setUv(1, 1);
+			bb.addVertex(mat, (float) -o, (float) M, (float) m).setUv(0, 1);
 
-			bb.vertex(mat, (float) o, (float) M, (float) m).uv(0, 1).endVertex();
-			bb.vertex(mat, (float) o, (float) M, (float) M).uv(1, 1).endVertex();
-			bb.vertex(mat, (float) o, (float) m, (float) M).uv(1, 0).endVertex();
-			bb.vertex(mat, (float) o, (float) m, (float) m).uv(0, 0).endVertex();
+			bb.addVertex(mat, (float) o, (float) M, (float) m).setUv(0, 1);
+			bb.addVertex(mat, (float) o, (float) M, (float) M).setUv(1, 1);
+			bb.addVertex(mat, (float) o, (float) m, (float) M).setUv(1, 0);
+			bb.addVertex(mat, (float) o, (float) m, (float) m).setUv(0, 0);
 		}
 
 		if (isY || all) {
-			bb.vertex(mat, (float) m, (float) -o, (float) m).uv(0, 0).endVertex();
-			bb.vertex(mat, (float) M, (float) -o, (float) m).uv(1, 0).endVertex();
-			bb.vertex(mat, (float) M, (float) -o, (float) M).uv(1, 1).endVertex();
-			bb.vertex(mat, (float) m, (float) -o, (float) M).uv(0, 1).endVertex();
+			bb.addVertex(mat, (float) m, (float) -o, (float) m).setUv(0, 0);
+			bb.addVertex(mat, (float) M, (float) -o, (float) m).setUv(1, 0);
+			bb.addVertex(mat, (float) M, (float) -o, (float) M).setUv(1, 1);
+			bb.addVertex(mat, (float) m, (float) -o, (float) M).setUv(0, 1);
 
-			bb.vertex(mat, (float) m, (float) o, (float) M).uv(0, 1).endVertex();
-			bb.vertex(mat, (float) M, (float) o, (float) M).uv(1, 1).endVertex();
-			bb.vertex(mat, (float) M, (float) o, (float) m).uv(1, 0).endVertex();
-			bb.vertex(mat, (float) m, (float) o, (float) m).uv(0, 0).endVertex();
+			bb.addVertex(mat, (float) m, (float) o, (float) M).setUv(0, 1);
+			bb.addVertex(mat, (float) M, (float) o, (float) M).setUv(1, 1);
+			bb.addVertex(mat, (float) M, (float) o, (float) m).setUv(1, 0);
+			bb.addVertex(mat, (float) m, (float) o, (float) m).setUv(0, 0);
 		}
 
 		if (isZ || all) {
-			bb.vertex(mat, (float) m, (float) m, (float) o).uv(0, 0).endVertex();
-			bb.vertex(mat, (float) M, (float) m, (float) o).uv(1, 0).endVertex();
-			bb.vertex(mat, (float) M, (float) M, (float) o).uv(1, 1).endVertex();
-			bb.vertex(mat, (float) m, (float) M, (float) o).uv(0, 1).endVertex();
+			bb.addVertex(mat, (float) m, (float) m, (float) o).setUv(0, 0);
+			bb.addVertex(mat, (float) M, (float) m, (float) o).setUv(1, 0);
+			bb.addVertex(mat, (float) M, (float) M, (float) o).setUv(1, 1);
+			bb.addVertex(mat, (float) m, (float) M, (float) o).setUv(0, 1);
 
-			bb.vertex(mat, (float) m, (float) M, (float) -o).uv(0, 1).endVertex();
-			bb.vertex(mat, (float) M, (float) M, (float) -o).uv(1, 1).endVertex();
-			bb.vertex(mat, (float) M, (float) m, (float) -o).uv(1, 0).endVertex();
-			bb.vertex(mat, (float) m, (float) m, (float) -o).uv(0, 0).endVertex();
+			bb.addVertex(mat, (float) m, (float) M, (float) -o).setUv(0, 1);
+			bb.addVertex(mat, (float) M, (float) M, (float) -o).setUv(1, 1);
+			bb.addVertex(mat, (float) M, (float) m, (float) -o).setUv(1, 0);
+			bb.addVertex(mat, (float) m, (float) m, (float) -o).setUv(0, 0);
 		}
 
-		t.end();
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
 
 		// Restore shared render state. RenderSystem.setShaderColor is a global uniform that persists
 		// until changed (unlike 1.12's GlStateManager.color); leaving it red bled into the later

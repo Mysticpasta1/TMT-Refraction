@@ -34,7 +34,7 @@ public record DimWithPos(ResourceKey<Level> dim, BlockPos pos) {
 
 	public static DimWithPos fromString(String s) {
 		int split = s.lastIndexOf(';');
-		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(s.substring(0, split)));
+		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(s.substring(0, split)));
 		BlockPos pos = BlockPos.of(Long.parseLong(s.substring(split + 1)));
 		return new DimWithPos(dim, pos);
 	}

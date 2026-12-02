@@ -6,11 +6,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -22,9 +22,9 @@ import java.util.Set;
  * Created by Demoniaque.
  *
  * <p>1.20.1 port: {@code World}->{@link Level}, {@code IBlockState}->{@link BlockState},
- * {@code SoundCategory}->{@link SoundSource}, {@code WorldTickEvent}->{@link TickEvent.LevelTickEvent},
+ * {@code SoundCategory}->{@link SoundSource}, {@code WorldTickEvent}->{@link LevelTickEvent},
  * {@code WorldEvent.Load}->{@link LevelEvent.Load}, {@code BlockEvent} moved to
- * {@code net.minecraftforge.event.level}, dimension comparison via {@link Level#dimension()}.</p>
+ * {@code net.neoforged.neoforge.event.level}, dimension comparison via {@link Level#dimension()}.</p>
  */
 public class SoundManager {
 
@@ -35,7 +35,7 @@ public class SoundManager {
 	public static Set<SpeakerNode> speakerNodes = new HashSet<>();
 
 	private SoundManager() {
-		MinecraftForge.EVENT_BUS.register(this);
+		NeoForge.EVENT_BUS.register(this);
 	}
 
 	/**
@@ -72,12 +72,11 @@ public class SoundManager {
 	}
 
 	@SubscribeEvent
-	public void tick(TickEvent.LevelTickEvent event) {
-		if (event.phase != TickEvent.Phase.END) return;
+	public void tick(LevelTickEvent.Post event) {
 		speakerNodes.removeIf(node -> {
 			if (node.world == null) return false;
 			BlockState state = node.world.getBlockState(node.pos);
-			if (event.level.dimension() != node.world.dimension()) return false;
+			if (event.getLevel().dimension() != node.world.dimension()) return false;
 			if (state.getBlock() == node.speaker.block) {
 
 				boolean shouldEmit = shouldEmit(node.world, node.pos);

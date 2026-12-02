@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "refraction:translocator"
+    },
+    "title": {
+      "translate": "advancement.refraction.translocator"
+    },
+    "description": {
+      "translate": "advancement.refraction.translocator.desc",
+      "italic": true
+    }
+  },
+  "parent": "refraction:crafted_prism",
+  "criteria": {
+    "craft_book": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "refraction:translocator"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

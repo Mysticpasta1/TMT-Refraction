@@ -1,0 +1,75 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "item": "refraction:axyz"
+    },
+    {
+      "item": "refraction:axyz"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:optic_fiber"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "tag": "refraction:ingot_reflective_alloy"
+    },
+    {
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "item": "minecraft:ender_eye"
+    },
+    {
+      "tag": "c:ingots/netherite"
+    },
+    {
+      "tag": "c:ingots/netherite"
+    },
+    {
+      "item": "minecraft:obsidian"
+    },
+    {
+      "item": "minecraft:obsidian"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "id": "refraction:wormhole"
+  },
+  "min_color": [
+    128,
+    0,
+    255,
+    200
+  ],
+  "max_color": [
+    200,
+    96,
+    255,
+    255
+  ]
+}

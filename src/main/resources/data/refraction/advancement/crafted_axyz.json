@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "refraction:axyz"
+    },
+    "title": {
+      "translate": "advancement.refraction.axyz"
+    },
+    "description": {
+      "translate": "advancement.refraction.axyz.desc",
+      "italic": true
+    }
+  },
+  "parent": "refraction:crafted_translocator",
+  "criteria": {
+    "craft_book": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "refraction:axyz"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

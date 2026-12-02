@@ -12,10 +12,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.LogicalSide;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.LogicalSide;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -32,7 +32,7 @@ import java.util.WeakHashMap;
  * ({@link BlockHitResult}/{@link EntityHitResult}), {@code AxisAlignedBB}->{@link AABB},
  * {@code getEntitiesWithinAABB}->{@link Level#getEntitiesOfClass}. The subscribed tick event moved
  * from {@code fml...gameevent.TickEvent.WorldTickEvent} to
- * {@link net.minecraftforge.event.TickEvent.LevelTickEvent}, and {@code Side}->{@link LogicalSide}.</p>
+ * {@link LevelTickEvent}, and {@code Side}->{@link LogicalSide}.</p>
  */
 public class EffectTracker {
 
@@ -47,7 +47,7 @@ public class EffectTracker {
 	public EffectTracker(Level world) {
 		this.world = new WeakReference<>(world);
 		this.blockTracker = new BlockTracker(world);
-		MinecraftForge.EVENT_BUS.register(this);
+		NeoForge.EVENT_BUS.register(this);
 	}
 
 	public static void addEffect(Level world, Vec3 pos, Effect effect) {
@@ -86,8 +86,8 @@ public class EffectTracker {
 	}
 
 	@SubscribeEvent
-	public void tick(TickEvent.LevelTickEvent event) {
-		if (event.phase == TickEvent.Phase.START && event.side == LogicalSide.SERVER) {
+	public void tick(LevelTickEvent.Pre event) {
+		if (!event.getLevel().isClientSide) {
 
 			blockTracker.generateEffects();
 

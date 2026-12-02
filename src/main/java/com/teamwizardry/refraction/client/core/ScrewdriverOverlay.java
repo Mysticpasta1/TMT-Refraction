@@ -8,10 +8,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.event.RenderHighlightEvent;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.SubscribeEvent;
 
 import static com.teamwizardry.refraction.api.IPrecision.Helper.getRotationIndex;
 import static com.teamwizardry.refraction.api.IPrecision.Helper.getRotationMultiplier;
@@ -21,17 +21,16 @@ public class ScrewdriverOverlay {
 	private BlockPos highlighting;
 
 	private ScrewdriverOverlay() {
-		MinecraftForge.EVENT_BUS.register(this);
+		NeoForge.EVENT_BUS.register(this);
 	}
 
 	@SubscribeEvent
-	public void overlay(RenderGuiOverlayEvent.Post event) {
+	public void overlay(RenderGuiEvent.Post event) {
 		ItemStack stack = getItemInHand(ModItems.SCREW_DRIVER.get());
 		if (stack == null)
 			return;
 
-		if (event.getOverlay().id().getPath().contains("hotbar")) {
-			var res = Minecraft.getInstance().getWindow();
+		var res = Minecraft.getInstance().getWindow();
 			var poseStack = event.getGuiGraphics().pose();
 
 			double SQRT2 = Math.sqrt(0.5);
@@ -55,10 +54,9 @@ public class ScrewdriverOverlay {
 			poseStack.translate(posX, posY, 0);
 
 			Tesselator tessellator = Tesselator.getInstance();
-			BufferBuilder bb = tessellator.getBuilder();
 
-			bb.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION);
-			bb.vertex(0, 0, 0).endVertex();
+			BufferBuilder bb = tessellator.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION);
+			bb.addVertex(0, 0, 0);
 
 			double[] vec = {0, -circleRadius};
 			vec = rot(vec, -angle / 2 - 45);
@@ -66,34 +64,31 @@ public class ScrewdriverOverlay {
 			double ang = angle;
 			do {
 				double[] v = rot(vec, ang);
-				bb.vertex(v[0], v[1], 0).endVertex();
+				bb.addVertex((float) v[0], (float) v[1], 0);
 				ang -= 5.0;
 			} while (ang > 0);
 
-			bb.vertex(vec[0], vec[1], 0).endVertex();
+			bb.addVertex((float) vec[0], (float) vec[1], 0);
 
-			tessellator.end();
+			com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
 
 			int width = Minecraft.getInstance().font.width(text);
 			event.getGuiGraphics().drawString(Minecraft.getInstance().font, text, -width - (int) (circleRadius * SQRT2), -9 - (int) (circleRadius * SQRT2), 0x000000, false);
 
 			poseStack.popPose();
-		}
 
-		if (event.getOverlay().id().getPath().contains("crosshair")) {
 			if (highlighting != null) {
 				var level = Minecraft.getInstance().level;
 				BlockState state = level.getBlockState(highlighting);
 				if (state.getBlock() instanceof IPrecision prec) {
-					var poseStack = event.getGuiGraphics().pose();
-					poseStack.pushPose();
+					var labelPose = event.getGuiGraphics().pose();
+					labelPose.pushPose();
 					String s = prec.getRotX(level, highlighting) + ", " + prec.getRotY(level, highlighting);
-					event.getGuiGraphics().drawString(Minecraft.getInstance().font, s, event.getWindow().getGuiScaledWidth() / 2 - Minecraft.getInstance().font.width(s) / 2, event.getWindow().getGuiScaledHeight() / 2 + 30, 0xFFFFFF, false);
-					poseStack.popPose();
+					event.getGuiGraphics().drawString(Minecraft.getInstance().font, s, Minecraft.getInstance().getWindow().getGuiScaledWidth() / 2 - Minecraft.getInstance().font.width(s) / 2, Minecraft.getInstance().getWindow().getGuiScaledHeight() / 2 + 30, 0xFFFFFF, false);
+					labelPose.popPose();
 					highlighting = null;
 				}
 			}
-		}
 	}
 
 	@SubscribeEvent

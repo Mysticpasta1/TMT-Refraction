@@ -1,0 +1,12 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "item": "refraction:light_cartridge"
+    }
+  ],
+  "result": {
+    "id": "refraction:light_cartridge"
+  },
+  "color_from_beam": true
+}

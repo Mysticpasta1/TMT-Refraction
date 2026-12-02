@@ -58,14 +58,14 @@ public class TileCreativeLaser extends BlockEntity implements IBeamOwner {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag) {
-		super.saveAdditional(tag);
+	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.saveAdditional(tag, registries);
 		IBeamOwner.save(tag, beamOwner);
 	}
 
 	@Override
-	public void load(@Nonnull CompoundTag tag) {
-		super.load(tag);
+	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		super.loadAdditional(tag, registries);
 		beamOwner = IBeamOwner.load(tag);
 	}
 }

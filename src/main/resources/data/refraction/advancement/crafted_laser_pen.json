@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "refraction:laser_pen"
+    },
+    "title": {
+      "translate": "advancement.refraction.laser_pen"
+    },
+    "description": {
+      "translate": "advancement.refraction.laser_pen.desc",
+      "italic": true
+    }
+  },
+  "parent": "refraction:crafted_prism",
+  "criteria": {
+    "craft_book": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "refraction:laser_pen"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

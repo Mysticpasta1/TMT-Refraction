@@ -3,6 +3,7 @@ package com.teamwizardry.refraction.client.core;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -18,8 +19,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.minecraftforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 import javax.annotation.Nullable;
 
@@ -110,20 +111,17 @@ public final class BlockPreviewHelper {
 	 */
 	public static VertexConsumer posed(VertexConsumer parent, org.joml.Matrix4f matrix) {
 		return new VertexConsumer() {
-			public VertexConsumer vertex(double x, double y, double z) {
-				org.joml.Vector4f v = matrix.transform(new org.joml.Vector4f((float) x, (float) y, (float) z, 1.0F));
-				parent.vertex(v.x(), v.y(), v.z());
+			public VertexConsumer addVertex(float x, float y, float z) {
+				org.joml.Vector4f v = matrix.transform(new org.joml.Vector4f(x, y, z, 1.0F));
+				parent.addVertex(v.x(), v.y(), v.z());
 				return this;
 			}
 
-			public VertexConsumer color(int r, int g, int b, int a) { parent.color(r, g, b, a); return this; }
-			public VertexConsumer uv(float u, float v) { parent.uv(u, v); return this; }
-			public VertexConsumer overlayCoords(int u, int v) { parent.overlayCoords(u, v); return this; }
-			public VertexConsumer uv2(int u, int v) { parent.uv2(u, v); return this; }
-			public VertexConsumer normal(float x, float y, float z) { parent.normal(x, y, z); return this; }
-			public void endVertex() { parent.endVertex(); }
-			public void defaultColor(int r, int g, int b, int a) { parent.defaultColor(r, g, b, a); }
-			public void unsetDefaultColor() { parent.unsetDefaultColor(); }
+			public VertexConsumer setColor(int r, int g, int b, int a) { parent.setColor(r, g, b, a); return this; }
+			public VertexConsumer setUv(float u, float v) { parent.setUv(u, v); return this; }
+			public VertexConsumer setUv1(int u, int v) { parent.setUv1(u, v); return this; }
+			public VertexConsumer setUv2(int u, int v) { parent.setUv2(u, v); return this; }
+			public VertexConsumer setNormal(float x, float y, float z) { parent.setNormal(x, y, z); return this; }
 		};
 	}
 
@@ -274,15 +272,12 @@ public final class BlockPreviewHelper {
 		public VertexConsumer getBuffer(RenderType type) {
 			VertexConsumer delegate = parent.getBuffer(type);
 			return new VertexConsumer() {
-				public VertexConsumer vertex(double x, double y, double z) { delegate.vertex(x, y, z); return this; }
-				public VertexConsumer color(int r, int g, int b, int a) { delegate.color(r, g, b, a); return this; }
-				public VertexConsumer uv(float u, float v) { delegate.uv(u, v); return this; }
-				public VertexConsumer overlayCoords(int u, int v) { delegate.overlayCoords(u, v); return this; }
-				public VertexConsumer uv2(int u, int v) { delegate.uv2(u, v); return this; }
-				public VertexConsumer normal(float x, float y, float z) { delegate.normal(x, y, z); return this; }
-				public void endVertex() { vertices++; delegate.endVertex(); }
-				public void defaultColor(int r, int g, int b, int a) { delegate.defaultColor(r, g, b, a); }
-				public void unsetDefaultColor() { delegate.unsetDefaultColor(); }
+				public VertexConsumer addVertex(float x, float y, float z) { vertices++; delegate.addVertex(x, y, z); return this; }
+				public VertexConsumer setColor(int r, int g, int b, int a) { delegate.setColor(r, g, b, a); return this; }
+				public VertexConsumer setUv(float u, float v) { delegate.setUv(u, v); return this; }
+				public VertexConsumer setUv1(int u, int v) { delegate.setUv1(u, v); return this; }
+				public VertexConsumer setUv2(int u, int v) { delegate.setUv2(u, v); return this; }
+				public VertexConsumer setNormal(float x, float y, float z) { delegate.setNormal(x, y, z); return this; }
 			};
 		}
 	}
@@ -342,7 +337,8 @@ public final class BlockPreviewHelper {
 										BlockState state, Direction dir, int light, int overlay) {
 		if (!dir.getAxis().isHorizontal()) return;
 		BakedModel guard = Minecraft.getInstance().getModelManager()
-				.getModel(new net.minecraft.resources.ResourceLocation("create", "block/chain_conveyor/guard"));
+				.getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(
+						net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("create", "block/chain_conveyor/guard")));
 		float yaw = switch (dir) {
 			case EAST -> 90;
 			case NORTH -> 180;

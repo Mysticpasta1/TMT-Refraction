@@ -18,7 +18,7 @@ import org.joml.Matrix4f;
 
 public class RenderSpectrometer implements BlockEntityRenderer<TileSpectrometer> {
 
-	private static final ResourceLocation LOC = new ResourceLocation(Constants.MOD_ID, "textures/bar.png");
+	private static final ResourceLocation LOC = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/bar.png");
 
 	@Override
 	public void render(TileSpectrometer te, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
@@ -93,19 +93,18 @@ public class RenderSpectrometer implements BlockEntityRenderer<TileSpectrometer>
 
 		Matrix4f mat = poseStack.last().pose();
 		Tesselator tessellator = Tesselator.getInstance();
-		BufferBuilder bb = tessellator.getBuilder();
 
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+		BufferBuilder bb = tessellator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 		double minX = x;
 		double minY = y;
 		double maxX = minX + width;
 		double maxY = minY + height;
 
-		bb.vertex(mat, (float) minX, (float) maxY, 0.0F).uv(0, 1).endVertex();
-		bb.vertex(mat, (float) maxX, (float) maxY, 0.0F).uv(1, 1).endVertex();
-		bb.vertex(mat, (float) maxX, (float) minY, 0.0F).uv(1, 0).endVertex();
-		bb.vertex(mat, (float) minX, (float) minY, 0.0F).uv(0, 0).endVertex();
+		bb.addVertex(mat, (float) minX, (float) maxY, 0.0F).setUv(0, 1);
+		bb.addVertex(mat, (float) maxX, (float) maxY, 0.0F).setUv(1, 1);
+		bb.addVertex(mat, (float) maxX, (float) minY, 0.0F).setUv(1, 0);
+		bb.addVertex(mat, (float) minX, (float) minY, 0.0F).setUv(0, 0);
 
-		tessellator.end();
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
 	}
 }

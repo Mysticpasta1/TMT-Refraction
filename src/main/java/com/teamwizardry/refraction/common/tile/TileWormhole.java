@@ -127,7 +127,9 @@ public class TileWormhole extends MultipleBeamTile {
 					Entity travelled = entity;
 					if (!entity.level().dimension().equals(closest.dim())) {
 						ServerLevel target = level.getServer() == null ? null : level.getServer().getLevel(closest.dim());
-						if (target != null) travelled = entity.changeDimension(target);
+						if (target != null) travelled = entity.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(
+								target, entity.position(), entity.getDeltaMovement(), entity.getYRot(), entity.getXRot(),
+								net.minecraft.world.level.portal.DimensionTransition.PLAY_PORTAL_SOUND));
 					}
 					if (travelled != null) {
 						ServerLevel exitLevel = travelled.level() instanceof ServerLevel esl ? esl : null;

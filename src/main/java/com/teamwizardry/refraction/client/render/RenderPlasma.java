@@ -30,7 +30,7 @@ import static com.teamwizardry.refraction.common.entity.EntityPlasma.DATA_COLOR;
  */
 public class RenderPlasma extends EntityRenderer<EntityPlasma> {
 
-	private static final ResourceLocation GLOW = new ResourceLocation(Constants.MOD_ID, "textures/particle/glow.png");
+	private static final ResourceLocation GLOW = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/particle/glow.png");
 
 	public RenderPlasma(EntityRendererProvider.Context ctx) {
 		super(ctx);
@@ -62,13 +62,12 @@ public class RenderPlasma extends EntityRenderer<EntityPlasma> {
 		RenderSystem.setShaderColor(1, 1, 1, 1);
 
 		Tesselator t = Tesselator.getInstance();
-		BufferBuilder bb = t.getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-		bb.vertex(mat, -s, -s, 0).uv(0, 0).color(r, g, b, a).endVertex();
-		bb.vertex(mat, -s, s, 0).uv(0, 1).color(r, g, b, a).endVertex();
-		bb.vertex(mat, s, s, 0).uv(1, 1).color(r, g, b, a).endVertex();
-		bb.vertex(mat, s, -s, 0).uv(1, 0).color(r, g, b, a).endVertex();
-		t.end();
+		BufferBuilder bb = t.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+		bb.addVertex(mat, -s, -s, 0).setUv(0, 0).setColor(r, g, b, a);
+		bb.addVertex(mat, -s, s, 0).setUv(0, 1).setColor(r, g, b, a);
+		bb.addVertex(mat, s, s, 0).setUv(1, 1).setColor(r, g, b, a);
+		bb.addVertex(mat, s, -s, 0).setUv(1, 0).setColor(r, g, b, a);
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
 
 		RenderSystem.depthMask(true);
 		RenderSystem.defaultBlendFunc();

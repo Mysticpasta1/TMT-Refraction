@@ -1,16 +1,24 @@
 package com.teamwizardry.refraction.common.network;
 
+import com.teamwizardry.refraction.api.Constants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Supplier;
 
-public record PacketAXYZMarks(BlockPos[] positions, BlockPos[] originPositions) {
+public record PacketAXYZMarks(BlockPos[] positions, BlockPos[] originPositions) implements CustomPacketPayload {
 
     public static final Map<BlockPos, BlockPos> controlPoints = new HashMap<>();
+
+    public static final CustomPacketPayload.Type<PacketAXYZMarks> TYPE =
+            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "axyz_marks"));
+
+    public static final StreamCodec<FriendlyByteBuf, PacketAXYZMarks> STREAM_CODEC = StreamCodec.of(
+            (buf, msg) -> encode(msg, buf), PacketAXYZMarks::decode);
 
     public static void encode(PacketAXYZMarks msg, FriendlyByteBuf buf) {
         buf.writeInt(msg.positions.length);
@@ -31,10 +39,12 @@ public record PacketAXYZMarks(BlockPos[] positions, BlockPos[] originPositions) 
         return new PacketAXYZMarks(positions, origins);
     }
 
-    public static void handle(PacketAXYZMarks msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            // TODO: spawn wormhole connection particles using vanilla particle system
-        });
-        ctx.get().setPacketHandled(true);
+    public static void handle(PacketAXYZMarks msg, IPayloadContext ctx) {
+        // TODO: spawn wormhole connection particles using vanilla particle system.
+    }
+
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

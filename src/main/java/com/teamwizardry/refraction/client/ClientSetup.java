@@ -14,14 +14,15 @@ import com.teamwizardry.refraction.init.ModEntities;
 import com.teamwizardry.refraction.init.ModGuiPages;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
-@Mod.EventBusSubscriber(modid = Constants.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
 
 	@SubscribeEvent
@@ -36,9 +37,6 @@ public class ClientSetup {
 			GunOverlay.INSTANCE.getClass();
 			EventHandlerClient.INSTANCE.getClass();
 			ModGuiPages.init();
-			net.minecraft.client.gui.screens.MenuScreens.register(
-					com.teamwizardry.refraction.init.ModMenus.BUILDER.get(),
-					com.teamwizardry.refraction.client.gui.builder.BuilderInventoryScreen::new);
 
 			// Transparent refractive blocks were BlockRenderLayer.TRANSLUCENT in 1.12; in 1.20.1 the
 			// layer must be registered here or they render as opaque solid blocks.
@@ -51,6 +49,12 @@ public class ClientSetup {
 			ItemBlockRenderTypes.setRenderLayer(ModBlocks.LIGHT_BRIDGE.get(), translucent);
 			ItemBlockRenderTypes.setRenderLayer(ModBlocks.DARK_BRIDGE.get(), translucent);
 		});
+	}
+
+	@SubscribeEvent
+	public static void registerScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
+		event.register(com.teamwizardry.refraction.init.ModMenus.BUILDER.get(),
+				com.teamwizardry.refraction.client.gui.builder.BuilderInventoryScreen::new);
 	}
 
 	@SubscribeEvent

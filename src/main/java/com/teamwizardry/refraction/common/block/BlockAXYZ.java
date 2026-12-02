@@ -15,6 +15,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
@@ -35,11 +36,11 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -80,7 +81,7 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 		BlockState def = defaultBlockState();
 		for (BooleanProperty prop : PROPS) def = def.setValue(prop, false);
 		registerDefaultState(def);
-		MinecraftForge.EVENT_BUS.register(this);
+		NeoForge.EVENT_BUS.register(this);
 	}
 
 	@Override
@@ -128,7 +129,7 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nullable BlockGetter level, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
 
@@ -161,7 +162,7 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 	 * resolver reads the world, and by {@code Post} the blocks have left the positions it reports.</p>
 	 */
 	@SubscribeEvent
-	public void onPistonMove(net.minecraftforge.event.level.PistonEvent.Pre event) {
+	public void onPistonMove(net.neoforged.neoforge.event.level.PistonEvent.Pre event) {
 		if (mappedPositions.isEmpty() || !(event.getLevel() instanceof ServerLevel level)) return;
 		net.minecraft.world.level.block.piston.PistonStructureResolver resolver = event.getStructureHelper();
 		if (resolver == null || !resolver.resolve()) return;
@@ -207,8 +208,7 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 	}
 
 	@SubscribeEvent
-	public void tickEnd(TickEvent.ServerTickEvent event) {
-		if (event.phase != TickEvent.Phase.END) return;
+	public void tickEnd(ServerTickEvent.Post event) {
 		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
 		if (server == null) return;
 
@@ -262,10 +262,10 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 
 		public static WorldData get(ServerLevel level) {
 			return level.getServer().overworld().getDataStorage().computeIfAbsent(
-					WorldData::load, WorldData::new, ID);
+					new SavedData.Factory<>(WorldData::new, WorldData::load), ID);
 		}
 
-		public static WorldData load(CompoundTag tag) {
+		public static WorldData load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
 			WorldData data = new WorldData();
 			ModBlocks.AXYZ.get().mappedPositions.clear();
 			for (String key : tag.getAllKeys()) {
@@ -279,7 +279,7 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 
 		@Nonnull
 		@Override
-		public CompoundTag save(@Nonnull CompoundTag tag) {
+		public CompoundTag save(@Nonnull CompoundTag tag, @Nonnull net.minecraft.core.HolderLookup.Provider registries) {
 			for (Map.Entry<DimWithPos, DimWithPos> e : ModBlocks.AXYZ.get().mappedPositions.entrySet())
 				tag.putString(e.getKey().toString(), e.getValue().toString());
 			return tag;

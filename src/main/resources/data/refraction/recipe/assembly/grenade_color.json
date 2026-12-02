@@ -1,0 +1,12 @@
+{
+  "type": "refraction:assembly",
+  "ingredients": [
+    {
+      "item": "refraction:grenade"
+    }
+  ],
+  "result": {
+    "id": "refraction:grenade"
+  },
+  "color_from_beam": true
+}
