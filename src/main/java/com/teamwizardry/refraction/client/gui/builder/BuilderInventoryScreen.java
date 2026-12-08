@@ -1,20 +1,19 @@
 package com.teamwizardry.refraction.client.gui.builder;
 
 import com.teamwizardry.refraction.common.container.BuilderMenu;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+
+import javax.annotation.Nonnull;
 
 /**
  * Procedural "hard-light console" chest screen for {@link BuilderMenu} (same palette as the guide
  * book). Drawn instead of a texture because the grid is 3, 6 or 7 rows / 9 or 12 columns wide
  * depending on the builder bank's size.
  */
-@OnlyIn(Dist.CLIENT)
 public class BuilderInventoryScreen extends AbstractContainerScreen<BuilderMenu> {
 
 	private static final int COLOR_CASING = 0xFF12161C;
@@ -24,22 +23,14 @@ public class BuilderInventoryScreen extends AbstractContainerScreen<BuilderMenu>
 	private static final int COLOR_TEXT = 0xFFD9E6F2;
 
 	public BuilderInventoryScreen(BuilderMenu menu, Inventory playerInv, Component title) {
-		super(menu, playerInv, title);
-		imageWidth = menu.imageWidth();
-		imageHeight = menu.imageHeight();
-		inventoryLabelX = (imageWidth - 162) / 2 + 1;
-		inventoryLabelY = menu.inventoryY() - 11;
+		super(menu, playerInv, title, menu.imageWidth(), menu.imageHeight());
+		this.inventoryLabelX = (imageWidth - 162) / 2 + 1;
+		this.inventoryLabelY = menu.inventoryY() - 11;
 	}
 
 	@Override
-	public void render(@javax.annotation.Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		renderBackground(graphics, 0, 0, 0);
-		super.render(graphics, mouseX, mouseY, partialTick);
-		renderTooltip(graphics, mouseX, mouseY);
-	}
-
-	@Override
-	protected void renderBg(@javax.annotation.Nonnull GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+	public void extractBackground(@Nonnull GuiGraphicsExtractor graphics) {
+		super.extractBackground(graphics);
 		int bx = leftPos, by = topPos;
 		graphics.fill(bx, by, bx + imageWidth, by + imageHeight, COLOR_CASING);
 		graphics.fill(bx, by, bx + imageWidth, by + 1, COLOR_CASING_EDGE);
@@ -55,8 +46,8 @@ public class BuilderInventoryScreen extends AbstractContainerScreen<BuilderMenu>
 	}
 
 	@Override
-	protected void renderLabels(@javax.annotation.Nonnull GuiGraphics graphics, int mouseX, int mouseY) {
-		graphics.drawString(font, title, titleLabelX, titleLabelY, COLOR_TEXT, false);
-		graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, COLOR_TEXT, false);
+	protected void extractLabels(@Nonnull GuiGraphicsExtractor graphics) {
+		graphics.text(font, title, titleLabelX, titleLabelY, COLOR_TEXT, false);
+		graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, COLOR_TEXT, false);
 	}
 }

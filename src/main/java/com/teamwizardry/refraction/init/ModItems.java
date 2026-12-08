@@ -9,21 +9,23 @@ import com.teamwizardry.refraction.common.item.ItemPhotonCannon;
 import com.teamwizardry.refraction.common.item.ItemReflectiveAlloy;
 import com.teamwizardry.refraction.common.item.ItemScrewDriver;
 import com.teamwizardry.refraction.common.item.armor.ItemArmorReflectiveAlloy;
-import net.minecraft.world.item.ArmorItem;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.equipment.ArmorType;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Item registration for 1.20.1.
+ * Item registration.
  *
- * <p>{@link BlockItem}s are registered here rather than being derived automatically as in 1.12.
- * Plain items (LaserPen, Grenade, PhotonCannon, ScrewDriver, ReflectiveAlloy, LightCartridge, Book,
- * armor) are added as their classes are ported. The old ore-dictionary registration is replaced by
- * item tags in {@code src/main/resources/data/refraction/tags/items/}.</p>
+ * <p>26.4 requires every {@link Item.Properties} to carry the item's registry id before the item is
+ * constructed, so all factories receive properties that were prepared by {@link #item} or
+ * {@link #blockItem}.</p>
  */
 public final class ModItems {
 
@@ -48,29 +50,41 @@ public final class ModItems {
 	public static final DeferredItem<Item> PROJECTOR = blockItem("projector", ModBlocks.PROJECTOR);
 	public static final DeferredItem<Item> PRISM = blockItem("prism", ModBlocks.PRISM);
 	public static final DeferredItem<Item> LENS = blockItem("lens", ModBlocks.LENS);
-	public static final DeferredItem<Item> FILTER = ITEMS.register("filter",
-			() -> new com.teamwizardry.refraction.common.item.ItemFilter(ModBlocks.FILTER.get(), new Item.Properties()));
+	public static final DeferredItem<Item> FILTER = item("filter",
+			properties -> new com.teamwizardry.refraction.common.item.ItemFilter(ModBlocks.FILTER.get(), properties));
 	public static final DeferredItem<Item> SENSOR = blockItem("sensor", ModBlocks.SENSOR);
 	public static final DeferredItem<Item> TRANSLOCATOR = blockItem("translocator", ModBlocks.TRANSLOCATOR);
 	public static final DeferredItem<Item> OPTIC_FIBER = blockItem("optic_fiber", ModBlocks.OPTIC_FIBER);
 	public static final DeferredItem<Item> AXYZ = blockItem("axyz", ModBlocks.AXYZ);
 
 	// Plain items.
-	public static final DeferredItem<Item> LASER_PEN = ITEMS.register("laser_pen", ItemLaserPen::new);
-	public static final DeferredItem<Item> PHOTON_CANNON = ITEMS.register("photon_cannon", ItemPhotonCannon::new);
-	public static final DeferredItem<Item> GRENADE = ITEMS.register("grenade", ItemGrenade::new);
-	public static final DeferredItem<Item> SCREW_DRIVER = ITEMS.register("screw_driver", ItemScrewDriver::new);
-	public static final DeferredItem<Item> REFLECTIVE_ALLOY = ITEMS.register("reflective_alloy", ItemReflectiveAlloy::new);
-	public static final DeferredItem<Item> LIGHT_CARTRIDGE = ITEMS.register("light_cartridge", ItemLightCartridge::new);
-	public static final DeferredItem<Item> BOOK = ITEMS.register("book", ItemBook::new);
+	public static final DeferredItem<Item> LASER_PEN = item("laser_pen", ItemLaserPen::new);
+	public static final DeferredItem<Item> PHOTON_CANNON = item("photon_cannon", ItemPhotonCannon::new);
+	public static final DeferredItem<Item> GRENADE = item("grenade", ItemGrenade::new);
+	public static final DeferredItem<Item> SCREW_DRIVER = item("screw_driver", ItemScrewDriver::new);
+	public static final DeferredItem<Item> REFLECTIVE_ALLOY = item("reflective_alloy", ItemReflectiveAlloy::new);
+	public static final DeferredItem<Item> LIGHT_CARTRIDGE = item("light_cartridge", ItemLightCartridge::new);
+	public static final DeferredItem<Item> BOOK = item("book", ItemBook::new);
 
-	public static final DeferredItem<Item> REFLECTIVE_ALLOY_HELMET = ITEMS.register("reflective_alloy_helmet", () -> new ItemArmorReflectiveAlloy(ArmorItem.Type.HELMET));
-	public static final DeferredItem<Item> REFLECTIVE_ALLOY_CHESTPLATE = ITEMS.register("reflective_alloy_chestplate", () -> new ItemArmorReflectiveAlloy(ArmorItem.Type.CHESTPLATE));
-	public static final DeferredItem<Item> REFLECTIVE_ALLOY_LEGGINGS = ITEMS.register("reflective_alloy_leggings", () -> new ItemArmorReflectiveAlloy(ArmorItem.Type.LEGGINGS));
-	public static final DeferredItem<Item> REFLECTIVE_ALLOY_BOOTS = ITEMS.register("reflective_alloy_boots", () -> new ItemArmorReflectiveAlloy(ArmorItem.Type.BOOTS));
+	public static final DeferredItem<Item> REFLECTIVE_ALLOY_HELMET = item("reflective_alloy_helmet",
+			properties -> new ItemArmorReflectiveAlloy(ArmorType.HELMET, properties));
+	public static final DeferredItem<Item> REFLECTIVE_ALLOY_CHESTPLATE = item("reflective_alloy_chestplate",
+			properties -> new ItemArmorReflectiveAlloy(ArmorType.CHESTPLATE, properties));
+	public static final DeferredItem<Item> REFLECTIVE_ALLOY_LEGGINGS = item("reflective_alloy_leggings",
+			properties -> new ItemArmorReflectiveAlloy(ArmorType.LEGGINGS, properties));
+	public static final DeferredItem<Item> REFLECTIVE_ALLOY_BOOTS = item("reflective_alloy_boots",
+			properties -> new ItemArmorReflectiveAlloy(ArmorType.BOOTS, properties));
+
+	private static <I extends Item> DeferredItem<I> item(String name, Function<Item.Properties, I> factory) {
+		return ITEMS.register(name, key -> factory.apply(properties(key)));
+	}
 
 	private static DeferredItem<Item> blockItem(String name, Supplier<? extends net.minecraft.world.level.block.Block> block) {
-		return ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
+		return ITEMS.register(name, key -> new com.teamwizardry.refraction.common.item.RefractionBlockItem(block.get(), properties(key).useBlockDescriptionPrefix()));
+	}
+
+	private static Item.Properties properties(net.minecraft.resources.Identifier id) {
+		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id));
 	}
 
 	private ModItems() {

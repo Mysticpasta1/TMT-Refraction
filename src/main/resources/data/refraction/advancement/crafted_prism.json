@@ -10,7 +10,7 @@
       "translate": "advancement.refraction.prism.desc",
       "italic": true
     },
-    "background": "refraction:textures/block/reflective_alloy_block.png"
+    "background": "refraction:block/reflective_alloy_block"
   },
   "criteria": {
     "craft_book": {
@@ -18,9 +18,7 @@
       "conditions": {
         "items": [
           {
-            "items": [
-              "refraction:prism"
-            ]
+            "items": "refraction:prism"
           }
         ]
       }

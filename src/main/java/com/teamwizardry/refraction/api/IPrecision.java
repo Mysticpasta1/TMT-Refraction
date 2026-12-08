@@ -11,14 +11,14 @@ import net.minecraft.world.level.block.state.BlockState;
  * A block whose two rotation axes can be nudged by the screwdriver.
  *
  * <p>1.20.1 mapping: {@code World} -> {@link Level}, {@code EnumFacing} -> {@link Direction},
- * {@code MathHelper} -> {@link Mth}, {@code world.isRemote} -> {@code level.isClientSide}. The
+ * {@code MathHelper} -> {@link Mth}, {@code world.isRemote} -> {@code level.isClientSide()}. The
  * LibrarianLib {@code ItemNBTHelper} is replaced by {@link ItemData}.</p>
  */
 public interface IPrecision {
 
 	default void adjust(Level worldIn, BlockPos pos, ItemStack stack, boolean sneaking, Direction side) {
 		BlockState state = worldIn.getBlockState(pos);
-		if (state.getBlock() instanceof IPrecision && !worldIn.isClientSide) {
+		if (state.getBlock() instanceof IPrecision && !worldIn.isClientSide()) {
 			float jump = Helper.getRotationMultiplier(stack) * (sneaking ? -1 : 1);
 
 			if (side.getAxis() == Direction.Axis.Y) {
@@ -56,7 +56,7 @@ public interface IPrecision {
 
 		public static int getRotationIndex(ItemStack stack) {
 			int i = ItemData.getInt(stack, MODE_TAG, DEFAULT_MULTIPLIER);
-			return Mth.clamp(i, 0, multipliers.length - 1);
+			return Math.clamp(i, 0, multipliers.length - 1);
 		}
 	}
 }

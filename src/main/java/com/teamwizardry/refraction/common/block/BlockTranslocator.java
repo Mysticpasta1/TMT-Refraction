@@ -23,13 +23,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -48,7 +49,7 @@ import java.util.List;
  */
 public class BlockTranslocator extends Block implements IOpticConnectable {
 
-	public static final DirectionProperty DIRECTION = BlockStateProperties.FACING;
+	public static final EnumProperty<Direction> DIRECTION = BlockStateProperties.FACING;
 	public static final BooleanProperty CONNECTED = BooleanProperty.create("connected");
 
 	private static final VoxelShape[] SHAPES = new VoxelShape[6];
@@ -62,8 +63,8 @@ public class BlockTranslocator extends Block implements IOpticConnectable {
 		SHAPES[Direction.EAST.ordinal()] = box(6, 1, 1, 16, 15, 15);
 	}
 
-	public BlockTranslocator() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(1F).sound(SoundType.GLASS).noOcclusion());
+	public BlockTranslocator(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.NONE).strength(1F).sound(BlockSoundSets.GLASS).noOcclusion());
 		registerDefaultState(defaultBlockState().setValue(DIRECTION, Direction.NORTH).setValue(CONNECTED, false));
 	}
 
@@ -82,7 +83,7 @@ public class BlockTranslocator extends Block implements IOpticConnectable {
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction, @Nonnull BlockState neighborState, @Nonnull LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull net.minecraft.world.level.LevelReader level, @Nonnull net.minecraft.world.level.ScheduledTickAccess ticks, @Nonnull BlockPos pos, @Nonnull Direction direction, @Nonnull BlockPos neighborPos, @Nonnull BlockState neighborState, @Nonnull net.minecraft.util.RandomSource random) {
 		Direction dir = state.getValue(DIRECTION);
 		BlockState fiber = level.getBlockState(pos.relative(dir.getOpposite()));
 		boolean connected = fiber.getBlock() instanceof BlockOpticFiber &&
@@ -95,8 +96,6 @@ public class BlockTranslocator extends Block implements IOpticConnectable {
 	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
 		return SHAPES[state.getValue(DIRECTION).ordinal()];
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
@@ -142,7 +141,7 @@ public class BlockTranslocator extends Block implements IOpticConnectable {
 				generatorBlock.save(world);
 
 				// Persist the partner on the tile too, so the binding survives being carried by a
-				// Create contraption (which captures/restores the BlockEntity NBT through the move).
+				// piston move (which captures/restores the BlockEntity NBT through the move).
 				if (world.getBlockEntity(to.pos()) instanceof TileAXYZ tile) tile.setPartner(mouth);
 				return;
 			} else if (check2.getBlock() == ModBlocks.AXYZ.get()) return;

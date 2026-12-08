@@ -30,11 +30,11 @@ public class TileReflectionChamber extends MultipleBeamTile {
 
 	@Override
 	public void serverTick() {
-		if (level.isClientSide) return;
+		if (level.isClientSide()) return;
 		super.serverTick();
 		Beam beam = outputBeam;
 		if (beam == null || level.getBlockEntity(worldPosition) != this) return;
-		Direction facing = Direction.getNearest((float) beam.slope.x, (float) beam.slope.y, (float) beam.slope.z);
+		Direction facing = Direction.getApproximateNearest((float) beam.slope.x, (float) beam.slope.y, (float) beam.slope.z);
 		BlockState state = level.getBlockState(worldPosition.relative(facing));
 		if (state.getBlock() == ModBlocks.OPTIC_FIBER.get() && state.getValue(BlockOpticFiber.FACING).contains(facing))
 			beam.setSlope(PosUtils.getVecFromFacing(facing)).spawn();

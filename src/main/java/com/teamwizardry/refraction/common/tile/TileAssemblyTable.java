@@ -14,7 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.teamwizardry.refraction.common.caps.RefractionItemHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -53,7 +54,7 @@ public class TileAssemblyTable extends MultipleBeamTile {
 	}
 
 	@Nonnull
-	public ItemStackHandler output = new ItemStackHandler(1) {
+	public RefractionItemHandler output = new RefractionItemHandler(1) {
 		@Nonnull
 		@Override
 		public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
@@ -68,13 +69,13 @@ public class TileAssemblyTable extends MultipleBeamTile {
 		}
 
 		@Override
-		protected void onContentsChanged(int slot) {
+		protected void onContentsChanged(int slot, ItemStack previousContents) {
 			setChanged();
 		}
 	};
 
 	@Nonnull
-	public ItemStackHandler inventory = new ItemStackHandler(54) {
+	public RefractionItemHandler inventory = new RefractionItemHandler(54) {
 		@Nonnull
 		@Override
 		public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
@@ -92,12 +93,12 @@ public class TileAssemblyTable extends MultipleBeamTile {
 		}
 
 		@Override
-		protected int getStackLimit(int slot, @Nonnull ItemStack stack) {
+		protected int getCapacity(int slot, @Nonnull ItemResource resource) {
 			return 1;
 		}
 
 		@Override
-		protected void onContentsChanged(int slot) {
+		protected void onContentsChanged(int slot, ItemStack previousContents) {
 			setChanged();
 		}
 	};
@@ -109,23 +110,23 @@ public class TileAssemblyTable extends MultipleBeamTile {
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(cmp, registries);
-		behaviorKey = cmp.contains("behavior") && !cmp.getString("behavior").isEmpty()
-				? cmp.getString("behavior") : null;
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		behaviorKey = input.getStringOr("behavior", "");
+		if (behaviorKey.isEmpty()) behaviorKey = null;
 		behavior = null; // re-resolved on the next tick, once a level (and recipe manager) exists
-		inventory.deserializeNBT(registries, cmp.getCompound("items"));
-		output.deserializeNBT(registries, cmp.getCompound("beamOutputs"));
-		craftingTime = cmp.getInt("craftingTime");
+		inventory.deserialize(input.childOrEmpty("items"));
+		output.deserialize(input.childOrEmpty("beamOutputs"));
+		craftingTime = input.getIntOr("craftingTime", 0);
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(cmp, registries);
-		if (behaviorKey != null) cmp.putString("behavior", behaviorKey);
-		cmp.put("items", inventory.serializeNBT(registries));
-		cmp.put("beamOutputs", output.serializeNBT(registries));
-		cmp.putInt("craftingTime", craftingTime);
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		if (behaviorKey != null) output.putString("behavior", behaviorKey);
+		inventory.serialize(output.child("items"));
+		this.output.serialize(output.child("beamOutputs"));
+		output.putInt("craftingTime", craftingTime);
 	}
 
 	/**
@@ -134,9 +135,10 @@ public class TileAssemblyTable extends MultipleBeamTile {
 	 */
 	private Iterable<Map.Entry<String, IAssemblyBehavior>> allBehaviors() {
 		List<Map.Entry<String, IAssemblyBehavior>> all = new ArrayList<>();
-		if (level != null)
-			for (net.minecraft.world.item.crafting.RecipeHolder<AssemblyTableRecipe> holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.ASSEMBLY_TYPE.get()))
-				all.add(Map.entry(holder.id().toString(), holder.value()));
+		if (level != null && level.getServer() != null)
+			for (net.minecraft.world.item.crafting.RecipeHolder<?> holder : level.getServer().getRecipeManager().getRecipes())
+				if (holder.value() instanceof AssemblyTableRecipe recipe)
+					all.add(Map.entry(holder.id().toString(), recipe));
 		for (Map.Entry<String, IAssemblyBehavior> entry : AssemblyBehaviors.getBehaviors().entrySet())
 			all.add(Map.entry(entry.getKey(), entry.getValue()));
 		return all;
@@ -163,7 +165,7 @@ public class TileAssemblyTable extends MultipleBeamTile {
 	@Override
 	public void serverTick() {
 		super.serverTick();
-		if (level.isClientSide || inputBeams.isEmpty()) return;
+		if (level.isClientSide() || inputBeams.isEmpty()) return;
 		if (!level.hasNeighborSignal(worldPosition) && level.getBestNeighborSignal(worldPosition) == 0) return;
 		if (outputBeam == null) return;
 

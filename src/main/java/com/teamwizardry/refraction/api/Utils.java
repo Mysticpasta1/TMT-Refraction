@@ -6,7 +6,7 @@ import com.teamwizardry.refraction.api.internal.IInternalHandler;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -114,7 +114,7 @@ public final class Utils {
 			Vec3 hitPos = trace.getLocation();
 			Vec3 center = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
 			Vec3 dir = hitPos.subtract(center);
-			return Direction.getNearest((float) dir.x, (float) dir.y, (float) dir.z);
+			return Direction.getApproximateNearest((float) dir.x, (float) dir.y, (float) dir.z);
 		}
 		return null;
 	}
@@ -137,15 +137,15 @@ public final class Utils {
 
 	@Nullable
 	public static ItemStack getStackFromString(String itemId) {
-		ResourceLocation location = ResourceLocation.parse(itemId);
+		Identifier location = Identifier.parse(itemId);
 		ItemStack stack = null;
 
 		if (BuiltInRegistries.ITEM.containsKey(location)) {
-			Item item = BuiltInRegistries.ITEM.get(location);
+			Item item = BuiltInRegistries.ITEM.getValue(location);
 			if (item != null) stack = new ItemStack(item);
 
 		} else if (BuiltInRegistries.BLOCK.containsKey(location)) {
-			Block block = BuiltInRegistries.BLOCK.get(location);
+			Block block = BuiltInRegistries.BLOCK.getValue(location);
 			if (block != null) stack = new ItemStack(block);
 
 		}
@@ -175,8 +175,11 @@ public final class Utils {
 	}
 
 	public static boolean entityWearsFullReflective(LivingEntity entity) {
-		for (ItemStack armor : entity.getArmorSlots()) {
-			if (armor == null || armor.isEmpty() || !(armor.getItem() instanceof IReflectiveArmor)) {
+		for (net.minecraft.world.entity.EquipmentSlot slot : new net.minecraft.world.entity.EquipmentSlot[]{
+				net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+				net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
+			ItemStack armor = entity.getItemBySlot(slot);
+			if (armor.isEmpty() || !(armor.getItem() instanceof IReflectiveArmor)) {
 				return false;
 			}
 		}

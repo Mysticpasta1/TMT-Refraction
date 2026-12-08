@@ -7,7 +7,7 @@ import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.common.network.PacketAmmoColorChange;
 import com.teamwizardry.refraction.common.network.PacketHandler;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.InputEvent;

@@ -6,18 +6,10 @@
     "D  "
   ],
   "key": {
-    "A": {
-      "item": "minecraft:stone_button"
-    },
-    "B": {
-      "tag": "c:dusts/redstone"
-    },
-    "C": {
-      "tag": "c:ingots/iron"
-    },
-    "D": {
-      "tag": "c:glass"
-    }
+    "A": "minecraft:stone_button",
+    "B": "#c:dusts/redstone",
+    "C": "#c:ingots/iron",
+    "D": "#c:glass_blocks"
   },
   "result": {
     "id": "refraction:laser_pen"

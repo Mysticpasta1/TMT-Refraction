@@ -12,7 +12,7 @@ import java.awt.Color;
 public record PacketBeamParticle(Vec3 initPos, Vec3 endPos, Color color) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<PacketBeamParticle> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "beam_particle"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "beam_particle"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketBeamParticle> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> encode(msg, buf), PacketBeamParticle::decode);

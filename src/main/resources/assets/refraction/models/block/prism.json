@@ -1,9 +1,10 @@
 {
-  "loader": "refraction:obj",
+  "loader": "neoforge:obj",
   "model": "refraction:models/block/prism.obj",
   "flip_v": true,
   "textures": {
-    "particle": "refraction:block/prism"
+    "particle": "refraction:block/prism",
+    "refraction:block/prism": "refraction:block/prism"
   },
   "display": {
     "gui": {

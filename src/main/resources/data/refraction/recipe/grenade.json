@@ -6,12 +6,8 @@
     " A "
   ],
   "key": {
-    "A": {
-      "item": "refraction:reflective_alloy"
-    },
-    "B": {
-      "item": "minecraft:tnt"
-    }
+    "A": "refraction:reflective_alloy",
+    "B": "minecraft:tnt"
   },
   "result": {
     "count": 3,

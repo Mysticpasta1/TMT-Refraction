@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "refraction:item/filter",
+    "tints": [
+      {
+        "type": "refraction:filter_color"
+      }
+    ]
+  }
+}

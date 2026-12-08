@@ -1,39 +1,17 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "c:storage_blocks/iron"
-    },
-    {
-      "tag": "c:dusts/redstone"
-    },
-    {
-      "tag": "c:dusts/redstone"
-    },
-    {
-      "tag": "c:gems/diamond"
-    }
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#c:storage_blocks/iron",
+    "#c:dusts/redstone",
+    "#c:dusts/redstone",
+    "#c:gems/diamond"
   ],
   "result": {
     "id": "refraction:builder"

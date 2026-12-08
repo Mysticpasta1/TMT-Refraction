@@ -20,7 +20,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -28,7 +28,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
@@ -50,10 +51,10 @@ public class BlockElectricLaser extends Block implements EntityBlock, IBeamImmun
 		IBeamOwner.stamp(level, pos, placer);
 	}
 
-	public static final DirectionProperty FACING = BlockStateProperties.FACING;
+	public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 
-	public BlockElectricLaser() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion().randomTicks().lightLevel(st -> 13));
+	public BlockElectricLaser(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.METAL).strength(1F).sound(BlockSoundSets.METAL).noOcclusion().randomTicks().lightLevel(st -> 13));
 		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
 	}
 
@@ -62,8 +63,6 @@ public class BlockElectricLaser extends Block implements EntityBlock, IBeamImmun
 		BlockEntity be = world.getBlockEntity(pos);
 		return be instanceof TileElectricLaser ? (TileElectricLaser) be : null;
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
@@ -93,7 +92,7 @@ public class BlockElectricLaser extends Block implements EntityBlock, IBeamImmun
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public int getAnalogOutputSignal(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos) {
+	public int getAnalogOutputSignal(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos, @Nonnull Direction direction) {
 		TileElectricLaser te = getTE(level, pos);
 		if (te == null) return 0;
 		DualEnergyStorage energy = te.energy;

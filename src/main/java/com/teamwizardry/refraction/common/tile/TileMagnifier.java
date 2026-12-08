@@ -29,9 +29,9 @@ public class TileMagnifier extends BlockEntity {
 	}
 
 	public static void tick(Level level, BlockPos pos, BlockState state, TileMagnifier tile) {
-		if (level.isClientSide || level.getBlockEntity(pos) != tile) return;
+		if (level.isClientSide() || level.getBlockEntity(pos) != tile) return;
 
-		int worldTime = (int) (level.getDayTime() % 24000L);
+		int worldTime = (int) (level.getOverworldClockTime() % 24000L);
 		if (!(worldTime >= Constants.NIGHT_START && worldTime < Constants.NIGHT_END)
 				&& !level.isRaining()) {
 			for (int y = 1; y < 10; y++) {

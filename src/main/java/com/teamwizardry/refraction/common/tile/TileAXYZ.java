@@ -46,20 +46,20 @@ public class TileAXYZ extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(tag, registries);
-		if (partner != null) tag.putString("partner", partner.toString());
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		if (partner != null) output.putString("partner", partner.toString());
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(tag, registries);
-		partner = tag.contains("partner") ? DimWithPos.fromString(tag.getString("partner")) : null;
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		partner = input.getString("partner").map(DimWithPos::fromString).orElse(null);
 		registerIfBound();
 	}
 
 	private void registerIfBound() {
-		if (partner == null || level == null || level.isClientSide) return;
+		if (partner == null || level == null || level.isClientSide()) return;
 		BlockAXYZ block = com.teamwizardry.refraction.init.ModBlocks.AXYZ.get();
 		block.mappedPositions.put(new DimWithPos(level, worldPosition), partner);
 		block.save(level);

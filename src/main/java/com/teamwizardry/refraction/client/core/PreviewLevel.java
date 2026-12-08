@@ -3,30 +3,35 @@ package com.teamwizardry.refraction.client.core;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.TickRateManager;
+import net.minecraft.world.attribute.EnvironmentAttributeSystem;
+import net.minecraft.world.clock.ClockManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.crafting.RecipeManager;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.entity.LevelEntityGetter;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.minecraft.world.level.storage.WritableLevelData;
-import net.minecraft.world.scores.Scoreboard;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.saveddata.maps.MapId;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.level.storage.LevelData;
+import net.minecraft.world.level.storage.WritableLevelData;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.Scoreboard;
 
 import javax.annotation.Nullable;
+import java.util.Collection;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * A level that is the client's world in every way that matters to a renderer, except that it is not the
@@ -53,8 +58,7 @@ public class PreviewLevel extends Level {
 
 	public PreviewLevel(Level delegate) {
 		super((WritableLevelData) delegate.getLevelData(), delegate.dimension(), delegate.registryAccess(),
-				delegate.dimensionTypeRegistration(), delegate.getProfilerSupplier(),
-				true, false, 0, 0);
+				delegate.dimensionTypeRegistration(), true, 0);
 		this.delegate = delegate;
 	}
 
@@ -79,20 +83,9 @@ public class PreviewLevel extends Level {
 		return delegate.getChunkSource();
 	}
 
-	@Nullable
 	@Override
 	public LevelChunk getChunk(int x, int z) {
 		return delegate.getChunk(x, z);
-	}
-
-	@Override
-	public Holder<Biome> getUncachedNoiseBiome(int x, int y, int z) {
-		return delegate.getUncachedNoiseBiome(x, y, z);
-	}
-
-	@Override
-	public float getShade(Direction direction, boolean shade) {
-		return delegate.getShade(direction, shade);
 	}
 
 	@Override
@@ -101,8 +94,8 @@ public class PreviewLevel extends Level {
 	}
 
 	@Override
-	public RecipeManager getRecipeManager() {
-		return delegate.getRecipeManager();
+	public RecipeAccess recipeAccess() {
+		return delegate.recipeAccess();
 	}
 
 	@Override
@@ -118,17 +111,8 @@ public class PreviewLevel extends Level {
 
 	@Nullable
 	@Override
-	public MapItemSavedData getMapData(net.minecraft.world.level.saveddata.maps.MapId id) {
+	public MapItemSavedData getMapData(MapId id) {
 		return delegate.getMapData(id);
-	}
-
-	@Override
-	public net.minecraft.world.level.saveddata.maps.MapId getFreeMapId() {
-		return delegate.getFreeMapId();
-	}
-
-	@Override
-	public void setMapData(net.minecraft.world.level.saveddata.maps.MapId id, MapItemSavedData data) {
 	}
 
 	@Override
@@ -136,50 +120,25 @@ public class PreviewLevel extends Level {
 	}
 
 	@Override
-	public void levelEvent(@Nullable Player player, int type, BlockPos pos, int data) {
+	public void levelEvent(@Nullable Entity player, int type, BlockPos pos, int data) {
 	}
 
 	@Override
-	public void gameEvent(net.minecraft.core.Holder<GameEvent> event, Vec3 pos, GameEvent.Context context) {
+	public void gameEvent(Holder<GameEvent> event, Vec3 pos, GameEvent.Context context) {
 	}
 
 	@Override
-	public net.minecraft.world.TickRateManager tickRateManager() {
+	public TickRateManager tickRateManager() {
 		return delegate.tickRateManager();
 	}
 
 	@Override
-	public net.minecraft.world.item.alchemy.PotionBrewing potionBrewing() {
-		return delegate.potionBrewing();
-	}
-
-	@Override
-	public void setDayTimeFraction(float dayTimeFraction) {
-		delegate.setDayTimeFraction(dayTimeFraction);
-	}
-
-	@Override
-	public float getDayTimeFraction() {
-		return delegate.getDayTimeFraction();
-	}
-
-	@Override
-	public float getDayTimePerTick() {
-		return delegate.getDayTimePerTick();
-	}
-
-	@Override
-	public void setDayTimePerTick(float dayTimePerTick) {
-		delegate.setDayTimePerTick(dayTimePerTick);
-	}
-
-	@Override
-	public void playSeededSound(@Nullable Player player, double x, double y, double z, Holder<SoundEvent> sound,
+	public void playSeededSound(@Nullable Entity player, double x, double y, double z, Holder<SoundEvent> sound,
 								SoundSource source, float volume, float pitch, long seed) {
 	}
 
 	@Override
-	public void playSeededSound(@Nullable Player player, Entity entity, Holder<SoundEvent> sound, SoundSource source,
+	public void playSeededSound(@Nullable Entity player, Entity entity, Holder<SoundEvent> sound, SoundSource source,
 								float volume, float pitch, long seed) {
 	}
 
@@ -192,8 +151,77 @@ public class PreviewLevel extends Level {
 	}
 
 	@Override
-	public String gatherChunkSourceStats() {
-		return "";
+	public void explode(Entity source, net.minecraft.world.damagesource.DamageSource damageSource,
+						net.minecraft.world.level.ExplosionDamageCalculator calculator, double x, double y, double z,
+						float radius, boolean fire, ExplosionInteraction interaction, ParticleOptions smallParticles,
+						ParticleOptions largeParticles,
+						net.minecraft.util.random.WeightedList<net.minecraft.core.particles.ExplosionParticleInfo> particleInfo,
+						Holder<SoundEvent> sound) {
+	}
+
+	@Override
+	public void setRespawnData(LevelData.RespawnData respawnData) {
+		delegate.setRespawnData(respawnData);
+	}
+
+	@Override
+	public LevelData.RespawnData getRespawnData() {
+		return delegate.getRespawnData();
+	}
+
+	@Override
+	public Collection<? extends net.neoforged.neoforge.entity.PartEntity<?>> dragonParts() {
+		return delegate.dragonParts();
+	}
+
+	@Override
+	public ClockManager clockManager() {
+		return delegate.clockManager();
+	}
+
+	@Override
+	public EnvironmentAttributeSystem environmentAttributes() {
+		return delegate.environmentAttributes();
+	}
+
+	@Override
+	public long nextSubTickCount() {
+		return delegate.nextSubTickCount();
+	}
+
+	@Override
+	public int getSeaLevel() {
+		return delegate.getSeaLevel();
+	}
+
+	@Override
+	public Holder<net.minecraft.world.level.biome.Biome> getUncachedBiome(int x, int y, int z) {
+		return delegate.getUncachedBiome(x, y, z);
+	}
+
+	@Override
+	public net.minecraft.world.level.border.WorldBorder getWorldBorder() {
+		return delegate.getWorldBorder();
+	}
+
+	@Override
+	public LevelData getLevelData() {
+		return delegate.getLevelData();
+	}
+
+	@Nullable
+	@Override
+	public MinecraftServer getServer() {
+		return delegate.getServer();
+	}
+
+	@Override
+	public net.minecraft.util.RandomSource getRandom() {
+		return delegate.getRandom();
+	}
+
+	@Override
+	public void playSound(@Nullable Entity player, BlockPos pos, SoundEvent sound, SoundSource source, float volume, float pitch) {
 	}
 
 	@Override
@@ -223,7 +251,7 @@ public class PreviewLevel extends Level {
 
 			@Nullable
 			@Override
-			public Entity get(java.util.UUID uuid) {
+			public Entity get(UUID uuid) {
 				return null;
 			}
 
@@ -238,7 +266,7 @@ public class PreviewLevel extends Level {
 			}
 
 			@Override
-			public void get(net.minecraft.world.phys.AABB box, java.util.function.Consumer<Entity> consumer) {
+			public void get(net.minecraft.world.phys.AABB box, Consumer<Entity> consumer) {
 			}
 
 			@Override

@@ -21,10 +21,10 @@ public final class PosUtils {
 	}
 
 	public static BlockPos getHighestBlock(Level world, BlockPos pos) {
-		BlockPos.MutableBlockPos highest = new BlockPos.MutableBlockPos(pos.getX(), world.getMaxBuildHeight() - 1, pos.getZ());
+		BlockPos.MutableBlockPos highest = new BlockPos.MutableBlockPos(pos.getX(), world.getMaxY() - 1, pos.getZ());
 		BlockState stateHighest = world.getBlockState(highest);
 		while (world.isEmptyBlock(highest) || stateHighest.liquid()) {
-			if (highest.getY() <= world.getMinBuildHeight()) {
+			if (highest.getY() <= world.getMinY()) {
 				break;
 			}
 			highest.move(Direction.DOWN);

@@ -1,6 +1,7 @@
 {
   "parent": "item/generated",
   "textures": {
-    "layer0": "refraction:item/reflective_alloy_boots"
+    "layer0": "refraction:item/reflective_alloy_boots",
+    "particle": "refraction:item/reflective_alloy_boots"
   }
 }

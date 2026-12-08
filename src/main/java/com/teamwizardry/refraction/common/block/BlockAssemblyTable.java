@@ -20,7 +20,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -28,7 +28,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -43,8 +42,8 @@ import java.util.List;
  */
 public class BlockAssemblyTable extends Block implements EntityBlock, ILightSink {
 
-	public BlockAssemblyTable() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion());
+	public BlockAssemblyTable(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.METAL).strength(1F).sound(BlockSoundSets.METAL).noOcclusion());
 	}
 
 	@Nullable
@@ -52,8 +51,6 @@ public class BlockAssemblyTable extends Block implements EntityBlock, ILightSink
 		BlockEntity be = world.getBlockEntity(pos);
 		return be instanceof TileAssemblyTable ? (TileAssemblyTable) be : null;
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
@@ -69,42 +66,67 @@ public class BlockAssemblyTable extends Block implements EntityBlock, ILightSink
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public net.minecraft.world.ItemInteractionResult useItemOn(@Nonnull ItemStack heldStack, @Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
+	public net.minecraft.world.InteractionResult useItemOn(@Nonnull ItemStack heldStack, @Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
 		ItemStack heldItem = playerIn.getItemInHand(hand);
 
-		if (!worldIn.isClientSide) {
+		if (!worldIn.isClientSide()) {
 			TileAssemblyTable table = getTE(worldIn, pos);
-			if (table == null) return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+			if (table == null) return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
 
 			if (table.behavior != null) {
 				boolean allowedToEdit = table.behavior.canEditItems(table.inventory, table.output, table.craftingTime);
 				if (allowedToEdit)
 					table.behavior = null;
-				else return net.minecraft.world.ItemInteractionResult.SUCCESS;
+				else return net.minecraft.world.InteractionResult.SUCCESS;
 			}
 
 			if (!table.output.getStackInSlot(0).isEmpty()) {
-				ItemHandlerHelper.giveItemToPlayer(playerIn, table.output.extractItem(0, 64, false));
+				CapsUtils.giveItemToPlayer(playerIn, table.output.extractItem(0, 64, false));
 			} else if (!heldItem.isEmpty() && !playerIn.isShiftKeyDown()) {
 				ItemStack stack = heldItem.copy();
 				stack.setCount(1);
-				ItemStack insert = ItemHandlerHelper.insertItem(table.inventory, stack, false);
+				ItemStack insert = CapsUtils.insertItem(table.inventory, stack, false);
 				// Inserting is a transfer, not a use — always take the item from the stack.
 				if (insert.isEmpty())
 					heldItem.shrink(1);
 			} else if (playerIn.isShiftKeyDown() && CapsUtils.getOccupiedSlotCount(table.inventory) > 0) {
-				ItemHandlerHelper.giveItemToPlayer(playerIn, table.inventory.extractItem(CapsUtils.getLastOccupiedSlot(table.inventory), 1, false));
+				CapsUtils.giveItemToPlayer(playerIn, table.inventory.extractItem(CapsUtils.getLastOccupiedSlot(table.inventory), 1, false));
 			}
 			table.setChanged();
 			table.sync();
 		}
-		return net.minecraft.world.ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
+		return net.minecraft.world.InteractionResult.SUCCESS;
+	}
+
+	/**
+	 * Empty-hand interaction. 26.4 split block interaction into {@code useItemOn} and
+	 * {@code useWithoutItem}; taking the crafted result out of the table is an empty-hand action.
+	 */
+	@Nonnull
+	@Override
+	protected net.minecraft.world.InteractionResult useWithoutItem(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull BlockHitResult hit) {
+		if (!worldIn.isClientSide()) {
+			TileAssemblyTable table = getTE(worldIn, pos);
+			if (table == null) return net.minecraft.world.InteractionResult.PASS;
+
+			if (table.behavior != null && table.behavior.canEditItems(table.inventory, table.output, table.craftingTime))
+				table.behavior = null;
+
+			if (!table.output.getStackInSlot(0).isEmpty()) {
+				CapsUtils.giveItemToPlayer(playerIn, table.output.extractItem(0, 64, false));
+			} else if (playerIn.isShiftKeyDown() && CapsUtils.getOccupiedSlotCount(table.inventory) > 0) {
+				CapsUtils.giveItemToPlayer(playerIn, table.inventory.extractItem(CapsUtils.getLastOccupiedSlot(table.inventory), 1, false));
+			}
+			table.setChanged();
+			table.sync();
+		}
+		return net.minecraft.world.InteractionResult.SUCCESS;
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void onRemove(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
-		if (!state.is(newState.getBlock())) {
+	public void affectNeighborsAfterRemoval(@Nonnull BlockState state, @Nonnull net.minecraft.server.level.ServerLevel worldIn, @Nonnull BlockPos pos, boolean isMoving) {
+		if (true) {
 			TileAssemblyTable table = getTE(worldIn, pos);
 			if (table != null) {
 				for (ItemStack stack : CapsUtils.getListOfItems(table.inventory))
@@ -113,7 +135,7 @@ public class BlockAssemblyTable extends Block implements EntityBlock, ILightSink
 					Containers.dropItemStack(worldIn, pos.getX(), pos.getY(), pos.getZ(), stack);
 			}
 		}
-		super.onRemove(state, worldIn, pos, newState, isMoving);
+		super.affectNeighborsAfterRemoval(state, worldIn, pos, isMoving);
 	}
 
 	@Nullable

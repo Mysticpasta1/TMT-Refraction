@@ -12,7 +12,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -20,7 +20,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
@@ -39,9 +40,9 @@ public class BlockWormHole extends Block implements EntityBlock, ILightSink {
 
 	public static HashMultimap<Color, DimWithPos> wormholes = HashMultimap.create();
 
-	public BlockWormHole() {
+	public BlockWormHole(BlockBehaviour.Properties properties) {
 		// No FACING: the wormhole accepts beams and entities from every side.
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL));
+		super(properties.mapColor(MapColor.METAL).strength(1F).sound(BlockSoundSets.METAL));
 	}
 
 	@Override
@@ -65,8 +66,8 @@ public class BlockWormHole extends Block implements EntityBlock, ILightSink {
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void onRemove(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
-		if (!state.is(newState.getBlock())) {
+	public void affectNeighborsAfterRemoval(@Nonnull BlockState state, @Nonnull net.minecraft.server.level.ServerLevel worldIn, @Nonnull BlockPos pos, boolean isMoving) {
+		if (true) {
 			wormholes.keySet().removeIf(color -> {
 				Set<DimWithPos> dimWithPosSet = wormholes.get(color);
 				for (DimWithPos dimWithPos : dimWithPosSet) {
@@ -77,7 +78,7 @@ public class BlockWormHole extends Block implements EntityBlock, ILightSink {
 				return false;
 			});
 		}
-		super.onRemove(state, worldIn, pos, newState, isMoving);
+		super.affectNeighborsAfterRemoval(state, worldIn, pos, isMoving);
 	}
 
 }

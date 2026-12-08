@@ -129,5 +129,9 @@
         }
       }
     }
-  ]
+  ],
+  "textures": {
+    "all": "refraction:block/glass",
+    "particle": "refraction:block/glass"
+  }
 }

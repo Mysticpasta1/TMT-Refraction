@@ -16,7 +16,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
@@ -41,8 +41,8 @@ public class BlockLens extends Block implements ILaserTrace, ILightSink {
 
 	private static final VoxelShape SHAPE = box(0, 0, 0, 16, 8, 16);
 
-	public BlockLens() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(1F).sound(SoundType.GLASS).noOcclusion());
+	public BlockLens(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.NONE).strength(1F).sound(BlockSoundSets.GLASS).noOcclusion());
 	}
 
 	public static Vec3 refracted(double from, double to, Vec3 vec, Vec3 normal) {
@@ -168,8 +168,6 @@ public class BlockLens extends Block implements ILaserTrace, ILightSink {
 	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
 		return SHAPE;
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}

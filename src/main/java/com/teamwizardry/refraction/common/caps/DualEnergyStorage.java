@@ -1,18 +1,17 @@
 package com.teamwizardry.refraction.common.caps;
 
-import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.energy.EnergyStorage;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 
 /**
  * @author WireSegal
  *
- * <p>1.20.1 port: the Tesla mod (net.darkhax.tesla) is dead, so all {@code ITesla*} interfaces and
- * the {@code @Optional}/{@code @CapabilityInject} machinery are removed. This is now a plain Forge
- * Energy {@link EnergyStorage} exposed through {@link net.neoforged.neoforge.capabilities.Capabilities#ENERGY}
- * by the owning block-entity. {@code NBTTagCompound}->{@link CompoundTag} ({@code setInteger}->{@code putInt},
- * {@code getInteger}->{@code getInt}).</p>
+ * <p>26.4: NeoForge replaced {@code EnergyStorage} with the transactional
+ * {@link net.neoforged.neoforge.transfer.energy.EnergyHandler} API. This is a simple energy buffer
+ * with the same capacity / transfer-rate configuration the mod used before.</p>
  */
-public class DualEnergyStorage extends EnergyStorage {
+public class DualEnergyStorage extends SimpleEnergyHandler {
 
 	public DualEnergyStorage(int capacity) {
 		super(capacity);
@@ -26,19 +25,45 @@ public class DualEnergyStorage extends EnergyStorage {
 		super(capacity, maxReceive, maxExtract);
 	}
 
-	public CompoundTag serializeNBT() {
-		CompoundTag compound = new CompoundTag();
-		compound.putInt("energy", energy);
-		compound.putInt("capacity", capacity);
-		compound.putInt("maxReceive", maxReceive);
-		compound.putInt("maxExtract", maxExtract);
-		return compound;
+	/** Legacy {@code EnergyStorage#receiveEnergy}. */
+	public int receiveEnergy(int amount, boolean simulate) {
+		try (net.neoforged.neoforge.transfer.transaction.Transaction transaction =
+					 net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+			int inserted = insert(amount, transaction);
+			if (!simulate) transaction.commit();
+			return inserted;
+		}
 	}
 
-	public void deserializeNBT(CompoundTag nbt) {
-		energy = nbt.getInt("energy");
-		capacity = nbt.getInt("capacity");
-		maxReceive = nbt.getInt("maxReceive");
-		maxExtract = nbt.getInt("maxExtract");
+	/** Legacy {@code EnergyStorage#extractEnergy}. */
+	public int extractEnergy(int amount, boolean simulate) {
+		try (net.neoforged.neoforge.transfer.transaction.Transaction transaction =
+					 net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+			int extracted = extract(amount, transaction);
+			if (!simulate) transaction.commit();
+			return extracted;
+		}
+	}
+
+	/** Legacy {@code EnergyStorage#getEnergyStored}. */
+	public int getEnergyStored() {
+		return getAmountAsInt();
+	}
+
+	/** Legacy {@code EnergyStorage#getMaxEnergyStored}. */
+	public int getMaxEnergyStored() {
+		return getCapacityAsInt();
+	}
+
+	public void setEnergyStored(int amount) {
+		set(amount);
+	}
+
+	public void serialize(ValueOutput output) {
+		super.serialize(output);
+	}
+
+	public void deserialize(ValueInput input) {
+		super.deserialize(input);
 	}
 }

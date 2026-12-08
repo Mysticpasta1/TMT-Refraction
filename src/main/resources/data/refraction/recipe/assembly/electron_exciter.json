@@ -1,57 +1,23 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "item": "refraction:splitter"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    }
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "refraction:splitter",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber"
   ],
   "result": {
     "id": "refraction:electron_exciter"

@@ -1,36 +1,32 @@
 package com.teamwizardry.refraction.client.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.teamwizardry.refraction.api.Constants;
+import com.teamwizardry.refraction.client.core.RenderLaserUtil;
 import com.teamwizardry.refraction.common.entity.EntityPlasma;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
-import java.awt.Color;
 
 import static com.teamwizardry.refraction.common.entity.EntityPlasma.DATA_COLOR;
 
 /**
- * Renders the photon-cannon plasma bolt.
- *
- * <p>The 1.12 version spawned LibrarianLib glow particles, which no longer exist in 1.20.1. This
- * draws an additive, camera-facing glow quad tinted by the plasma's colour so the bolt is visible.</p>
+ * Renders the photon-cannon plasma bolt as an additive, camera-facing glow quad.
  */
-public class RenderPlasma extends EntityRenderer<EntityPlasma> {
+public class RenderPlasma extends EntityRenderer<EntityPlasma, RenderPlasma.State> {
 
-	private static final ResourceLocation GLOW = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/particle/glow.png");
+	private static final Identifier GLOW = Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/particle/glow.png");
+	private static final RenderType GLOW_TYPE = RenderLaserUtil.texturedEffect(GLOW, true);
+
+	public static class State extends EntityRenderState {
+		public int color;
+	}
 
 	public RenderPlasma(EntityRendererProvider.Context ctx) {
 		super(ctx);
@@ -38,46 +34,26 @@ public class RenderPlasma extends EntityRenderer<EntityPlasma> {
 	}
 
 	@Override
-	public void render(@Nonnull EntityPlasma entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-		super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
-
-		Color color = new Color(entity.getEntityData().get(DATA_COLOR), true);
-		int r = color.getRed(), g = color.getGreen(), b = color.getBlue();
-		int a = Math.max(128, color.getAlpha());
-
-		poseStack.pushPose();
-		// Billboard: face the quad at the camera.
-		poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
-		float s = 0.35F;
-		Matrix4f mat = poseStack.last().pose();
-
-		RenderSystem.enableBlend();
-		RenderSystem.enableDepthTest();
-		// Additive blending gives the bolt a glowing look, matching the beam render.
-		RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-		RenderSystem.depthMask(false);
-		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-		RenderSystem.setShaderTexture(0, GLOW);
-		// Ensure the vertex colours aren't multiplied by a stale shader colour left by an earlier pass.
-		RenderSystem.setShaderColor(1, 1, 1, 1);
-
-		Tesselator t = Tesselator.getInstance();
-		BufferBuilder bb = t.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-		bb.addVertex(mat, -s, -s, 0).setUv(0, 0).setColor(r, g, b, a);
-		bb.addVertex(mat, -s, s, 0).setUv(0, 1).setColor(r, g, b, a);
-		bb.addVertex(mat, s, s, 0).setUv(1, 1).setColor(r, g, b, a);
-		bb.addVertex(mat, s, -s, 0).setUv(1, 0).setColor(r, g, b, a);
-		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
-
-		RenderSystem.depthMask(true);
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.disableBlend();
-		poseStack.popPose();
+	public State createRenderState() {
+		return new State();
 	}
 
-	@Nullable
 	@Override
-	public ResourceLocation getTextureLocation(@Nonnull EntityPlasma entity) {
-		return GLOW;
+	public void extractRenderState(@Nonnull EntityPlasma entity, @Nonnull State state, float partialTicks) {
+		super.extractRenderState(entity, state, partialTicks);
+		state.color = entity.getEntityData().get(DATA_COLOR);
+	}
+
+	@Override
+	public void submit(@Nonnull State state, @Nonnull PoseStack poseStack, @Nonnull SubmitNodeCollector collector,
+					   @Nonnull CameraRenderState camera) {
+		poseStack.pushPose();
+		// Billboard: face the quad at the camera.
+		poseStack.rotate(camera.orientation);
+		final int color = state.color;
+		collector.submitCustomGeometry(poseStack, GLOW_TYPE, (pose, buffer) ->
+				RenderLaserUtil.renderQuad(pose, buffer, 0.35F, color, 15728880));
+		poseStack.popPose();
+		super.submit(state, poseStack, collector, camera);
 	}
 }

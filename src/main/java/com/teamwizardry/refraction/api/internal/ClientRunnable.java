@@ -1,7 +1,5 @@
 package com.teamwizardry.refraction.api.internal;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * @author WireSegal
@@ -10,6 +8,5 @@ import net.neoforged.api.distmarker.OnlyIn;
  */
 @FunctionalInterface
 public interface ClientRunnable {
-	@OnlyIn(Dist.CLIENT)
-	void run();
+		void run();
 }

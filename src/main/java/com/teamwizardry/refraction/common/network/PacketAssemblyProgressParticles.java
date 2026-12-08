@@ -10,7 +10,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record PacketAssemblyProgressParticles(BlockPos pos) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<PacketAssemblyProgressParticles> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "assembly_progress"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "assembly_progress"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketAssemblyProgressParticles> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> buf.writeBlockPos(msg.pos), buf -> new PacketAssemblyProgressParticles(buf.readBlockPos()));

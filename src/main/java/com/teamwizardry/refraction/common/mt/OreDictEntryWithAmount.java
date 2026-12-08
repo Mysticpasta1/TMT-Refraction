@@ -4,7 +4,7 @@ package com.teamwizardry.refraction.common.mt;
  * A tag-ingredient with a required amount.
  *
  * <p>1.20.1 port: the old Forge {@code OreDictionary} is gone; {@code oreDictName} now holds an item
- * <b>tag</b> {@code ResourceLocation} string (e.g. {@code forge:ingots/iron}). Consumed by
+ * <b>tag</b> {@code Identifier} string (e.g. {@code forge:ingots/iron}). Consumed by
  * {@link com.teamwizardry.refraction.api.recipe.AssemblyRecipe} which turns it into an
  * {@link net.minecraft.world.item.crafting.Ingredient}.</p>
  */

@@ -39,9 +39,9 @@ public class BlockBeamLight extends Block {
 	/** Cadence of the self-check tick; also the upper bound on how long an orphan can linger. */
 	public static final int CHECK_INTERVAL = 5;
 
-	public BlockBeamLight() {
-		super(BlockBehaviour.Properties.of()
-				.noCollission()
+	public BlockBeamLight(BlockBehaviour.Properties properties) {
+		super(properties
+				.noCollision()
 				.noOcclusion()
 				.replaceable()
 				.noLootTable()
@@ -131,7 +131,7 @@ public class BlockBeamLight extends Block {
 
 	@Override
 	public void onPlace(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState oldState, boolean isMoving) {
-		if (!level.isClientSide)
+		if (!level.isClientSide())
 			level.scheduleTick(pos, this, CHECK_INTERVAL);
 	}
 

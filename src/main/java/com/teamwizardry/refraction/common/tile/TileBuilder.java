@@ -12,7 +12,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.decoration.GlowItemFrame;
 import net.minecraft.world.entity.decoration.ItemFrame;
@@ -33,7 +33,6 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -81,7 +80,14 @@ public class TileBuilder extends MultipleBeamTile {
 	 * Physically always sized for the largest bank so slots never vanish when a group changes;
 	 * only the first {@link #activeInventorySize()} slots are reachable (GUI, pipes, building).
 	 */
-	public final SimpleContainer inventory = new SimpleContainer(BASE_INV_SIZE * MAX_CUBE);
+	public final SimpleContainer inventory = new SimpleContainer(BASE_INV_SIZE * MAX_CUBE) {
+		@Override
+		public void setChanged() {
+			super.setChanged();
+			TileBuilder.this.setChanged();
+			TileBuilder.this.sync();
+		}
+	};
 	/** Whether the client renders the ghost preview of the blueprint. */
 	public boolean preview = true;
 	/**
@@ -126,7 +132,7 @@ public class TileBuilder extends MultipleBeamTile {
 
 	/** Create's chain conveyor, matched by id so this never loads (or needs) a Create class. */
 	public static boolean isChainConveyor(BlockState state) {
-		ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+		Identifier key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
 		return key != null && key.getNamespace().equals("create") && key.getPath().equals("chain_conveyor");
 	}
 
@@ -204,62 +210,19 @@ public class TileBuilder extends MultipleBeamTile {
 	private long shapeExpiry;
 
 	/**
-	 * Pipes always talk to the group's shared (anchor) inventory, bounded to the active slot
-	 * count; the delegation is resolved per call so the cached LazyOptional stays valid across
-	 * group changes.
+	 * Pipes talk to the group's shared (anchor) inventory. The wrapper is resolved per call, so it
+	 * stays valid across group changes.
 	 */
-	private final net.neoforged.neoforge.items.IItemHandler inventoryCap =
-			new net.neoforged.neoforge.items.IItemHandler() {
-				private InvWrapper target() {
-					return new InvWrapper(groupInventory());
-				}
-
-				@Override
-				public int getSlots() {
-					return activeInventorySize();
-				}
-
-				@Nonnull
-				@Override
-				public ItemStack getStackInSlot(int slot) {
-					return slot < getSlots() ? target().getStackInSlot(slot) : ItemStack.EMPTY;
-				}
-
-				@Nonnull
-				@Override
-				public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
-					return slot < getSlots() ? target().insertItem(slot, stack, simulate) : stack;
-				}
-
-				@Nonnull
-				@Override
-				public ItemStack extractItem(int slot, int amount, boolean simulate) {
-					return slot < getSlots() ? target().extractItem(slot, amount, simulate) : ItemStack.EMPTY;
-				}
-
-				@Override
-				public int getSlotLimit(int slot) {
-					return 64;
-				}
-
-				@Override
-				public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
-					return true;
-				}
-			};
-
-	public net.neoforged.neoforge.items.IItemHandler inventoryHandler(net.minecraft.core.Direction side) {
-		return inventoryCap;
+	public net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> inventoryHandler(net.minecraft.core.Direction side) {
+		// Resolve per call: a grouped builder delegates to its anchor's inventory.
+		return net.neoforged.neoforge.transfer.item.VanillaContainerWrapper.of(groupInventory());
 	}
 
 	public TileBuilder(BlockPos pos, BlockState state) {
 		super(ModBlockEntities.BUILDER.get(), pos, state);
 		// Pushing to clients keeps the editor's material palette (read from the client TE's
 		// inventory) in step with items added via the GUI/pipes without waiting for a chunk re-sync.
-		inventory.addListener(c -> {
-			setChanged();
-			sync();
-		});
+		// SimpleContainer no longer exposes a change listener; callers call sync() explicitly.
 	}
 
 	// ─── Geometry ─────────────────────────────────────────────────────────────
@@ -514,7 +477,7 @@ public class TileBuilder extends MultipleBeamTile {
 	@Override
 	public void serverTick() {
 		super.serverTick();
-		if (level == null || level.isClientSide) return;
+		if (level == null || level.isClientSide()) return;
 
 		// Keep the FORMED / CONNECTED / facing-flag state props in sync with the neighbourhood.
 		// FORMED hides the member models and hands rendering to the anchor's giant-model renderer;
@@ -697,7 +660,7 @@ public class TileBuilder extends MultipleBeamTile {
 					ItemStack held = frame.getItem();
 					if (!held.isEmpty()) refund(inv, held.copy(), p);
 					refund(inv, new ItemStack(frame instanceof GlowItemFrame ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME), p);
-				} else if (hung instanceof net.minecraft.world.entity.decoration.Painting) {
+				} else if (hung instanceof net.minecraft.world.entity.decoration.painting.Painting) {
 					refund(inv, new ItemStack(Items.PAINTING), p);
 				} else {
 					continue;
@@ -767,9 +730,9 @@ public class TileBuilder extends MultipleBeamTile {
 				level.setBlockAndUpdate(target, Blocks.AIR.defaultBlockState());
 				return PLACED;
 			}
-			if (data.getBoolean("occupied")) return SATISFIED; // filled by its owner; nothing to place
+			if (data.getBooleanOr("occupied", false)) return SATISFIED; // filled by its owner; nothing to place
 			if (!data.contains("entity")) return BLOCKED;
-			String entity = data.getString("entity");
+			String entity = data.getStringOr("entity", "");
 			boolean hung = entity.contains("painting") ? placePainting(target, data)
 					: entity.contains("end_crystal") ? placeEndCrystal(target)
 					: placeItemFrame(target, data);
@@ -780,7 +743,7 @@ public class TileBuilder extends MultipleBeamTile {
 		if (pool != null && !pool.blocks.isEmpty()) {
 			// Roll the pool from a random start; fall through to stocked entries only.
 			int poolSize = pool.blocks.size();
-			int startIdx = level.random.nextInt(poolSize);
+			int startIdx = level.getRandom().nextInt(poolSize);
 			for (int n = 0; n < poolSize; n++) {
 				Block choice = pool.blocks.get((startIdx + n) % poolSize);
 				int slot = findStockedSlot(choice);
@@ -855,7 +818,7 @@ public class TileBuilder extends MultipleBeamTile {
 		if (be == null) return;
 		CompoundTag merged = be.saveWithoutMetadata(level.registryAccess());
 		merged.merge(data);
-		be.loadWithComponents(merged, level.registryAccess());
+		be.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), merged));
 		be.setChanged();
 		BlockState s = level.getBlockState(target);
 		level.sendBlockUpdated(target, s, s, Block.UPDATE_ALL);
@@ -867,14 +830,14 @@ public class TileBuilder extends MultipleBeamTile {
 	 * than stalling the build.
 	 */
 	private boolean placeItemFrame(BlockPos target, CompoundTag data) {
-		boolean glow = data.getString("entity").contains("glow");
+		boolean glow = data.getStringOr("entity", "").contains("glow");
 		int slot = findStockedItemSlot(glow ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME);
 		if (slot < 0) return false;
-		Direction dir = Direction.values()[Math.floorMod(data.getByte("facing"), 6)];
+		Direction dir = Direction.values()[Math.floorMod(data.getByteOr("facing", (byte) 0), 6)];
 		ItemFrame frame = glow ? new GlowItemFrame(level, target, dir) : new ItemFrame(level, target, dir);
 		if (!frame.survives()) return false;
 		if (data.contains("item")) {
-			Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(data.getString("item")));
+			Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(data.getStringOr("item", "")));
 			if (item != null && item != Items.AIR) {
 				int itemSlot = findStockedItemSlot(item);
 				if (itemSlot >= 0) {
@@ -897,10 +860,10 @@ public class TileBuilder extends MultipleBeamTile {
 	private boolean placePainting(BlockPos target, CompoundTag data) {
 		int slot = findStockedItemSlot(Items.PAINTING);
 		if (slot < 0) return false;
-		Direction dir = Direction.values()[Math.floorMod(data.getByte("facing"), 6)];
+		Direction dir = Direction.values()[Math.floorMod(data.getByteOr("facing", (byte) 0), 6)];
 		if (!dir.getAxis().isHorizontal()) dir = Direction.NORTH;
 		// The cell is the canvas's corner; vanilla wants the block the canvas hangs around.
-		int[] size = paintingCells(level, data.contains("variant") ? data.getString("variant") : null);
+		int[] size = paintingCells(level, data.contains("variant") ? data.getStringOr("variant", "") : null);
 		BlockPos hang = target.offset(paintingAnchorOffset(dir, size[0], size[1]));
 		CompoundTag entTag = new CompoundTag();
 		entTag.putString("id", "minecraft:painting");
@@ -908,8 +871,8 @@ public class TileBuilder extends MultipleBeamTile {
 		entTag.putInt("TileY", hang.getY());
 		entTag.putInt("TileZ", hang.getZ());
 		entTag.putByte("facing", (byte) dir.get2DDataValue());
-		if (data.contains("variant")) entTag.putString("variant", data.getString("variant"));
-		net.minecraft.world.entity.EntityType.create(entTag, level).ifPresent(e -> {
+		if (data.contains("variant")) entTag.putString("variant", data.getStringOr("variant", ""));
+		net.minecraft.world.entity.EntityType.create(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), entTag), level, new net.minecraft.world.entity.EntitySpawnRequest(net.minecraft.world.entity.EntitySpawnReason.STRUCTURE, false)).ifPresent(e -> {
 			e.setPos(hang.getX() + 0.5, hang.getY() + 0.5, hang.getZ() + 0.5);
 			level.addFreshEntity(e);
 		});
@@ -971,7 +934,7 @@ public class TileBuilder extends MultipleBeamTile {
 		int max = Math.min(inv.getContainerSize(), activeInventorySize());
 		for (int slot = 0; slot < max; slot++) {
 			ItemStack stack = inv.getItem(slot);
-			if (!stack.isEmpty() && stack.getItem() instanceof BucketItem bucket && bucket.content.isSame(fluid))
+			if (!stack.isEmpty() && stack.getItem() instanceof BucketItem bucket && bucket.content == fluid)
 				return slot;
 		}
 		return -1;
@@ -1003,7 +966,7 @@ public class TileBuilder extends MultipleBeamTile {
 		List<Direction> pool = new ArrayList<>(6);
 		for (int i = 0; i < 6; i++)
 			if ((dirMask & (1 << i)) != 0) pool.add(Direction.values()[i]);
-		return pool.isEmpty() ? Direction.NORTH : pool.get(level.random.nextInt(pool.size()));
+		return pool.isEmpty() ? Direction.NORTH : pool.get(level.getRandom().nextInt(pool.size()));
 	}
 
 	/** Looks up a pool by id; 0 (fixed cell) and unknown ids return null. */
@@ -1087,9 +1050,10 @@ public class TileBuilder extends MultipleBeamTile {
 	/** A painting's size in cells, from its variant id. Unknown variants count as 1×1. */
 	public static int[] paintingCells(net.minecraft.world.level.Level level, @Nullable String variantId) {
 		if (variantId != null) {
-			net.minecraft.world.entity.decoration.PaintingVariant v =
-					level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT)
-							.get(net.minecraft.resources.ResourceLocation.parse(variantId));
+			net.minecraft.world.entity.decoration.painting.PaintingVariant v =
+					level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT)
+							.get(net.minecraft.resources.Identifier.parse(variantId))
+							.map(net.minecraft.core.Holder.Reference::value).orElse(null);
 			if (v != null) return new int[]{Math.max(1, v.width() / 16), Math.max(1, v.height() / 16)};
 		}
 		return new int[]{1, 1};
@@ -1124,9 +1088,7 @@ public class TileBuilder extends MultipleBeamTile {
 
 	// ─── Save / sync ──────────────────────────────────────────────────────────
 
-	@Override
-	protected void saveAdditional(@Nonnull CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(nbt, registries);
+	private void saveBuilderData(@Nonnull CompoundTag nbt) {
 		int span = gridSize();
 		nbt.putInt("grid_size", span);
 		ListTag list = new ListTag();
@@ -1136,7 +1098,7 @@ public class TileBuilder extends MultipleBeamTile {
 					for (int k = 0; k < span; k++) {
 						BlockState state = grid[i][j][k];
 						if (state == null) continue;
-						ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+						Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
 						if (id == null) continue;
 						CompoundTag compound = new CompoundTag();
 						compound.putString("block", id.toString());
@@ -1178,7 +1140,6 @@ public class TileBuilder extends MultipleBeamTile {
 					}
 		}
 		nbt.put("grid_saver", list);
-		nbt.put("inventory", inventory.createTag(registries));
 		nbt.putBoolean("preview", preview);
 		nbt.putBoolean("armed", armed);
 		nbt.putBoolean("await_fresh_trigger", awaitFreshTrigger);
@@ -1202,7 +1163,7 @@ public class TileBuilder extends MultipleBeamTile {
 			c.putByte("dir_mask", pool.dirMask);
 			ListTag blockList = new ListTag();
 			for (Block b : pool.blocks) {
-				ResourceLocation id = BuiltInRegistries.BLOCK.getKey(b);
+				Identifier id = BuiltInRegistries.BLOCK.getKey(b);
 				if (id == null) continue;
 				CompoundTag bc = new CompoundTag();
 				bc.putString("block", id.toString());
@@ -1254,45 +1215,61 @@ public class TileBuilder extends MultipleBeamTile {
 	 */
 	@Nonnull
 	@Override
-	public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
-		CompoundTag tag = super.getUpdateTag(registries);
-		tag.remove("backups");
-		tag.putInt("backup_count", backups.size());
+	public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
+		CompoundTag tag = saveCustomOnly(registries);
+		CompoundTag builder = tag.getCompoundOrEmpty("builder");
+		builder.remove("backups");
+		builder.putInt("backup_count", backups.size());
+		tag.put("builder", builder);
 		return tag;
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(nbt, registries);
-		if (nbt.contains("backup_count", Tag.TAG_INT)) clientBackupCount = nbt.getInt("backup_count");
-		int span = nbt.contains("grid_size", Tag.TAG_INT)
-				? Math.max(SIZE, Math.min(SIZE * (1 << (MAX_CUBE - 1)), nbt.getInt("grid_size"))) : SIZE;
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		CompoundTag nbt = new CompoundTag();
+		saveBuilderData(nbt);
+		output.store("builder", CompoundTag.CODEC, nbt);
+		inventory.storeAsItemList(output.list("inventory", ItemStack.OPTIONAL_CODEC));
+	}
+
+	@Override
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		input.read("builder", CompoundTag.CODEC).ifPresent(this::loadBuilderData);
+		inventory.fromItemList(input.listOrEmpty("inventory", ItemStack.OPTIONAL_CODEC));
+	}
+
+	private void loadBuilderData(@Nonnull CompoundTag nbt) {
+		if (nbt.contains("backup_count")) clientBackupCount = nbt.getIntOr("backup_count", 0);
+		int span = nbt.contains("grid_size")
+				? Math.max(SIZE, Math.min(SIZE * (1 << (MAX_CUBE - 1)), nbt.getIntOr("grid_size", 0))) : SIZE;
 		grid = new BlockState[span][span][span];
 		cellPool = new byte[span][span][span];
 		cellNbt = new CompoundTag[span][span][span];
 
-		ListTag list = nbt.getList("grid_saver", Tag.TAG_COMPOUND);
+		ListTag list = nbt.getListOrEmpty("grid_saver");
 		for (int q = 0; q < list.size(); q++) {
-			CompoundTag compound = list.getCompound(q);
-			int layer = compound.getInt("layer");
-			int x = compound.getInt("x");
-			int y = compound.getInt("y");
+			CompoundTag compound = list.getCompoundOrEmpty(q);
+			int layer = compound.getIntOr("layer", 0);
+			int x = compound.getIntOr("x", 0);
+			int y = compound.getIntOr("y", 0);
 			if (layer < 0 || layer >= span || x < 0 || x >= span || y < 0 || y >= span) continue;
 			Block block = null;
 			if (compound.contains("block")) {
-				block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(compound.getString("block")));
-			} else if ("PLACED".equals(compound.getString("type"))) {
+				block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(compound.getStringOr("block", "")));
+			} else if ("PLACED".equals(compound.getStringOr("type", ""))) {
 				block = Blocks.QUARTZ_BLOCK;
 			}
 			// AIR is normally an empty cell, except entity marker cells (item frames / paintings)
 			// and painting-footprint reservations (both carry cell data).
-			boolean airMarker = block == Blocks.AIR && compound.contains("data", Tag.TAG_COMPOUND)
-					&& (compound.getCompound("data").contains("entity")
-					|| compound.getCompound("data").getBoolean("occupied"));
+			boolean airMarker = block == Blocks.AIR && compound.contains("data")
+					&& (compound.getCompoundOrEmpty("data").contains("entity")
+					|| compound.getCompoundOrEmpty("data").getBooleanOr("occupied", false));
 			if (block != null && (block != Blocks.AIR || airMarker)) {
 				BlockState state = block.defaultBlockState();
-				if (compound.contains("facing", Tag.TAG_INT)) {
-					int facingOrd = compound.getInt("facing");
+				if (compound.contains("facing")) {
+					int facingOrd = compound.getIntOr("facing", 0);
 					if (facingOrd >= 0 && facingOrd < Direction.values().length) {
 						Direction facing = Direction.values()[facingOrd];
 						if (state.hasProperty(BlockStateProperties.FACING))
@@ -1301,69 +1278,67 @@ public class TileBuilder extends MultipleBeamTile {
 							state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
 					}
 				}
-				if (compound.contains("axis", Tag.TAG_INT)) {
+				if (compound.contains("axis")) {
 					if (state.hasProperty(BlockStateProperties.AXIS))
-						state = state.setValue(BlockStateProperties.AXIS, Direction.Axis.values()[compound.getInt("axis")]);
+						state = state.setValue(BlockStateProperties.AXIS, Direction.Axis.values()[compound.getIntOr("axis", 0)]);
 				}
-				if (compound.contains("rotation", Tag.TAG_INT) && state.hasProperty(BlockStateProperties.ROTATION_16)) {
-					int rot = compound.getInt("rotation");
+				if (compound.contains("rotation") && state.hasProperty(BlockStateProperties.ROTATION_16)) {
+					int rot = compound.getIntOr("rotation", 0);
 					if (rot >= 0 && rot <= 15) state = state.setValue(BlockStateProperties.ROTATION_16, rot);
 				}
-				if (compound.contains("half", Tag.TAG_INT) && state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
-					int ord = compound.getInt("half");
+				if (compound.contains("half") && state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+					int ord = compound.getIntOr("half", 0);
 					if (ord >= 0 && ord < DoubleBlockHalf.values().length)
 						state = state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.values()[ord]);
 				}
-				if (compound.contains("bed_part", Tag.TAG_INT) && state.hasProperty(BlockStateProperties.BED_PART)) {
-					int ord = compound.getInt("bed_part");
+				if (compound.contains("bed_part") && state.hasProperty(BlockStateProperties.BED_PART)) {
+					int ord = compound.getIntOr("bed_part", 0);
 					if (ord >= 0 && ord < BedPart.values().length)
 						state = state.setValue(BlockStateProperties.BED_PART, BedPart.values()[ord]);
 				}
-				if (compound.contains("state", Tag.TAG_COMPOUND))
-					state = readBlockStateNbt(compound.getCompound("state"));
+				if (compound.contains("state"))
+					state = readBlockStateNbt(compound.getCompoundOrEmpty("state"));
 				grid[layer][x][y] = state;
-				if (compound.contains("pool", Tag.TAG_BYTE))
-					cellPool[layer][x][y] = compound.getByte("pool");
-				else if (compound.contains("random", Tag.TAG_BYTE))
+				if (compound.contains("pool"))
+					cellPool[layer][x][y] = compound.getByteOr("pool", (byte) 0);
+				else if (compound.contains("random"))
 					// Legacy 1=R / 2=RD map straight onto migrated pool ids 1 and 2 (below).
-					cellPool[layer][x][y] = compound.getByte("random");
-				if (compound.contains("data", Tag.TAG_COMPOUND))
-					cellNbt[layer][x][y] = compound.getCompound("data").copy();
+					cellPool[layer][x][y] = compound.getByteOr("random", (byte) 0);
+				if (compound.contains("data"))
+					cellNbt[layer][x][y] = compound.getCompoundOrEmpty("data").copy();
 			}
 		}
-		if (nbt.contains("inventory", Tag.TAG_LIST))
-			inventory.fromTag(nbt.getList("inventory", Tag.TAG_COMPOUND), registries);
-		if (nbt.contains("preview")) preview = nbt.getBoolean("preview");
-		if (nbt.contains("armed")) armed = nbt.getBoolean("armed");
-		if (nbt.contains("await_fresh_trigger")) awaitFreshTrigger = nbt.getBoolean("await_fresh_trigger");
+		if (nbt.contains("preview")) preview = nbt.getBooleanOr("preview", false);
+		if (nbt.contains("armed")) armed = nbt.getBooleanOr("armed", false);
+		if (nbt.contains("await_fresh_trigger")) awaitFreshTrigger = nbt.getBooleanOr("await_fresh_trigger", false);
 		placed.clear();
-		if (nbt.contains("placed", Tag.TAG_LIST)) {
-			ListTag pl = nbt.getList("placed", Tag.TAG_INT_ARRAY);
+		if (nbt.contains("placed")) {
+			ListTag pl = nbt.getListOrEmpty("placed");
 			for (int q = 0; q < pl.size(); q++) {
-				int[] arr = pl.getIntArray(q);
+				int[] arr = pl.getIntArray(q).orElse(new int[0]);
 				if (arr.length == 3) placed.add(new BlockPos(arr[0], arr[1], arr[2]));
 			}
 		}
 		placedFrames.clear();
-		if (nbt.contains("placed_frames", Tag.TAG_LIST)) {
-			ListTag pl = nbt.getList("placed_frames", Tag.TAG_INT_ARRAY);
+		if (nbt.contains("placed_frames")) {
+			ListTag pl = nbt.getListOrEmpty("placed_frames");
 			for (int q = 0; q < pl.size(); q++) {
-				int[] arr = pl.getIntArray(q);
+				int[] arr = pl.getIntArray(q).orElse(new int[0]);
 				if (arr.length == 3) placedFrames.add(new BlockPos(arr[0], arr[1], arr[2]));
 			}
 		}
-		guiLayer = Math.max(0, Math.min(grid.length - 1, nbt.getInt("gui_layer")));
-		guiZoom = nbt.contains("gui_zoom") ? nbt.getFloat("gui_zoom") : 1.0f;
-		guiPanX = nbt.getInt("gui_pan_x");
-		guiPanY = nbt.getInt("gui_pan_y");
+		guiLayer = Math.max(0, Math.min(grid.length - 1, nbt.getIntOr("gui_layer", 0)));
+		guiZoom = nbt.contains("gui_zoom") ? nbt.getFloatOr("gui_zoom", 0.0F) : 1.0f;
+		guiPanX = nbt.getIntOr("gui_pan_x", 0);
+		guiPanY = nbt.getIntOr("gui_pan_y", 0);
 		pools.clear();
-		if (nbt.contains("pools", Tag.TAG_LIST)) {
-			ListTag poolList = nbt.getList("pools", Tag.TAG_COMPOUND);
+		if (nbt.contains("pools")) {
+			ListTag poolList = nbt.getListOrEmpty("pools");
 			for (int q = 0; q < poolList.size(); q++) {
-				CompoundTag c = poolList.getCompound(q);
-				RandomPool pool = new RandomPool(c.getByte("id"), c.getBoolean("dir"));
-				if (c.contains("dir_mask")) pool.dirMask = c.getByte("dir_mask");
-				readPoolBlocks(c.getList("blocks", Tag.TAG_COMPOUND), pool);
+				CompoundTag c = poolList.getCompoundOrEmpty(q);
+				RandomPool pool = new RandomPool(c.getByteOr("id", (byte) 0), c.getBooleanOr("dir", false));
+				if (c.contains("dir_mask")) pool.dirMask = c.getByteOr("dir_mask", (byte) 0);
+				readPoolBlocks(c.getListOrEmpty("blocks"), pool);
 				pools.add(pool);
 			}
 		} else {
@@ -1371,57 +1346,57 @@ public class TileBuilder extends MultipleBeamTile {
 			// exactly the ids legacy cells' 1/2 "random" bytes now reference through cellPool.
 			RandomPool r = new RandomPool((byte) 1, false);
 			RandomPool rd = new RandomPool((byte) 2, true);
-			if (nbt.contains("random_pool_r", Tag.TAG_LIST)) readPoolBlocks(nbt.getList("random_pool_r", Tag.TAG_COMPOUND), r);
-			if (nbt.contains("random_pool_rd", Tag.TAG_LIST)) readPoolBlocks(nbt.getList("random_pool_rd", Tag.TAG_COMPOUND), rd);
-			if (nbt.contains("random_pool", Tag.TAG_LIST)) {
-				readPoolBlocks(nbt.getList("random_pool", Tag.TAG_COMPOUND), r);
-				readPoolBlocks(nbt.getList("random_pool", Tag.TAG_COMPOUND), rd);
+			if (nbt.contains("random_pool_r")) readPoolBlocks(nbt.getListOrEmpty("random_pool_r"), r);
+			if (nbt.contains("random_pool_rd")) readPoolBlocks(nbt.getListOrEmpty("random_pool_rd"), rd);
+			if (nbt.contains("random_pool")) {
+				readPoolBlocks(nbt.getListOrEmpty("random_pool"), r);
+				readPoolBlocks(nbt.getListOrEmpty("random_pool"), rd);
 			}
-			if (nbt.contains("random_dir_pool")) rd.dirMask = nbt.getByte("random_dir_pool");
+			if (nbt.contains("random_dir_pool")) rd.dirMask = nbt.getByteOr("random_dir_pool", (byte) 0);
 			if (!r.blocks.isEmpty()) pools.add(r);
 			if (!rd.blocks.isEmpty()) pools.add(rd);
 		}
 
 		// Only the server's copy carries backups; the update tag replaces them with a bare count.
-		if (nbt.contains("backups", Tag.TAG_LIST)) {
+		if (nbt.contains("backups")) {
 			backups.clear();
-			ListTag backupList = nbt.getList("backups", Tag.TAG_COMPOUND);
-			for (int q = 0; q < backupList.size(); q++) backups.add(readBackup(backupList.getCompound(q)));
+			ListTag backupList = nbt.getListOrEmpty("backups");
+			for (int q = 0; q < backupList.size(); q++) backups.add(readBackup(backupList.getCompoundOrEmpty(q)));
 			clientBackupCount = backups.size();
 		}
 	}
 
 	/** Rebuilds one blueprint snapshot written by {@link #writeBackupCells}. */
 	private static Backup readBackup(CompoundTag nbt) {
-		int span = Math.max(SIZE, Math.min(SIZE * (1 << (MAX_CUBE - 1)), nbt.getInt("grid_size")));
+		int span = Math.max(SIZE, Math.min(SIZE * (1 << (MAX_CUBE - 1)), nbt.getIntOr("grid_size", 0)));
 		BlockState[][][] grid = new BlockState[span][span][span];
 		byte[][][] cellPool = new byte[span][span][span];
 		CompoundTag[][][] cellNbt = new CompoundTag[span][span][span];
-		ListTag cells = nbt.getList("cells", Tag.TAG_COMPOUND);
+		ListTag cells = nbt.getListOrEmpty("cells");
 		for (int q = 0; q < cells.size(); q++) {
-			CompoundTag compound = cells.getCompound(q);
-			int layer = compound.getInt("layer"), x = compound.getInt("x"), y = compound.getInt("y");
+			CompoundTag compound = cells.getCompoundOrEmpty(q);
+			int layer = compound.getIntOr("layer", 0), x = compound.getIntOr("x", 0), y = compound.getIntOr("y", 0);
 			if (layer < 0 || layer >= span || x < 0 || x >= span || y < 0 || y >= span) continue;
-			grid[layer][x][y] = readBlockStateNbt(compound.getCompound("state"));
-			cellPool[layer][x][y] = compound.getByte("pool");
-			if (compound.contains("data", Tag.TAG_COMPOUND)) cellNbt[layer][x][y] = compound.getCompound("data").copy();
+			grid[layer][x][y] = readBlockStateNbt(compound.getCompoundOrEmpty("state"));
+			cellPool[layer][x][y] = compound.getByteOr("pool", (byte) 0);
+			if (compound.contains("data")) cellNbt[layer][x][y] = compound.getCompoundOrEmpty("data").copy();
 		}
 		return new Backup(grid, cellPool, cellNbt);
 	}
 
 	/** Reads a BlockState written by {@link net.minecraft.nbt.NbtUtils#writeBlockState}. */
 	public static BlockState readBlockStateNbt(CompoundTag nbt) {
-		ResourceLocation id = ResourceLocation.parse(nbt.getString("Name"));
-		Block block = BuiltInRegistries.BLOCK.get(id);
+		Identifier id = Identifier.parse(nbt.getStringOr("Name", ""));
+		Block block = BuiltInRegistries.BLOCK.getValue(id);
 		if (block == null) return Blocks.AIR.defaultBlockState();
 		BlockState state = block.defaultBlockState();
-		if (nbt.contains("Properties", Tag.TAG_COMPOUND)) {
-			CompoundTag props = nbt.getCompound("Properties");
+		if (nbt.contains("Properties")) {
+			CompoundTag props = nbt.getCompoundOrEmpty("Properties");
 			StateDefinition<Block, BlockState> def = block.getStateDefinition();
-			for (String key : props.getAllKeys()) {
+			for (String key : props.keySet()) {
 				Property<?> p = def.getProperty(key);
 				if (p != null) {
-					java.util.Optional<?> pval = p.getValue(props.getString(key));
+					java.util.Optional<?> pval = p.getValue(props.getStringOr(key, ""));
 					if (pval.isPresent()) state = state.setValue((Property) p, (Comparable) pval.get());
 				}
 			}
@@ -1431,7 +1406,7 @@ public class TileBuilder extends MultipleBeamTile {
 
 	private static void readPoolBlocks(ListTag list, RandomPool into) {
 		for (int q = 0; q < list.size(); q++) {
-			Block b = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(list.getCompound(q).getString("block")));
+			Block b = BuiltInRegistries.BLOCK.getValue(Identifier.parse(list.getCompoundOrEmpty(q).getStringOr("block", "")));
 			if (b != null && b != Blocks.AIR && !into.blocks.contains(b)) into.blocks.add(b);
 		}
 	}

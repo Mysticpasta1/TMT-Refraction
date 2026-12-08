@@ -2,14 +2,14 @@ package com.teamwizardry.refraction.api.recipe;
 
 import com.teamwizardry.refraction.api.CapsUtils;
 import com.teamwizardry.refraction.api.Utils;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import com.teamwizardry.refraction.common.caps.RefractionItemHandler;
+
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -38,16 +38,16 @@ public class ColorConsumingBehavior implements IAssemblyBehavior {
 				ItemStack single = stack.copy();
 				single.setCount(1);
 				for (int i = 0; i < stackSize; i++) {
-					this.recipe.add(Ingredient.of(single));
+					this.recipe.add(Ingredient.of(single.getItem()));
 				}
 			} else if (obj instanceof Item item) {
-				this.recipe.add(Ingredient.of(new ItemStack(item)));
+				this.recipe.add(Ingredient.of(item));
 			} else if (obj instanceof Block block) {
-				this.recipe.add(Ingredient.of(new ItemStack(block)));
+				this.recipe.add(Ingredient.of(block));
 			} else if (obj instanceof Ingredient ingredient) {
 				this.recipe.add(ingredient);
 			} else if (obj instanceof String name) {
-				this.recipe.add(Ingredient.of(AssemblyRecipe.tag(name)));
+				this.recipe.add(Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(AssemblyRecipe.tag(name))));
 			}
 		}
 	}
@@ -61,13 +61,13 @@ public class ColorConsumingBehavior implements IAssemblyBehavior {
 	}
 
 	@Override
-	public boolean canAccept(Color color, IItemHandler items) {
+	public boolean canAccept(Color color, RefractionItemHandler items) {
 		return recipe.size() == CapsUtils.getOccupiedSlotCount(items) &&
 				Utils.matchIngredients(CapsUtils.getListOfItems(items), recipe);
 	}
 
 	@Override
-	public boolean tick(Color color, IItemHandlerModifiable items, IItemHandlerModifiable output, int ticks) {
+	public boolean tick(Color color, RefractionItemHandler items, RefractionItemHandler output, int ticks) {
 		if (ticks >= 200) {
 			CapsUtils.clearInventory(items);
 			ItemStack stack = result.copy();
@@ -79,7 +79,7 @@ public class ColorConsumingBehavior implements IAssemblyBehavior {
 	}
 
 	@Override
-	public boolean canEditItems(IItemHandlerModifiable items, IItemHandlerModifiable output, int ticks) {
+	public boolean canEditItems(RefractionItemHandler items, RefractionItemHandler output, int ticks) {
 		return false;
 	}
 }

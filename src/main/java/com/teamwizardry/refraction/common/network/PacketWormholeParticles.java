@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record PacketWormholeParticles(BlockPos pos, Direction facing) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<PacketWormholeParticles> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "wormhole_particles"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "wormhole_particles"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketWormholeParticles> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> encode(msg, buf), PacketWormholeParticles::decode);

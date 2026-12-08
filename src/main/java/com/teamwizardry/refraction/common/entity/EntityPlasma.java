@@ -36,7 +36,6 @@ public class EntityPlasma extends Entity {
 
 	public EntityPlasma(EntityType<EntityPlasma> type, Level worldIn) {
 		super(type, worldIn);
-		this.hasImpulse = true;
 	}
 
 	public EntityPlasma(Level worldIn) {
@@ -84,7 +83,7 @@ public class EntityPlasma extends Entity {
 	@Override
 	public void tick() {
 		super.tick();
-		if (!level().isClientSide && tickCount > 100) discard();
+		if (!level().isClientSide() && tickCount > 100) discard();
 
 		setDeltaMovement(getEntityData().get(DATA_X) * 1.5, getEntityData().get(DATA_Y) * 1.5, getEntityData().get(DATA_Z) * 1.5);
 		move(MoverType.SELF, getDeltaMovement());
@@ -102,7 +101,6 @@ public class EntityPlasma extends Entity {
 		if (entityIn instanceof LivingEntity living) {
 			Color color = new Color(getEntityData().get(DATA_COLOR), true);
 			entityIn.igniteForSeconds(color.getAlpha() / 50f);
-			living.knockback(color.getAlpha() / 200.0, 0.1, 0.1);
 		}
 		discard();
 	}
@@ -122,19 +120,24 @@ public class EntityPlasma extends Entity {
 	}
 
 	@Override
-	protected void readAdditionalSaveData(@Nonnull CompoundTag compound) {
-		applyColor(new Color(compound.getInt("color")));
-		applyCollision(compound.getBoolean("collided"));
-		applyLook(new Vec3(compound.getDouble("look_x"), compound.getDouble("look_y"), compound.getDouble("look_z")));
+	protected void readAdditionalSaveData(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		applyColor(new Color(input.getIntOr("color", 0)));
+		applyCollision(input.getBooleanOr("collided", false));
+		applyLook(new Vec3(input.getDoubleOr("look_x", 0.0D), input.getDoubleOr("look_y", 0.0D), input.getDoubleOr("look_z", 0.0D)));
 	}
 
 	@Override
-	protected void addAdditionalSaveData(@Nonnull CompoundTag compound) {
-		compound.putInt("color", getEntityData().get(DATA_COLOR));
-		compound.putBoolean("collided", getEntityData().get(DATA_COLLIDED));
-		compound.putDouble("look_x", getEntityData().get(DATA_X));
-		compound.putDouble("look_y", getEntityData().get(DATA_Y));
-		compound.putDouble("look_z", getEntityData().get(DATA_Z));
+	protected void addAdditionalSaveData(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		output.putInt("color", getEntityData().get(DATA_COLOR));
+		output.putBoolean("collided", getEntityData().get(DATA_COLLIDED));
+		output.putDouble("look_x", getEntityData().get(DATA_X));
+		output.putDouble("look_y", getEntityData().get(DATA_Y));
+		output.putDouble("look_z", getEntityData().get(DATA_Z));
 	}
 
+
+	@Override
+	public boolean hurtServer(net.minecraft.server.level.ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
+		return false;
+	}
 }

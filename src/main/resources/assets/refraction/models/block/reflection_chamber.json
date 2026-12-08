@@ -1,9 +1,10 @@
 {
-  "loader": "refraction:obj",
+  "loader": "neoforge:obj",
   "model": "refraction:models/block/reflection_chamber.obj",
   "flip_v": false,
   "textures": {
-    "particle": "refraction:block/reflection_chamber"
+    "particle": "refraction:block/reflection_chamber",
+    "refraction:block/reflection_chamber": "refraction:block/reflection_chamber"
   },
   "display": {
     "gui": {

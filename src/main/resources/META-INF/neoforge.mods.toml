@@ -1,5 +1,3 @@
-modLoader="javafml"
-loaderVersion="${loader_version_range}"
 license="${mod_license}"
 issueTrackerURL="https://github.com/ZengineeringTeam/TMT-Refraction/issues"
 
@@ -24,41 +22,4 @@ ${mod_description}
     type="required"
     versionRange="${minecraft_version_range}"
     ordering="NONE"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="jei"
-    type="optional"
-    versionRange="[19.0.0,)"
-    ordering="AFTER"
-    side="BOTH"
-
-# Optional integrations. All load AFTER Refraction so their capabilities and APIs are registered by
-# the time IntegrationEvents.init() runs in common setup.
-[[dependencies.${mod_id}]]
-    modId="mekanism"
-    type="optional"
-    versionRange="[10.7,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="botania"
-    type="optional"
-    versionRange="[2.0,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="astralsorcery"
-    type="optional"
-    versionRange="[2.0,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="ftbchunks"
-    type="optional"
-    versionRange="[2101.1,)"
-    ordering="AFTER"
     side="BOTH"

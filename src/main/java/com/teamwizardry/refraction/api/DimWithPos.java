@@ -3,7 +3,7 @@ package com.teamwizardry.refraction.api;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
@@ -29,12 +29,12 @@ public record DimWithPos(ResourceKey<Level> dim, BlockPos pos) {
 	 */
 	@Override
 	public @NotNull String toString() {
-		return dim.location() + ";" + pos.asLong();
+		return dim.identifier() + ";" + pos.asLong();
 	}
 
 	public static DimWithPos fromString(String s) {
 		int split = s.lastIndexOf(';');
-		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(s.substring(0, split)));
+		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.substring(0, split)));
 		BlockPos pos = BlockPos.of(Long.parseLong(s.substring(split + 1)));
 		return new DimWithPos(dim, pos);
 	}

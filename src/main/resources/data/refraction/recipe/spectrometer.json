@@ -6,24 +6,12 @@
     "DDD"
   ],
   "key": {
-    "A": {
-      "tag": "c:dyes/red"
-    },
-    "B": {
-      "tag": "c:dyes/green"
-    },
-    "C": {
-      "tag": "c:dyes/blue"
-    },
-    "D": {
-      "tag": "c:ingots/iron"
-    },
-    "E": {
-      "item": "refraction:reflective_alloy"
-    },
-    "F": {
-      "tag": "c:glass_panes"
-    }
+    "A": "#c:dyes/red",
+    "B": "#c:dyes/green",
+    "C": "#c:dyes/blue",
+    "D": "#c:ingots/iron",
+    "E": "refraction:reflective_alloy",
+    "F": "#c:glass_panes"
   },
   "result": {
     "id": "refraction:spectrometer"

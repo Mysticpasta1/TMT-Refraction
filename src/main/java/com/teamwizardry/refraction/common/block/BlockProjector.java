@@ -18,13 +18,14 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.MapColor;
 
 import javax.annotation.Nonnull;
@@ -35,15 +36,15 @@ import javax.annotation.Nullable;
  * Created by Demoniaque.
  *
  * <p>1.20.1 port: LibrarianLib's {@code BlockModDirectional}->{@link Block}+{@link EntityBlock} with
- * the vanilla {@link DirectionProperty} {@link BlockStateProperties#FACING}. (Currently disabled in
+ * the vanilla {@link EnumProperty<Direction>} {@link BlockStateProperties#FACING}. (Currently disabled in
  * {@code ModBlocks}.)</p>
  */
 public class BlockProjector extends Block implements EntityBlock, ILightSink {
 
-	public static final DirectionProperty FACING = BlockStateProperties.FACING;
+	public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 
-	public BlockProjector() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion());
+	public BlockProjector(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.METAL).strength(1F).sound(BlockSoundSets.METAL).noOcclusion());
 		registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
 	}
 
@@ -73,8 +74,6 @@ public class BlockProjector extends Block implements EntityBlock, ILightSink {
 				new EffectAesthetic().setColor(beam.getColor())).spawn();
 		return true;
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}

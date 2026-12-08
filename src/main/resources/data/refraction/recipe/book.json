@@ -1,12 +1,8 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    {
-      "item": "refraction:laser_pen"
-    },
-    {
-      "item": "minecraft:book"
-    }
+    "refraction:laser_pen",
+    "minecraft:book"
   ],
   "result": {
     "id": "refraction:book"

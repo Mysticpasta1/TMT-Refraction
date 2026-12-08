@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -63,7 +64,7 @@ public class EventHandler {
 		Color dye;
 		BlockState state = event.getState();
 		if (state.getBlock() instanceof StainedGlassBlock) {
-			dye = Utils.getColorFromDyeEnum(((StainedGlassBlock) state.getBlock()).getColor());
+			dye = new Color(((StainedGlassBlock) state.getBlock()).getColor());
 		} else if (state.getBlock() == Blocks.GLASS_PANE
 				|| state.getBlock() == Blocks.GLASS) {
 			dye = beam.getColor();
@@ -187,7 +188,7 @@ public class EventHandler {
 	}
 
 	@SubscribeEvent
-	public void breakBlock(BlockEvent.BreakEvent event) {
+	public void breakBlock(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
 		if (event.getState().getBlock() == ModBlocks.LIGHT_BRIDGE.get())
 			event.setCanceled(true);
 	}

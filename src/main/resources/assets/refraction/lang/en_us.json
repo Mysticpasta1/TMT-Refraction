@@ -280,5 +280,10 @@
   "refraction.book.blocks.builder.content7": "Some blocks are special. §lDoors, beds and tall plants§r occupy two cells: painting the base paints both, and the constructor places the whole block for one item. §lShift-click§r a painted §lsign§r cell to write its text in a sub-editor — the text is applied when the sign is placed. §lItem frames§r can be painted straight from the palette (stock the constructor with frames first); §lShift-click§r a frame cell to pick the framed item from the constructor's stock, or leave it empty. Frames and their contents are consumed on placement and refunded when a build is torn down.",
   "refraction.book.blocks.projector.title": "§a§lBeam Projector§r",
   "refraction.book.blocks.projector.desc": "All show, no substance",
-  "refraction.book.blocks.projector.content1": "The §1§lAesthetic Beam Projector§r re-emits any beam fed into it as a pure display beam of the same color, pointed wherever the projector faces. Projected beams are completely harmless: they trigger no machines, harm no creatures, and exist purely to make your base look incredible."
+  "refraction.book.blocks.projector.content1": "The §1§lAesthetic Beam Projector§r re-emits any beam fed into it as a pure display beam of the same color, pointed wherever the projector faces. Projected beams are completely harmless: they trigger no machines, harm no creatures, and exist purely to make your base look incredible.",
+  "block.refraction.dark_bridge": "Dark Bridge",
+  "block.refraction.invisible_block": "Invisible Block",
+  "block.refraction.beam_light": "Beam Light",
+  "block.refraction.invisible_redstone": "Invisible Redstone",
+  "simple_name.refraction:filter": "§7Filter"
 }

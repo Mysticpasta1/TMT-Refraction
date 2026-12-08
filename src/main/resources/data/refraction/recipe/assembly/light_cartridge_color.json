@@ -1,9 +1,7 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "item": "refraction:light_cartridge"
-    }
+    "refraction:light_cartridge"
   ],
   "result": {
     "id": "refraction:light_cartridge"

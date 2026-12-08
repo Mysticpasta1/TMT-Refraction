@@ -3,15 +3,15 @@ package com.teamwizardry.refraction.api.recipe;
 import com.teamwizardry.refraction.api.CapsUtils;
 import com.teamwizardry.refraction.api.Utils;
 import com.teamwizardry.refraction.common.mt.OreDictEntryWithAmount;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import com.teamwizardry.refraction.common.caps.RefractionItemHandler;
+
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -53,19 +53,19 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 				ItemStack single = stack.copy();
 				single.setCount(1);
 				for (int i = 0; i < stackSize; i++) {
-					this.recipe.add(Ingredient.of(single));
+					this.recipe.add(Ingredient.of(single.getItem()));
 				}
 			} else if (obj instanceof Item item) {
-				this.recipe.add(Ingredient.of(new ItemStack(item)));
+				this.recipe.add(Ingredient.of(item));
 			} else if (obj instanceof Block block) {
-				this.recipe.add(Ingredient.of(new ItemStack(block)));
+				this.recipe.add(Ingredient.of(block));
 			} else if (obj instanceof Ingredient ingredient) {
 				this.recipe.add(ingredient);
 			} else if (obj instanceof OreDictEntryWithAmount entry) {
-				Ingredient ingredient = Ingredient.of(tag(entry.oreDictName));
+				Ingredient ingredient = Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(tag(entry.oreDictName)));
 				for (int i = 0; i < entry.amount; i++) this.recipe.add(ingredient);
 			} else if (obj instanceof String name) {
-				this.recipe.add(Ingredient.of(tag(name)));
+				this.recipe.add(Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(tag(name))));
 			}
 		}
 	}
@@ -93,8 +93,8 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 			}
 		}
 		if (forge != null)
-			return ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", forge));
-		return ItemTags.create(ResourceLocation.fromNamespaceAndPath(com.teamwizardry.refraction.api.Constants.MOD_ID, name.toLowerCase(java.util.Locale.ROOT)));
+			return ItemTags.create(Identifier.fromNamespaceAndPath("c", forge));
+		return ItemTags.create(Identifier.fromNamespaceAndPath(com.teamwizardry.refraction.api.Constants.MOD_ID, name.toLowerCase(java.util.Locale.ROOT)));
 	}
 
 	public List<Ingredient> getRecipe() {
@@ -114,7 +114,7 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 	}
 
 	@Override
-	public boolean canAccept(Color color, IItemHandler items) {
+	public boolean canAccept(Color color, RefractionItemHandler items) {
 		return recipe.size() == CapsUtils.getOccupiedSlotCount(items) &&
 				color.getRed() <= maxRed &&
 				color.getRed() >= minRed &&
@@ -128,7 +128,7 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 	}
 
 	@Override
-	public boolean tick(Color color, IItemHandlerModifiable items, IItemHandlerModifiable output, int ticks) {
+	public boolean tick(Color color, RefractionItemHandler items, RefractionItemHandler output, int ticks) {
 		if (ticks >= 200) {
 			CapsUtils.clearInventory(items);
 			output.setStackInSlot(0, result.copy());
@@ -138,7 +138,7 @@ public class AssemblyRecipe implements IAssemblyBehavior {
 	}
 
 	@Override
-	public boolean canEditItems(IItemHandlerModifiable items, IItemHandlerModifiable output, int ticks) {
+	public boolean canEditItems(RefractionItemHandler items, RefractionItemHandler output, int ticks) {
 		return false;
 	}
 }

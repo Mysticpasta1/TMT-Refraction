@@ -1,9 +1,10 @@
 {
-  "loader": "refraction:obj",
+  "loader": "neoforge:obj",
   "model": "refraction:models/block/spectrometer.obj",
   "flip_v": false,
   "textures": {
-    "particle": "refraction:block/spectrometer"
+    "particle": "refraction:block/spectrometer",
+    "refraction:block/spectrometer": "refraction:block/spectrometer"
   },
   "display": {
     "gui": {

@@ -9,13 +9,13 @@ import com.teamwizardry.refraction.common.caps.DualEnergyStorage;
 import com.teamwizardry.refraction.init.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -25,11 +25,10 @@ import java.util.UUID;
 /**
  * Created by Demoniaque
  *
- * <p>1.20.1 port: Tesla is gone; energy is exposed as a NeoForge Energy capability by
- * {@code ModCapabilities}. The tile still implements {@link IEnergyStorage} (delegating to
- * {@link DualEnergyStorage}) for convenience.</p>
+ * <p>Energy is exposed as a NeoForge {@code EnergyHandler} capability by {@code ModCapabilities}.
+ * The tile keeps the {@link DualEnergyStorage} buffer directly.</p>
  */
-public class TileElectricLaser extends BlockEntity implements IEnergyStorage, IBeamOwner {
+public class TileElectricLaser extends BlockEntity implements IBeamOwner {
 
 	public DualEnergyStorage energy = new DualEnergyStorage(ConfigValues.MAX_TESLA, ConfigValues.TESLA_PER_TICK * 2, ConfigValues.TESLA_PER_TICK);
 	@Nullable
@@ -53,15 +52,15 @@ public class TileElectricLaser extends BlockEntity implements IEnergyStorage, IB
 	}
 
 	public boolean canFire() {
-		return level != null && level.getBlockEntity(worldPosition) == this && !level.isClientSide && !level.hasNeighborSignal(worldPosition) &&
+		return level != null && level.getBlockEntity(worldPosition) == this && !level.isClientSide() && !level.hasNeighborSignal(worldPosition) &&
 				energy.extractEnergy(ConfigValues.TESLA_PER_TICK, true) == ConfigValues.TESLA_PER_TICK;
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(compound, registries);
-		energy.deserializeNBT(registries, compound.getCompound("energy"));
-		beamOwner = IBeamOwner.load(compound);
+	public void loadAdditional(@Nonnull ValueInput input) {
+		super.loadAdditional(input);
+		energy.deserialize(input.childOrEmpty("energy"));
+		beamOwner = IBeamOwner.load(input);
 	}
 
 	@Nullable
@@ -77,39 +76,9 @@ public class TileElectricLaser extends BlockEntity implements IEnergyStorage, IB
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag compound, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(compound, registries);
-		compound.put("energy", energy.serializeNBT(registries));
-		IBeamOwner.save(compound, beamOwner);
-	}
-
-	@Override
-	public int receiveEnergy(int maxReceive, boolean simulate) {
-		return this.energy.receiveEnergy(maxReceive, simulate);
-	}
-
-	@Override
-	public int extractEnergy(int maxExtract, boolean simulate) {
-		return this.energy.extractEnergy(maxExtract, simulate);
-	}
-
-	@Override
-	public int getEnergyStored() {
-		return this.energy.getEnergyStored();
-	}
-
-	@Override
-	public int getMaxEnergyStored() {
-		return this.energy.getMaxEnergyStored();
-	}
-
-	@Override
-	public boolean canExtract() {
-		return this.energy.canExtract();
-	}
-
-	@Override
-	public boolean canReceive() {
-		return this.energy.canReceive();
+	protected void saveAdditional(@Nonnull ValueOutput output) {
+		super.saveAdditional(output);
+		energy.serialize(output.child("energy"));
+		IBeamOwner.save(output, beamOwner);
 	}
 }

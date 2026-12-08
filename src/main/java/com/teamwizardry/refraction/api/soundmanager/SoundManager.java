@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -169,7 +170,7 @@ public class SoundManager {
 	}
 
 	@SubscribeEvent
-	public void blockBreak(BlockEvent.BreakEvent event) {
+	public void blockBreak(net.neoforged.neoforge.event.level.block.BreakBlockEvent event) {
 		if (!(event.getLevel() instanceof Level level)) return;
 		speakerNodes.removeIf(node -> {
 			if (node.world == null || node.world.dimension() != level.dimension()) return false;

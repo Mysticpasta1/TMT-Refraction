@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
@@ -23,8 +23,8 @@ import javax.annotation.Nonnull;
  */
 public class BlockInvisible extends Block {
 
-	public BlockInvisible() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).noOcclusion().noCollission());
+	public BlockInvisible(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.METAL).strength(1F).noOcclusion().noCollision());
 	}
 
 	@Nonnull

@@ -67,7 +67,7 @@ public class BeamLightTracker {
 
 	/** Called from {@link Beam#spawn()} server-side after the trace completes. */
 	public static void addBeam(Level world, Beam beam) {
-		if (world.isClientSide || beam.trace == null) return;
+		if (world.isClientSide() || beam.trace == null) return;
 		if (UNLIT_BEAMS.contains(beam.customName)) return;
 		int alpha = beam.getAlpha();
 		if (alpha < 32) return;
@@ -135,7 +135,7 @@ public class BeamLightTracker {
 
 	@SubscribeEvent
 	public void serverTick(LevelTickEvent.Post event) {
-		if (event.getLevel().isClientSide) return;
+		if (event.getLevel().isClientSide()) return;
 		Map<BlockPos, Integer> lights = LIGHTS.get(event.getLevel());
 		if (lights == null || lights.isEmpty()) return;
 

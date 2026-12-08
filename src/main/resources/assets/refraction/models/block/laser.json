@@ -1,9 +1,10 @@
 {
-  "loader": "refraction:obj",
+  "loader": "neoforge:obj",
   "model": "refraction:models/block/laser.obj",
   "flip_v": true,
   "textures": {
-    "particle": "refraction:block/laser"
+    "particle": "refraction:block/laser",
+    "refraction:block/laser": "refraction:block/laser"
   },
   "display": {
     "gui": {

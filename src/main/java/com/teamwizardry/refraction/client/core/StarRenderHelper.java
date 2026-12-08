@@ -1,66 +1,71 @@
 package com.teamwizardry.refraction.client.core;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
-import org.joml.Matrix4f;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.util.ARGB;
 
 import java.util.Random;
 
+/**
+ * Draws the little procedural burst the disco ball emits.
+ *
+ * <p>26.4 no longer has an immediate-mode tesselator, so the burst is submitted as triangle-list
+ * custom geometry through the additive visual-effect render type.</p>
+ */
 public final class StarRenderHelper {
-	public static void renderStar(PoseStack poseStack, int color, float xScale, float yScale, float zScale, long seed) {
-		renderStar(poseStack, color, xScale, yScale, zScale, seed, 200);
+	public static void renderStar(PoseStack poseStack, SubmitNodeCollector collector, int color,
+								  float xScale, float yScale, float zScale, long seed) {
+		renderStar(poseStack, collector, color, xScale, yScale, zScale, seed, 200);
 	}
 
-	public static void renderStar(PoseStack poseStack, int color, float xScale, float yScale, float zScale, long seed, int ticksPerCycle) {
-		Tesselator tessellator = Tesselator.getInstance();
-
+	public static void renderStar(PoseStack poseStack, SubmitNodeCollector collector, int color,
+								  float xScale, float yScale, float zScale, long seed, int ticksPerCycle) {
 		long gameTime = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0;
 		int ticks = (int) (gameTime % ticksPerCycle);
 		if (ticks >= 100)
 			ticks = 200 - ticks - 1;
 
-		float f1 = (ticks + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) / 200F;
+		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		float f1 = (ticks + partialTick) / 200F;
 		float f2 = 0F;
 		if (f1 > 0.7F)
 			f2 = (f1 - 0.7F) / 0.2F;
 		Random random = new Random(seed);
 
-		// The outer star vertices are fully-transparent black; without additive blending (and with the
-		// default opaque shader) they render as a solid black burst. Set up the position/color shader with
-		// additive blend, depth-write off and culling off so the spikes fade to nothing instead.
-		RenderSystem.setShader(GameRenderer::getPositionColorShader);
-		RenderSystem.enableBlend();
-		RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-		RenderSystem.depthMask(false);
-		RenderSystem.disableCull();
+		int starCount = (int) ((f1 + f1 * f1) / 2F * 90F + 30F);
+		float r = ARGB.red(color) / 255F;
+		float g = ARGB.green(color) / 255F;
+		float b = ARGB.blue(color) / 255F;
 
 		poseStack.pushPose();
 		poseStack.scale(xScale, yScale, zScale);
-		Matrix4f matrix = poseStack.last().pose();
+		float fade = 1F - f2;
+		final float glow = f2;
 
-		for (int i = 0; i < (f1 + f1 * f1) / 2F * 90F + 30F; i++) {
-			BufferBuilder buffer = tessellator.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-			float f3 = random.nextFloat() * 20F + 5F + f2 * 10F;
-			float f4 = random.nextFloat() * 2F + 1F + f2 * 2F;
-			float r = ((color & 0xFF0000) >> 16) / 255F;
-			float g = ((color & 0xFF00) >> 8) / 255F;
-			float b = (color & 0xFF) / 255F;
-			buffer.addVertex(matrix, 0, 0, 0).setColor(r, g, b, 1F - f2);
-			buffer.addVertex(matrix, (float)(-0.866D * f4), f3, (float)(-0.5F * f4)).setColor(0, 0, 0, 0);
-			buffer.addVertex(matrix, (float)(0.866D * f4), f3, (float)(-0.5F * f4)).setColor(0, 0, 0, 0);
-			buffer.addVertex(matrix, 0, f3, (float)(1F * f4)).setColor(0, 0, 0, 0);
-			buffer.addVertex(matrix, (float)(-0.866D * f4), f3, (float)(-0.5F * f4)).setColor(0, 0, 0, 0);
-			com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
-		}
-
+		collector.submitCustomGeometry(poseStack, RenderTypes.dragonRays(), (pose, buffer) -> {
+			for (int i = 0; i < starCount; i++) {
+				float f3 = random.nextFloat() * 20F + 5F + glow * 10F;
+				float f4 = random.nextFloat() * 2F + 1F + glow * 2F;
+				// Original fan: centre, then four outer vertices. A triangle list needs each
+				// adjacent pair of outer vertices.
+				addTriangle(pose, buffer, r, g, b, fade, f3, f4, 0, 1);
+				addTriangle(pose, buffer, r, g, b, fade, f3, f4, 1, 2);
+				addTriangle(pose, buffer, r, g, b, fade, f3, f4, 2, 3);
+			}
+		});
 		poseStack.popPose();
+	}
 
-		RenderSystem.disableBlend();
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.depthMask(true);
-		RenderSystem.enableCull();
+	private static void addTriangle(PoseStack.Pose pose, VertexConsumer buffer, float r, float g, float b, float fade,
+									float f3, float f4, int outerA, int outerB) {
+		float[] x = {0F, (float) (-0.866D * f4), (float) (0.866D * f4), 0F};
+		float[] z = {0F, (float) (-0.5F * f4), (float) (-0.5F * f4), (float) (1F * f4)};
+
+		buffer.addVertex(pose, 0, 0, 0).setColor(r, g, b, fade);
+		buffer.addVertex(pose, x[outerA], f3, z[outerA]).setColor(0, 0, 0, 0);
+		buffer.addVertex(pose, x[outerB], f3, z[outerB]).setColor(0, 0, 0, 0);
 	}
 }

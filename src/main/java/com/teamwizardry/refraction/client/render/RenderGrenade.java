@@ -3,50 +3,59 @@ package com.teamwizardry.refraction.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.teamwizardry.refraction.common.entity.EntityGrenade;
 import com.teamwizardry.refraction.init.ModItems;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.entity.state.ThrownItemRenderState;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 
 import javax.annotation.Nonnull;
-import java.awt.*;
 
 import static com.teamwizardry.refraction.common.entity.EntityGrenade.DATA_COLOR;
 
-public class RenderGrenade extends EntityRenderer<EntityGrenade> {
+public class RenderGrenade extends EntityRenderer<EntityGrenade, RenderGrenade.State> {
 
-	private final ItemRenderer itemRenderer;
+	private final ItemModelResolver itemModelResolver;
 
-	public RenderGrenade(EntityRendererProvider.Context ctx, net.minecraft.world.item.Item item) {
+	public static class State extends ThrownItemRenderState {
+		public int color;
+		public int life;
+	}
+
+	public RenderGrenade(EntityRendererProvider.Context ctx, Item item) {
 		super(ctx);
-		this.itemRenderer = ctx.getItemRenderer();
+		this.itemModelResolver = ctx.getItemModelResolver();
 		this.shadowRadius = 0.15F;
 		this.shadowStrength = 0.75F;
 	}
 
 	@Override
-	public void render(@Nonnull EntityGrenade entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-		super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
-		Color color = new Color(entity.getEntityData().get(DATA_COLOR), true);
-
-		if (entity.life <= 0) {
-			// TODO: Star render (needs proper matrix state)
-		}
-
-		// Render the item (grenade)
-		if (entity.life > 0) {
-			poseStack.pushPose();
-			poseStack.translate(0, 0.15, 0);
-			itemRenderer.renderStatic(ModItems.GRENADE.get().getDefaultInstance(), ItemDisplayContext.GROUND, packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, entity.level(), entity.getId());
-			poseStack.popPose();
-		}
+	public State createRenderState() {
+		return new State();
 	}
 
 	@Override
-	public ResourceLocation getTextureLocation(@Nonnull EntityGrenade entity) {
-		return null;
+	public void extractRenderState(@Nonnull EntityGrenade entity, @Nonnull State state, float partialTicks) {
+		super.extractRenderState(entity, state, partialTicks);
+		state.color = entity.getEntityData().get(DATA_COLOR);
+		state.life = entity.life;
+		this.itemModelResolver.updateForTopItem(state.item, ModItems.GRENADE.get().getDefaultInstance(),
+				ItemDisplayContext.GROUND, entity.level(), null, entity.getId());
+	}
+
+	@Override
+	public void submit(@Nonnull State state, @Nonnull PoseStack poseStack, @Nonnull SubmitNodeCollector collector,
+					   @Nonnull CameraRenderState camera) {
+		if (state.life > 0 && !state.item.isEmpty()) {
+			poseStack.pushPose();
+			poseStack.translate(0, 0.15, 0);
+			state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+			poseStack.popPose();
+		}
+		super.submit(state, poseStack, collector, camera);
 	}
 }

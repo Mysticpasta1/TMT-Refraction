@@ -15,7 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -59,8 +60,7 @@ public class EffectAttract extends Effect {
 		if (entity instanceof Player player && player.isCreative()) return;
 		setEntityMotion(entity, potency);
 		gravityReset.put(entity, 10);
-		if (entity instanceof Player player)
-			player.hurtMarked = true;
+
 	}
 
 	@Override
@@ -88,11 +88,11 @@ public class EffectAttract extends Effect {
 			ItemStack stack = inv.removeItem(lastSlot, Math.min(slotStack.getCount(), amount));
 			if (!stack.isEmpty()) extractItem(world, hit, stack);
 		} else {
-			IItemHandler cap = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, tile.getBlockPos(), hit.getDirection());
+			ResourceHandler<ItemResource> cap = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, tile.getBlockPos(), hit.getDirection());
 			if (cap == null) return;
 			int lastSlot = CapsUtils.getLastOccupiedSlot(cap);
 			if (CapsUtils.getOccupiedSlotCount(cap) > 0) {
-				ItemStack stack = cap.extractItem(lastSlot, Math.min(cap.getStackInSlot(lastSlot).getCount(), amount), false);
+				ItemStack stack = CapsUtils.extractItem(cap, lastSlot, Math.min(CapsUtils.getStack(cap, lastSlot).getCount(), amount), false);
 				if (!stack.isEmpty()) extractItem(world, hit, stack);
 			}
 		}

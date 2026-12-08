@@ -64,8 +64,9 @@ public class EntityGrenade extends ThrowableProjectile {
 	}
 
 	public EntityGrenade(Level worldIn, Color color, LivingEntity caster) {
-		super(ModEntities.GRENADE.get(), caster, worldIn);
+		super(ModEntities.GRENADE.get(), worldIn);
 		this.caster = caster;
+		setOwner(caster);
 		applyColor(color);
 	}
 
@@ -134,14 +135,14 @@ public class EntityGrenade extends ThrowableProjectile {
 	}
 
 	@Override
-	protected void readAdditionalSaveData(@Nonnull CompoundTag compound) {
-		super.readAdditionalSaveData(compound);
-		applyColor(new Color(compound.getInt("color")));
+	protected void readAdditionalSaveData(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.readAdditionalSaveData(input);
+		applyColor(new Color(input.getIntOr("color", 0)));
 	}
 
 	@Override
-	protected void addAdditionalSaveData(@Nonnull CompoundTag compound) {
-		super.addAdditionalSaveData(compound);
-		compound.putInt("color", getEntityData().get(DATA_COLOR));
+	protected void addAdditionalSaveData(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		output.putInt("color", getEntityData().get(DATA_COLOR));
 	}
 }

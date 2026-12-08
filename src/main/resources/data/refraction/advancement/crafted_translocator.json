@@ -18,9 +18,7 @@
       "conditions": {
         "items": [
           {
-            "items": [
-              "refraction:translocator"
-            ]
+            "items": "refraction:translocator"
           }
         ]
       }

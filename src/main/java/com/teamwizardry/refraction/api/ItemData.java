@@ -24,15 +24,15 @@ public final class ItemData {
 
 	public static int getInt(ItemStack stack, String key, int fallback) {
 		CompoundTag tag = get(stack);
-		return tag.contains(key) ? tag.getInt(key) : fallback;
+		return tag.contains(key) ? tag.getIntOr(key, 0) : fallback;
 	}
 
 	public static boolean getBoolean(ItemStack stack, String key) {
-		return get(stack).getBoolean(key);
+		return get(stack).getBooleanOr(key, false);
 	}
 
 	public static String getString(ItemStack stack, String key) {
-		return get(stack).getString(key);
+		return get(stack).getStringOr(key, "");
 	}
 
 	public static void putInt(ItemStack stack, String key, int value) {

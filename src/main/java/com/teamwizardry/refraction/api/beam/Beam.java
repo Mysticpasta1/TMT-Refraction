@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,8 +23,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.bus.api.Event;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
-import com.teamwizardry.refraction.integration.IntegrationEvents;
-
 import java.util.UUID;
 
 import javax.annotation.Nonnull;
@@ -37,7 +35,7 @@ import java.awt.Color;
  * <p>1.20.1 port: {@code World}->{@link Level}, {@code Vec3d}->{@link Vec3}, {@code NBTTagCompound}->
  * {@link CompoundTag}, {@code RayTraceResult}->{@link HitResult}, {@code FMLCommonHandler}->
  * {@link ServerLifecycleHooks}, and dimensions are now a {@link ResourceKey}&lt;{@link Level}&gt;
- * (stored by its {@link ResourceLocation}) rather than an int id. The Forge event bus and
+ * (stored by its {@link Identifier}) rather than an int id. The Forge event bus and
  * {@link BeamHitEvent.Result} is event-local now that NeoForge removed {@code Event.Result}.</p>
  */
 public class Beam {
@@ -201,14 +199,12 @@ public class Beam {
 	 * Spawns the final complete beam (server side only).
 	 */
 	public void spawn() {
-		if (world.isClientSide) return;
+		if (world.isClientSide()) return;
 		if (this.getAlpha() <= 1) return;
 		if (bouncedTimes > allowedBounceTimes) return;
 		if (initLoc.distanceToSqr(finalLoc) < 0.1) return;
 
-		// Claim protection shortens the beam so it dies at the border of a claim it may not enter. The
-		// clamp is local: `range` itself must stay intact or a reflected beam would inherit the stub.
-		double reach = IntegrationEvents.limitRange(this);
+		double reach = this.range;
 		if (reach <= 0) return;
 
 		trace = new RayTrace(world, slope, initLoc, reach)
@@ -284,7 +280,7 @@ public class Beam {
 					&& getAlpha() >= 32 && !isAesthetic()) {
 				entity.igniteForSeconds(1);
 				// maxHurtResistantTime -> invulnerableTime (the hurt-immunity counter) in 1.20.1.
-				entity.invulnerableTime = Math.max(5, (10 - (getAlpha() / 255) * 10));
+				entity.setInvulnerableTime(Math.max(5, (10 - (getAlpha() / 255) * 10)));
 			}
 		}
 		// ENTITY REFLECTING
@@ -330,39 +326,39 @@ public class Beam {
 		compound.putDouble("slope_y", slope.y);
 		compound.putDouble("slope_z", slope.z);
 		compound.putInt("color", getColor().getRGB());
-		compound.putString("dim", world.dimension().location().toString());
+		compound.putString("dim", world.dimension().identifier().toString());
 		compound.putInt("bounce_times", bouncedTimes);
 		compound.putInt("allowed_bounce_times", allowedBounceTimes);
 		compound.putDouble("range", range);
 		compound.putString("name", customName);
-		if (entityToSkip != null) compound.putUUID("uuid_to_skip", entityToSkip.getUUID());
-		if (owner != null) compound.putUUID("owner", owner);
+		if (entityToSkip != null) compound.store("uuid_to_skip", net.minecraft.core.UUIDUtil.CODEC, entityToSkip.getUUID());
+		compound.storeNullable("owner", net.minecraft.core.UUIDUtil.CODEC, owner);
 		return compound;
 	}
 
 	public void deserializeNBT(CompoundTag nbt) {
 		if (nbt.contains("dim")) {
 			MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-			ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(nbt.getString("dim")));
+			ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(nbt.getStringOr("dim", "")));
 			world = server == null ? null : server.getLevel(key);
 		} else throw new NullPointerException("'dim' key not found or missing in deserialized beam object.");
 		if (nbt.contains("init_loc_x") && nbt.contains("init_loc_y") && nbt.contains("init_loc_z")) {
-			initLoc = new Vec3(nbt.getDouble("init_loc_x"), nbt.getDouble("init_loc_y"), nbt.getDouble("init_loc_z"));
+			initLoc = new Vec3(nbt.getDoubleOr("init_loc_x", 0.0D), nbt.getDoubleOr("init_loc_y", 0.0D), nbt.getDoubleOr("init_loc_z", 0.0D));
 		} else throw new NullPointerException("'init_loc' key not found or missing in deserialized beam object.");
 		if (nbt.contains("slope_x") && nbt.contains("slope_y") && nbt.contains("slope_z")) {
-			slope = new Vec3(nbt.getDouble("slope_x"), nbt.getDouble("slope_y"), nbt.getDouble("slope_z"));
+			slope = new Vec3(nbt.getDoubleOr("slope_x", 0.0D), nbt.getDoubleOr("slope_y", 0.0D), nbt.getDoubleOr("slope_z", 0.0D));
 			finalLoc = slope.normalize().scale(128).add(initLoc);
 		} else throw new NullPointerException("'slope' key not found or missing in deserialized beam object.");
 
 		if (nbt.contains("color")) {
-			effect = EffectTracker.getEffect(new Color(nbt.getInt("color"), true)).setBeam(this);
+			effect = EffectTracker.getEffect(new Color(nbt.getIntOr("color", 0), true)).setBeam(this);
 		} else
 			throw new NullPointerException("'color' key not found or missing in deserialized beam object.");
 
-		if (nbt.contains("name")) customName = nbt.getString("name");
-		if (nbt.contains("range")) range = nbt.getDouble("range");
-		if (nbt.contains("bounce_times")) bouncedTimes = nbt.getInt("bounce_times");
-		if (nbt.contains("allowed_bounce_times")) allowedBounceTimes = nbt.getInt("allowed_bounce_times");
-		owner = nbt.hasUUID("owner") ? nbt.getUUID("owner") : null;
+		if (nbt.contains("name")) customName = nbt.getStringOr("name", "");
+		if (nbt.contains("range")) range = nbt.getDoubleOr("range", 0.0D);
+		if (nbt.contains("bounce_times")) bouncedTimes = nbt.getIntOr("bounce_times", 0);
+		if (nbt.contains("allowed_bounce_times")) allowedBounceTimes = nbt.getIntOr("allowed_bounce_times", 0);
+		owner = nbt.read("owner", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
 	}
 }

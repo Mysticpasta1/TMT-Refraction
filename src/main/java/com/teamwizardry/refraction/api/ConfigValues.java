@@ -63,21 +63,6 @@ public final class ConfigValues {
 	public static int EXTRA_FAIL_CHANCE_PURPLE = 5;
 	public static int EXTRA_FAIL_CHANCE_ITEM_SMELTING = 100;
 
-	/**
-	 * NeoForge Energy inserted per point of beam potency per tick.
-	 *
-	 * <p>Must stay below {@code TESLA_PER_TICK / ELECTRIC_ALPHA} (by default {@code 50/64 ≈ 0.78}) or
-	 * an electric laser aimed into an energy acceptor that feeds it back produces more energy than it
-	 * consumes.</p>
-	 */
-	public static double ENERGY_PER_POTENCY = 0.5;
-	/** Mekanism Joules per point of beam potency per tick, fed to a laser receptor. */
-	public static double JOULES_PER_POTENCY = 0.2;
-	/** Botania mana per point of beam potency per tick. */
-	public static double MANA_PER_POTENCY = 0.04;
-	/** Astral Sorcery lumen inserted per point of beam potency. */
-	public static double LUMEN_PER_POTENCY = 0.5;
-
 	private ConfigValues() {
 	}
 }

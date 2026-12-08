@@ -16,7 +16,7 @@
     "light_bridge": {
       "trigger": "minecraft:enter_block",
       "conditions": {
-        "block": "refraction:light_bridge"
+        "blocks": "refraction:light_bridge"
       }
     }
   }

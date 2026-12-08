@@ -157,7 +157,7 @@ public class TileDiscoBall extends MultipleBeamTile {
 
 	/** The direction the ball fires away along — out of the face it hangs from. */
 	private Vec3 mountAxis() {
-		return Vec3.atLowerCornerOf(getBlockState().getValue(BlockStateProperties.FACING).getOpposite().getNormal());
+		return Vec3.atLowerCornerOf(getBlockState().getValue(BlockStateProperties.FACING).getOpposite().getUnitVec3i());
 	}
 
 	private boolean isPowered() {

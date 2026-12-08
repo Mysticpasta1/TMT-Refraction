@@ -104,11 +104,11 @@ public class EntityLaserPointer extends Entity implements IEntityWithComplexSpaw
 	}
 
 	@Override
-	protected void readAdditionalSaveData(@Nonnull CompoundTag compound) {
+	protected void readAdditionalSaveData(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
 	}
 
 	@Override
-	protected void addAdditionalSaveData(@Nonnull CompoundTag compound) {
+	protected void addAdditionalSaveData(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
 	}
 
 	@Override
@@ -126,4 +126,9 @@ public class EntityLaserPointer extends Entity implements IEntityWithComplexSpaw
 		}
 	}
 
+
+	@Override
+	public boolean hurtServer(net.minecraft.server.level.ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
+		return false;
+	}
 }

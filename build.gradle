@@ -2,7 +2,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.143'
+    id 'net.neoforged.moddev' version '2.0.150'
 }
 
 version = "${mod_version}"
@@ -12,15 +12,10 @@ base {
     archivesName = "refraction-${minecraft_version}"
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
     version = project.neo_version
-
-    parchment {
-        minecraftVersion = project.parchment_minecraft_version
-        mappingsVersion = project.parchment_mappings_version
-    }
 
     runs {
         configureEach {
@@ -46,7 +41,7 @@ neoForge {
         }
 
         data {
-            data()
+            clientData()
             programArguments.addAll '--mod', mod_id, '--all',
                     '--output', file('src/generated/resources/').getAbsolutePath(),
                     '--existing', file('src/main/resources/').getAbsolutePath()
@@ -62,120 +57,11 @@ neoForge {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-// Every repository below is content-filtered. Without filters Gradle probes each repo in
-// declaration order for every coordinate, so a single dependency costs one network HEAD per
-// repo it misses -- and a flaky host gets disabled mid-resolution, taking unrelated
-// coordinates down with it.
 repositories {
     mavenCentral()
-
-    maven {
-        url = "https://cursemaven.com"
-        content { includeGroup "curse.maven" }
-    }
-
-    maven {
-        // Mekanism, Jade and other Modrinth-hosted jars
-        name = "Modrinth"
-        url = "https://api.modrinth.com/maven"
-        content { includeGroup "maven.modrinth" }
-    }
-
-    maven {
-        // Create, Ponder, Flywheel
-        name = "Create"
-        url = "https://maven.createmod.net"
-        content {
-            includeGroup "com.simibubi.create"
-            includeGroup "net.createmod"
-            includeGroupByRegex "dev\\.engine_room.*"
-        }
-    }
-
-    maven {
-        // Patchouli & JEI
-        name = "BlameJared"
-        url = "https://maven.blamejared.com/"
-        content {
-            includeGroup "mezz.jei"
-            includeGroup "net.mezzdev.config"
-            includeGroup "vazkii.patchouli"
-        }
-    }
-
-    maven {
-        // Curios
-        name = "IllusiveC4"
-        url = "https://maven.theillusivec4.top/"
-        content { includeGroup "top.theillusivec4.curios" }
-    }
-
-    maven {
-        // ObserverLib (Astral Sorcery)
-        name = "HellFirePvP"
-        url = "https://maven.hellfiredev.net/"
-        content { includeGroup "hellfirepvp.observerlib" }
-    }
-
-    maven {
-        // FTB Chunks, FTB Teams, FTB Library
-        name = "FTB"
-        url = "https://maven.ftb.dev/releases"
-        content { includeGroup "dev.ftb.mods" }
-    }
-
-    maven {
-        // Architectury API — a mandatory runtime dependency of FTB Chunks
-        name = "Architectury"
-        url = "https://maven.architectury.dev/"
-        content { includeGroup "dev.architectury" }
-    }
-
-    maven {
-        // Registrate (used by Create)
-        name = "tterrag"
-        url = "https://maven.tterrag.com/"
-        content { includeGroup "com.tterrag.registrate" }
-    }
 }
 
 dependencies {
-    // JEI
-    compileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
-    compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
-    runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
-
-    // Create
-    compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
-    runtimeOnly("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
-
-    // Mekanism
-    compileOnly("maven.modrinth:mekanism:${mekanism_version}")
-    runtimeOnly("maven.modrinth:mekanism:${mekanism_version}")
-
-    // Botania Revived. Patchouli and Curios are mandatory runtime dependencies.
-    compileOnly("curse.maven:botania-revived-${botania_project_id}:${botania_file_id}")
-    runtimeOnly("curse.maven:botania-revived-${botania_project_id}:${botania_file_id}")
-    compileOnly("vazkii.patchouli:Patchouli:${patchouli_version}")
-    runtimeOnly("vazkii.patchouli:Patchouli:${patchouli_version}")
-    compileOnly("top.theillusivec4.curios:curios-neoforge:${curios_version}:api")
-    runtimeOnly("top.theillusivec4.curios:curios-neoforge:${curios_version}")
-
-    // Astral Sorcery + ObserverLib
-    compileOnly("curse.maven:astral-sorcery-${astral_project_id}:${astral_file_id}")
-    runtimeOnly("curse.maven:astral-sorcery-${astral_project_id}:${astral_file_id}")
-    compileOnly("hellfirepvp.observerlib:ObserverLib:${observerlib_version}")
-    runtimeOnly("hellfirepvp.observerlib:ObserverLib:${observerlib_version}")
-
-    // FTB Chunks. The claim lookup needs ftb-chunks (ClaimedChunk) plus ftb-teams (Team) and
-    // ftb-library (ChunkDimPos); Architectury is only a runtime requirement of FTB Chunks itself.
-    compileOnly("dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}") { transitive = false }
-    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
-    compileOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
-    runtimeOnly("dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}") { transitive = false }
-    runtimeOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
-    runtimeOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
-    runtimeOnly("dev.architectury:architectury-neoforge:${architectury_version}") { transitive = false }
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -184,7 +70,6 @@ tasks.named('processResources', ProcessResources).configure {
             minecraft_version_range: minecraft_version_range,
             neo_version            : neo_version,
             neo_version_range      : neo_version_range,
-            loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
@@ -194,14 +79,15 @@ tasks.named('processResources', ProcessResources).configure {
     ]
     inputs.properties replaceProperties
 
-    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
+    filesMatching(['META-INF/neoforge.mods.toml']) {
         expand replaceProperties
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 21
+    options.release = 25
+    options.compilerArgs += ['-Xmaxerrs', '10000']
 }
 
 jar {

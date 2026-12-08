@@ -1,60 +1,24 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "item": "refraction:axyz"
-    },
-    {
-      "item": "refraction:axyz"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "item": "minecraft:ender_eye"
-    },
-    {
-      "item": "minecraft:ender_eye"
-    },
-    {
-      "item": "minecraft:ender_eye"
-    },
-    {
-      "item": "minecraft:ender_eye"
-    },
-    {
-      "tag": "c:ingots/netherite"
-    },
-    {
-      "tag": "c:ingots/netherite"
-    },
-    {
-      "item": "minecraft:obsidian"
-    },
-    {
-      "item": "minecraft:obsidian"
-    }
+    "refraction:axyz",
+    "refraction:axyz",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "minecraft:ender_eye",
+    "minecraft:ender_eye",
+    "minecraft:ender_eye",
+    "minecraft:ender_eye",
+    "#c:ingots/netherite",
+    "#c:ingots/netherite",
+    "minecraft:obsidian",
+    "minecraft:obsidian"
   ],
   "result": {
     "count": 2,

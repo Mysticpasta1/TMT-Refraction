@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record PacketBuilderArm(BlockPos pos, boolean arm, boolean reset) implements CustomPacketPayload {
 
 	public static final CustomPacketPayload.Type<PacketBuilderArm> TYPE =
-			new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "builder_arm"));
+			new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "builder_arm"));
 
 	public static final StreamCodec<FriendlyByteBuf, PacketBuilderArm> STREAM_CODEC = StreamCodec.of(
 			(buf, msg) -> {
@@ -32,7 +32,7 @@ public record PacketBuilderArm(BlockPos pos, boolean arm, boolean reset) impleme
 		ctx.enqueueWork(() -> {
 			var player = ctx.player();
 			if (player != null) {
-				var world = player.getCommandSenderWorld();
+				var world = player.level();
 				if (world.getBlockEntity(msg.pos) instanceof TileBuilder builder) {
 					// A cube bank builds only from its anchor, so arm/dismantle there.
 					TileBuilder target = builder;

@@ -1,10 +1,10 @@
 package com.teamwizardry.refraction.client.core;
 
-import com.mojang.blaze3d.vertex.*;
 import com.teamwizardry.refraction.api.IAmmo;
 import com.teamwizardry.refraction.api.IAmmoConsumer;
 import com.teamwizardry.refraction.init.ModItems;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -45,6 +45,7 @@ public class GunOverlay {
 				IAmmo ammo = (IAmmo) item.getItem();
 				colors.add(new Color(ammo.getInternalColor(item)));
 			}
+			if (colors.isEmpty()) return;
 
 			int numSegmentsPerArc = (int) Math.ceil(360d / colors.size());
 			float anglePerColor = (float) (2 * Math.PI / colors.size());
@@ -52,27 +53,31 @@ public class GunOverlay {
 			float angle = 0;
 
 			Color gunColor = new Color(com.teamwizardry.refraction.api.ItemData.getInt(stack, "color", 0xFFFFFF));
+			int alpha = Math.round(SELECTOR_ALPHA * 255.0F);
 
-			var poseStack = event.getGuiGraphics().pose();
-			poseStack.pushPose();
-			poseStack.translate(posX / 2f, posY / 2f, 0);
+			GuiGraphicsExtractor graphics = event.getGuiGraphics();
+			var pose = graphics.pose();
+			pose.pushMatrix();
+			pose.translate(posX / 2f, posY / 2f);
 
 			for (Color color : colors) {
-				float[] colorVals = color.getRGBColorComponents(null);
-				BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+				int rgb = color.getRGB() | (alpha << 24);
 				for (int i = 0; i < numSegmentsPerArc; i++) {
 					int currentRadius = SELECTOR_RADIUS + (gunColor.equals(color) ? SELECTOR_SHIFT : 0);
 					float currentAngle = i * anglePerSegment + angle;
-					bb.addVertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
-					bb.addVertex((currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius - SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
-					bb.addVertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle + anglePerSegment), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle + anglePerSegment), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
-					bb.addVertex((currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.cos(currentAngle), (currentRadius + SELECTOR_WIDTH / 2f) * net.minecraft.util.Mth.sin(currentAngle), 0).setColor(colorVals[0], colorVals[1], colorVals[2], SELECTOR_ALPHA);
+					// Draw one tangential slice of the colour band. The pose rotation places the
+					// slice on the ring; fill() draws the band thickness in local space.
+					pose.pushMatrix();
+					pose.rotate(currentAngle + anglePerSegment / 2f);
+					int halfTangent = Math.max(1, Math.round(currentRadius * anglePerSegment / 2f));
+					graphics.fill(currentRadius - SELECTOR_WIDTH / 2, -halfTangent,
+							currentRadius + SELECTOR_WIDTH / 2, halfTangent, rgb);
+					pose.popMatrix();
 				}
-				com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
 				angle += anglePerColor;
 			}
 
-			poseStack.popPose();
+			pose.popMatrix();
 		}
 	}
 

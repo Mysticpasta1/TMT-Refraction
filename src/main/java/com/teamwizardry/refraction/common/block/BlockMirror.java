@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -46,10 +46,10 @@ import java.util.Optional;
  */
 public class BlockMirror extends Block implements EntityBlock, ILaserTrace, IPrecision, ILightSink {
 
-	public BlockMirror() {
-		super(BlockBehaviour.Properties.of()
+	public BlockMirror(BlockBehaviour.Properties properties) {
+		super(properties
 				.strength(1F)
-				.sound(SoundType.METAL)
+				.sound(BlockSoundSets.METAL)
 				.noOcclusion()
 				.randomTicks());
 	}
@@ -106,7 +106,7 @@ public class BlockMirror extends Block implements EntityBlock, ILaserTrace, IPre
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void neighborChanged(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Block blockIn, @Nonnull BlockPos fromPos, boolean isMoving) {
+	public void neighborChanged(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Block blockIn, @Nullable net.minecraft.world.level.redstone.Orientation orientation, boolean isMoving) {
 		TileMirror mirror = getTE(worldIn, pos);
 		if (mirror == null) return;
 
@@ -172,7 +172,7 @@ public class BlockMirror extends Block implements EntityBlock, ILaserTrace, IPre
 		if (mirror == null || placer == null) return;
 
 		Vec3 look = placer.getViewVector(1.0F);
-		Direction facing = Direction.getNearest((float) look.x, (float) look.y, (float) look.z);
+		Direction facing = Direction.getApproximateNearest((float) look.x, (float) look.y, (float) look.z);
 
 		float x = 0, y = 0;
 		switch (facing) {

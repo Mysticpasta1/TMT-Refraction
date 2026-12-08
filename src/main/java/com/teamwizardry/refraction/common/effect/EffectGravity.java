@@ -44,8 +44,7 @@ public class EffectGravity extends Effect {
 		entity.setNoGravity(true);
 		gravityReset.put(entity, 30);
 		entity.fallDistance = 0;
-		if (entity instanceof Player player)
-			player.hurtMarked = true;
+
 	}
 
 	@Override

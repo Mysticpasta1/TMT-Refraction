@@ -44,39 +44,29 @@ public abstract class MultipleBeamTile extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(cmp, registries);
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
 		if (outputBeam != null)
-			cmp.put("output", outputBeam.serializeNBT());
+			output.store("output", CompoundTag.CODEC, outputBeam.serializeNBT());
 
-		cmp.remove("inputs");
 		if (!inputBeams.isEmpty()) {
-			ListTag list = new ListTag();
+			var list = output.list("inputs", CompoundTag.CODEC);
 			for (Beam beam : inputBeams.keySet()) list.add(beam.serializeNBT());
-			cmp.put("inputs", list);
 		}
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(cmp, registries);
-		if (cmp.contains("output"))
-			outputBeam = new Beam(cmp.getCompound("output"));
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		outputBeam = input.read("output", CompoundTag.CODEC).map(Beam::new).orElse(null);
 
-		if (cmp.contains("inputs")) {
-			ListTag list = cmp.getList("inputs", Tag.TAG_COMPOUND);
-			for (int i = 0; i < list.size(); i++) {
-				inputBeams.put(new Beam(list.getCompound(i)), 5);
-			}
-		}
+		input.listOrEmpty("inputs", CompoundTag.CODEC).forEach(tag -> inputBeams.put(new Beam(tag), 5));
 	}
 
 	@Nonnull
 	@Override
-	public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
-		CompoundTag tag = new CompoundTag();
-		saveAdditional(tag, registries);
-		return tag;
+	public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
+		return saveCustomOnly(registries);
 	}
 
 	@Nullable
@@ -106,7 +96,7 @@ public abstract class MultipleBeamTile extends BlockEntity {
 	 * copy, which never updates without this (LibrarianLib auto-synced {@code @Save} fields in 1.12).
 	 */
 	public void sync() {
-		if (level != null && !level.isClientSide) {
+		if (level != null && !level.isClientSide()) {
 			BlockState state = getBlockState();
 			level.sendBlockUpdated(worldPosition, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
 		}

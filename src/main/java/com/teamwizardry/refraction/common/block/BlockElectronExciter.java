@@ -26,7 +26,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -35,7 +35,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 
@@ -54,14 +55,14 @@ import java.util.Set;
  */
 public class BlockElectronExciter extends Block implements EntityBlock, ILightSink {
 
-	public static final DirectionProperty FACING = BlockStateProperties.FACING;
+	public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 	public static final BooleanProperty UP = BooleanProperty.create("up");
 	public static final BooleanProperty DOWN = BooleanProperty.create("down");
 	public static final BooleanProperty LEFT = BooleanProperty.create("left");
 	public static final BooleanProperty RIGHT = BooleanProperty.create("right");
 
-	public BlockElectronExciter() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion());
+	public BlockElectronExciter(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.METAL).strength(1F).sound(BlockSoundSets.METAL).noOcclusion());
 		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH)
 				.setValue(UP, false).setValue(DOWN, false).setValue(LEFT, false).setValue(RIGHT, false));
 	}
@@ -70,8 +71,6 @@ public class BlockElectronExciter extends Block implements EntityBlock, ILightSi
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		builder.add(FACING, UP, DOWN, LEFT, RIGHT);
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
@@ -161,11 +160,11 @@ public class BlockElectronExciter extends Block implements EntityBlock, ILightSi
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction, @Nonnull BlockState neighborState, @Nonnull LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull net.minecraft.world.level.LevelReader level, @Nonnull net.minecraft.world.level.ScheduledTickAccess ticks, @Nonnull BlockPos pos, @Nonnull Direction direction, @Nonnull BlockPos neighborPos, @Nonnull BlockState neighborState, @Nonnull net.minecraft.util.RandomSource random) {
 		return computeConnections(state, level, pos);
 	}
 
-	private BlockState computeConnections(BlockState state, LevelAccessor world, BlockPos pos) {
+	private BlockState computeConnections(BlockState state, net.minecraft.world.level.LevelReader world, BlockPos pos) {
 		Direction facing = state.getValue(FACING);
 		boolean up, down, left, right;
 		switch (facing) {
@@ -212,7 +211,7 @@ public class BlockElectronExciter extends Block implements EntityBlock, ILightSi
 		return state.setValue(UP, up).setValue(DOWN, down).setValue(LEFT, left).setValue(RIGHT, right);
 	}
 
-	private boolean checkState(LevelAccessor world, BlockPos pos, Direction facing) {
+	private boolean checkState(net.minecraft.world.level.LevelReader world, BlockPos pos, Direction facing) {
 		BlockState state = world.getBlockState(pos);
 		return state.getBlock() == this && state.getValue(FACING) == facing;
 	}

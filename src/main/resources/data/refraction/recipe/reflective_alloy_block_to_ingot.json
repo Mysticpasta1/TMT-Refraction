@@ -1,9 +1,7 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    {
-      "item": "refraction:reflective_alloy_block"
-    }
+    "refraction:reflective_alloy_block"
   ],
   "result": {
     "count": 9,

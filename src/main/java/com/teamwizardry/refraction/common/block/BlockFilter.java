@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -45,8 +45,8 @@ public class BlockFilter extends Block implements ILightSink, IOpticConnectable 
 
 	private static final VoxelShape SHAPE = box(4, 4, 4, 12, 12, 12);
 
-	public BlockFilter() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(2F).sound(SoundType.GLASS).noOcclusion().noLootTable());
+	public BlockFilter(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.NONE).strength(2F).sound(BlockSoundSets.GLASS).noOcclusion().noLootTable());
 		registerDefaultState(defaultBlockState().setValue(TYPE, EnumFilterType.WHITE));
 	}
 
@@ -79,7 +79,7 @@ public class BlockFilter extends Block implements ILightSink, IOpticConnectable 
 
 	@Nonnull
 	@Override
-	public ItemStack getCloneItemStack(@Nonnull net.minecraft.world.level.LevelReader level, @Nonnull BlockPos pos, @Nonnull BlockState state) {
+	public ItemStack getCloneItemStack(@Nonnull net.minecraft.world.level.LevelReader level, @Nonnull BlockPos pos, @Nonnull BlockState state, boolean includeData) {
 		return stackFor(state.getValue(TYPE));
 	}
 
@@ -120,7 +120,7 @@ public class BlockFilter extends Block implements ILightSink, IOpticConnectable 
 		EnumFilterType(DyeColor dyeColor) {
 			this.dyeColor = dyeColor;
 			// Drop the opaque alpha byte; the renderer adds 0xFF where it needs it.
-			this.color = dyeColor.getTextureDiffuseColor() & 0xFFFFFF;
+			this.color = com.teamwizardry.refraction.api.Utils.getColorFromDyeEnum(dyeColor).getRGB() & 0xFFFFFF;
 			red = ((color & 0xFF0000) >> 16) / 255f;
 			green = ((color & 0xFF00) >> 8) / 255f;
 			blue = ((color & 0xFF)) / 255f;

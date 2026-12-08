@@ -1,20 +1,20 @@
 package com.teamwizardry.refraction.common.item.armor;
 
 import com.teamwizardry.refraction.api.beam.IReflectiveArmor;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterials;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.equipment.ArmorMaterials;
+import net.minecraft.world.item.equipment.ArmorType;
 
 /**
  * Created by Demoniaque.
  *
- * <p>1.20.1 port: LibrarianLib {@code ItemModArmor} + Forge {@code ISpecialArmor} (removed) ->
- * vanilla {@link ArmorItem} implementing {@link IReflectiveArmor}. The custom armor model/texture
- * (was {@code getArmorModel}/{@code getArmorTexture}) moves to {@code IClientItemExtensions} in the
- * client milestone; damage reduction now comes from the {@link ArmorMaterials armor material}.</p>
+ * <p>26.4: armor is data-driven. The item carries the vanilla humanoid-armor components
+ * (equippable slot, armor attributes, durability and repair material) while the reflective
+ * behavior is supplied by {@link IReflectiveArmor}.</p>
  */
-public class ItemArmorReflectiveAlloy extends ArmorItem implements IReflectiveArmor {
+public class ItemArmorReflectiveAlloy extends Item implements IReflectiveArmor {
 
-	public ItemArmorReflectiveAlloy(ArmorItem.Type type) {
-		super(ArmorMaterials.IRON, type, new Properties().durability(10));
+	public ItemArmorReflectiveAlloy(ArmorType type, Properties properties) {
+		super(properties.humanoidArmor(ArmorMaterials.IRON, type).durability(10));
 	}
 }

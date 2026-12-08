@@ -11,18 +11,16 @@ import com.teamwizardry.refraction.api.recipe.ColorConsumingBehavior;
 import com.teamwizardry.refraction.api.recipe.IAssemblyBehavior;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Recipe;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -44,7 +42,6 @@ import java.util.Optional;
  * shown as a spread of two pages at once; the mouse wheel, arrow keys and the ◀/▶ controls flip
  * spreads, so nothing can run off the page. Long chapter titles are ellipsized to the page width.</p>
  */
-@OnlyIn(Dist.CLIENT)
 public class GuideBookScreen extends Screen {
 
     // Sized so the longest bold chapter title ("Laser / Electric Laser", ~165px with the bullet)
@@ -130,7 +127,7 @@ public class GuideBookScreen extends Screen {
     private interface PageBlock {
         int height();
 
-        void draw(GuiGraphics graphics, Font font, int x, int y);
+        void draw(GuiGraphicsExtractor graphics, Font font, int x, int y);
     }
 
     private record TextLine(Component line) implements PageBlock {
@@ -138,8 +135,8 @@ public class GuideBookScreen extends Screen {
             return 9;
         }
 
-        public void draw(GuiGraphics graphics, Font font, int x, int y) {
-            graphics.drawString(font, line, x, y, COLOR_TEXT, false);
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
+            graphics.text(font, line, x, y, COLOR_TEXT, false);
         }
     }
 
@@ -148,13 +145,13 @@ public class GuideBookScreen extends Screen {
             return 11;
         }
 
-        public void draw(GuiGraphics graphics, Font font, int x, int y) {
-            graphics.drawString(font, line, x + (PAGE_WIDTH - font.width(line)) / 2, y, COLOR_TEXT, false);
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
+            graphics.text(font, line, x + (PAGE_WIDTH - font.width(line)) / 2, y, COLOR_TEXT, false);
         }
     }
 
     private record Spacer(int height) implements PageBlock {
-        public void draw(GuiGraphics graphics, Font font, int x, int y) {
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
         }
     }
 
@@ -163,25 +160,25 @@ public class GuideBookScreen extends Screen {
             return 5;
         }
 
-        public void draw(GuiGraphics graphics, Font font, int x, int y) {
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
             graphics.fill(x + 4, y + 2, x + PAGE_WIDTH - 4, y + 3, COLOR_RULE);
         }
     }
 
-    private record Picture(ResourceLocation texture, int texW, int texH, int drawW, int drawH,
+    private record Picture(Identifier texture, int texW, int texH, int drawW, int drawH,
                            @Nullable String subtext) implements PageBlock {
         public int height() {
             return drawH + (subtext != null && !subtext.isEmpty() ? 11 : 0) + 4;
         }
 
-        public void draw(GuiGraphics graphics, Font font, int x, int y) {
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
             int ix = x + (PAGE_WIDTH - drawW) / 2;
             graphics.fill(ix - 1, y - 1, ix + drawW + 1, y + drawH + 1, COLOR_PICTURE_EDGE);
-            graphics.blit(texture, ix, y, drawW, drawH, 0f, 0f, texW, texH, texW, texH);
+            graphics.blit(GuiPipeline.TEXTURED, texture, ix, y, 0f, 0f, drawW, drawH, texW, texH, texW, texH);
             if (subtext != null && !subtext.isEmpty()) {
                 Component cap = Component.literal(subtext).withStyle(s -> s.withItalic(true));
                 int w = font.width(cap);
-                graphics.drawString(font, cap, x + (PAGE_WIDTH - w) / 2, y + drawH + 3, COLOR_SUBTLE, false);
+                graphics.text(font, cap, x + (PAGE_WIDTH - w) / 2, y + drawH + 3, COLOR_SUBTLE, false);
             }
         }
     }
@@ -191,10 +188,10 @@ public class GuideBookScreen extends Screen {
             return 20;
         }
 
-        public void draw(GuiGraphics graphics, Font font, int x, int y) {
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
             graphics.fill(x, y, x + PAGE_WIDTH, y + 18, COLOR_RECIPE_FILL);
-            if (!result.isEmpty()) graphics.renderItem(result, x + 1, y + 1);
-            graphics.drawString(font, label, x + 20, y + 5, COLOR_TEXT, false);
+            if (!result.isEmpty()) graphics.item(result, x + 1, y + 1);
+            graphics.text(font, label, x + 20, y + 5, COLOR_TEXT, false);
         }
     }
 
@@ -212,14 +209,14 @@ public class GuideBookScreen extends Screen {
             return 13;
         }
 
-        public void draw(GuiGraphics graphics, Font font, int x, int y) {
+        public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
             LinkRow row = new LinkRow(x, y, PAGE_WIDTH, 12, onClick);
             links.add(row);
             boolean hover = row.hover(lastMouseX, lastMouseY);
             if (hover)
                 graphics.fill(x - 2, y - 2, x + PAGE_WIDTH + 2, y + 10, COLOR_HOVER_FILL);
             String text = (hover ? "▸ " : "• ") + label.getString();
-            graphics.drawString(font, ellipsize(font, text, PAGE_WIDTH - 2), x, y,
+            graphics.text(font, ellipsize(font, text, PAGE_WIDTH - 2), x, y,
                     hover ? COLOR_LINK_HOVER : COLOR_LINK, false);
         }
     }
@@ -248,7 +245,7 @@ public class GuideBookScreen extends Screen {
         categories = new ArrayList<>();
         entries = new LinkedHashMap<>();
 
-        JsonObject bookJson = loadJson(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "book/book.json"));
+        JsonObject bookJson = loadJson(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "book/book.json"));
         if (bookJson == null) return;
 
         JsonArray cats = bookJson.getAsJsonArray("categories");
@@ -269,9 +266,9 @@ public class GuideBookScreen extends Screen {
 
             for (String entryRef : entryIds) {
                 if (entries.containsKey(entryRef)) continue;
-                ResourceLocation entryLoc = ResourceLocation.parse(entryRef);
+                Identifier entryLoc = Identifier.parse(entryRef);
                 String path = "book/" + entryLoc.getPath() + ".json";
-                JsonObject entryJson = loadJson(ResourceLocation.fromNamespaceAndPath(entryLoc.getNamespace(), path));
+                JsonObject entryJson = loadJson(Identifier.fromNamespaceAndPath(entryLoc.getNamespace(), path));
                 if (entryJson == null) continue;
 
                 String eTitle = getString(entryJson, "title");
@@ -304,7 +301,7 @@ public class GuideBookScreen extends Screen {
     }
 
     @Nullable
-    private static JsonObject loadJson(ResourceLocation loc) {
+    private static JsonObject loadJson(Identifier loc) {
         try {
             Optional<Resource> opt = Minecraft.getInstance().getResourceManager().getResource(loc);
             if (opt.isEmpty()) return null;
@@ -326,7 +323,7 @@ public class GuideBookScreen extends Screen {
      * Reads a PNG's width/height straight from its IHDR chunk so pictures can be laid out at the
      * correct aspect ratio without decoding the image.
      */
-    private static int[] pngSize(ResourceLocation file) {
+    private static int[] pngSize(Identifier file) {
         return PNG_SIZES.computeIfAbsent(file.toString(), k -> {
             try {
                 Optional<Resource> opt = Minecraft.getInstance().getResourceManager().getResource(file);
@@ -433,7 +430,7 @@ public class GuideBookScreen extends Screen {
                         }
                         case PICTURE -> {
                             // "refraction:textures/gui/tabletimages/foo.png"
-                            ResourceLocation tex = ResourceLocation.parse(part.extra1);
+                            Identifier tex = Identifier.parse(part.extra1);
                             int[] size = pngSize(tex);
                             int drawW = Math.min(PAGE_WIDTH - 4, size[0]);
                             int drawH = Math.max(1, size[1] * drawW / Math.max(1, size[0]));
@@ -479,10 +476,8 @@ public class GuideBookScreen extends Screen {
         IAssemblyBehavior behavior = AssemblyBehaviors.getBehaviors().get(recipeId);
         if (behavior instanceof AssemblyRecipe recipe) return recipe.getResult();
         if (behavior instanceof ColorConsumingBehavior recipe) return recipe.getResult();
-        if (minecraft != null && minecraft.level != null) {
-            Optional<? extends net.minecraft.world.item.crafting.RecipeHolder<?>> vanilla = minecraft.level.getRecipeManager().byKey(ResourceLocation.parse(recipeId));
-            if (vanilla.isPresent()) return vanilla.get().value().getResultItem(minecraft.level.registryAccess());
-        }
+        // 26.4 clients no longer keep a full recipe manager, so vanilla recipe ids can no longer be
+        // resolved to their result item here; the entry falls back to its authored name only.
         return ItemStack.EMPTY;
     }
 
@@ -492,7 +487,7 @@ public class GuideBookScreen extends Screen {
                 .replace("§1", "§b");
         List<Component> out = new ArrayList<>();
         font.getSplitter().splitLines(text, PAGE_WIDTH, Style.EMPTY)
-                .forEach(t -> out.add(Component.literal(t.getString())));
+                .forEach(t -> out.add(Component.literal(t.getString(Component.STRING_SIZE_LIMIT))));
         return out;
     }
 
@@ -515,10 +510,11 @@ public class GuideBookScreen extends Screen {
     private int lastMouseX, lastMouseY;
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        lastMouseX = mouseX;
-        lastMouseY = mouseY;
-        renderBackground(graphics, 0, 0, 0);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        lastMouseX = graphics.mouseX();
+        lastMouseY = graphics.mouseY();
+        int mouseX = lastMouseX;
+        int mouseY = lastMouseY;
 
         int bx = (width - BG_WIDTH) / 2;
         int by = (height - BG_HEIGHT) / 2;
@@ -534,7 +530,7 @@ public class GuideBookScreen extends Screen {
                 else showCategories();
             });
             links.add(back);
-            graphics.drawString(font, label, back.x, back.y,
+            graphics.text(font, label, back.x, back.y,
                     back.hover(mouseX, mouseY) ? COLOR_LINK_HOVER : COLOR_SUBTLE, false);
         }
 
@@ -555,7 +551,7 @@ public class GuideBookScreen extends Screen {
 
             // Page number under each page.
             String num = String.valueOf(pageIndex + 1);
-            graphics.drawString(font, num, px + (PAGE_WIDTH - font.width(num)) / 2,
+            graphics.text(font, num, px + (PAGE_WIDTH - font.width(num)) / 2,
                     py + PAGE_HEIGHT + 6, COLOR_SUBTLE, false);
         }
 
@@ -565,22 +561,22 @@ public class GuideBookScreen extends Screen {
             if (spread > 0) {
                 LinkRow prev = new LinkRow(bx + BG_WIDTH / 2 - 24, controlsY, 12, 10, () -> flip(-1));
                 links.add(prev);
-                graphics.drawString(font, "◀", prev.x, prev.y,
+                graphics.text(font, "◀", prev.x, prev.y,
                         prev.hover(mouseX, mouseY) ? COLOR_LINK_HOVER : COLOR_LINK, false);
             }
             if (spread < maxSpread()) {
                 LinkRow next = new LinkRow(bx + BG_WIDTH / 2 + 14, controlsY, 12, 10, () -> flip(1));
                 links.add(next);
-                graphics.drawString(font, "▶", next.x, next.y,
+                graphics.text(font, "▶", next.x, next.y,
                         next.hover(mouseX, mouseY) ? COLOR_LINK_HOVER : COLOR_LINK, false);
             }
         }
 
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     /** Procedural "hard-light console" chrome: dark casing, glowing edges, two page panels. */
-    private void drawTechBackground(GuiGraphics graphics, int bx, int by) {
+    private void drawTechBackground(GuiGraphicsExtractor graphics, int bx, int by) {
         // Casing with a subtle cyan outline and corner ticks.
         graphics.fill(bx - 4, by - 4, bx + BG_WIDTH + 4, by + BG_HEIGHT + 4, COLOR_CASING);
         graphics.fill(bx - 4, by - 4, bx + BG_WIDTH + 4, by - 3, COLOR_CASING_EDGE);
@@ -615,19 +611,20 @@ public class GuideBookScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x(), mouseY = event.y();
+        if (event.isLeftMouse()) {
             for (LinkRow link : new ArrayList<>(links)) {
                 if (link.hover(mouseX, mouseY)) {
                     Minecraft.getInstance().getSoundManager().play(
                             net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                    net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, 1.0F));
+                                    net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN));
                     link.onClick.run();
                     return true;
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -638,29 +635,31 @@ public class GuideBookScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        switch (keyCode) {
-            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_PAGE_UP -> {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (event.isEscape()) {
+            if (state == State.CONTENT) {
+                if (selectedCategory >= 0) showEntries(selectedCategory);
+                else showCategories();
+                return true;
+            }
+            if (state == State.ENTRIES) {
+                showCategories();
+                return true;
+            }
+        }
+        switch (event.shortcutKey()) {
+            case InputConstants.KEYCODE_LEFT, InputConstants.KEYCODE_PAGEUP -> {
                 flip(-1);
                 return true;
             }
-            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_PAGE_DOWN -> {
+            case InputConstants.KEYCODE_RIGHT, InputConstants.KEYCODE_PAGEDOWN -> {
                 flip(1);
                 return true;
             }
-            case GLFW.GLFW_KEY_ESCAPE -> {
-                if (state == State.CONTENT) {
-                    if (selectedCategory >= 0) showEntries(selectedCategory);
-                    else showCategories();
-                    return true;
-                }
-                if (state == State.ENTRIES) {
-                    showCategories();
-                    return true;
-                }
+            default -> {
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     private enum State {CATEGORIES, ENTRIES, CONTENT}

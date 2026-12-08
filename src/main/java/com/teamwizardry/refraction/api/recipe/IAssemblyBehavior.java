@@ -1,7 +1,7 @@
 package com.teamwizardry.refraction.api.recipe;
 
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import com.teamwizardry.refraction.common.caps.RefractionItemHandler;
+
 
 import java.awt.*;
 
@@ -14,31 +14,31 @@ public interface IAssemblyBehavior {
 	 * Whether this behavior can be applied to this state.
 	 *
 	 * @param color The summed color being recieved by the table.
-	 * @param items The ItemStackHandler holding inputs, that can reasonably be assumed to have size 54.
+	 * @param items The RefractionItemHandler holding inputs, that can reasonably be assumed to have size 54.
 	 * @return Whether the behavior is valid for this state.
 	 */
-	boolean canAccept(Color color, IItemHandler items);
+	boolean canAccept(Color color, RefractionItemHandler items);
 
 	/**
 	 * Update the recipe.
 	 *
 	 * @param color  The summed color being received by the table.
-	 * @param items  The ItemStackHandler holding inputs, that can reasonably be assumed to have size 54.
-	 * @param output The ItemStackHandler holding outputs, that can reasonably be assumed to have size 1.
+	 * @param items  The RefractionItemHandler holding inputs, that can reasonably be assumed to have size 54.
+	 * @param output The RefractionItemHandler holding outputs, that can reasonably be assumed to have size 1.
 	 * @param ticks  The number of ticks crafting has occurred for.
 	 * @return Whether to continue recipe processing.
 	 */
-	boolean tick(Color color, IItemHandlerModifiable items, IItemHandlerModifiable output, int ticks);
+	boolean tick(Color color, RefractionItemHandler items, RefractionItemHandler output, int ticks);
 
 	/**
 	 * Check whether items are allowed to be edited by the player or insertion.
 	 * <p>
 	 * Note that if you return true from this, the behavior will be reset.
 	 *
-	 * @param items  The ItemStackHandler holding inputs, that can reasonably be assumed to have size 54.
-	 * @param output The ItemStackHandler holding outputs, that can reasonably be assumed to have size 1.
+	 * @param items  The RefractionItemHandler holding inputs, that can reasonably be assumed to have size 54.
+	 * @param output The RefractionItemHandler holding outputs, that can reasonably be assumed to have size 1.
 	 * @param ticks  The number of ticks crafting has occurred for.
 	 * @return Whether items can be edited.
 	 */
-	boolean canEditItems(IItemHandlerModifiable items, IItemHandlerModifiable output, int ticks);
+	boolean canEditItems(RefractionItemHandler items, RefractionItemHandler output, int ticks);
 }

@@ -1,24 +1,12 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    }
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass"
   ],
   "result": {
     "id": "refraction:prism"

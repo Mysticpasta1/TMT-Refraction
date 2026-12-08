@@ -2,7 +2,6 @@ package com.teamwizardry.refraction.common.core;
 
 import com.teamwizardry.refraction.init.ModBlockEntities;
 import net.minecraft.core.Direction;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
@@ -19,17 +18,13 @@ public final class ModCapabilities {
 	}
 
 	public static void register(RegisterCapabilitiesEvent event) {
-		event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.ASSEMBLY_TABLE.get(),
+		event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.ASSEMBLY_TABLE.get(),
 				(be, side) -> side == Direction.DOWN ? be.output : be.inventory);
-		event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.BUILDER.get(),
+		event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.BUILDER.get(),
 				(be, side) -> be.inventoryHandler(side));
-		event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.LASER.get(),
+		event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.LASER.get(),
 				(be, side) -> be.inventory);
-		event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.ELECTRIC_LASER.get(),
+		event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.ELECTRIC_LASER.get(),
 				(be, side) -> be.energy);
-
-		if (ModList.get().isLoaded("mekanism")) {
-			com.teamwizardry.refraction.integration.MekanismIntegration.registerLaserReceptors(event);
-		}
 	}
 }

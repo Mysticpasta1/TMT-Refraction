@@ -18,9 +18,7 @@
       "conditions": {
         "items": [
           {
-            "items": [
-              "refraction:axyz"
-            ]
+            "items": "refraction:axyz"
           }
         ]
       }

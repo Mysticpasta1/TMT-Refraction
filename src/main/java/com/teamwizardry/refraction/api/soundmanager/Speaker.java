@@ -6,7 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.level.block.Block;
 
@@ -55,15 +55,15 @@ public class Speaker {
 	}
 
 	public void deserializeNBT(CompoundTag nbt) {
-		block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(nbt.getString("block")));
-		ListTag soundEvents = nbt.getList("soundEvents", Tag.TAG_STRING);
+		block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(nbt.getStringOr("block", "")));
+		ListTag soundEvents = nbt.getListOrEmpty("soundEvents");
 		List<SoundEvent> sounds = Lists.newArrayList();
 		for (int i = 0; i < soundEvents.size(); i++)
-			sounds.add(BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(soundEvents.getString(i))));
+			sounds.add(BuiltInRegistries.SOUND_EVENT.getValue(Identifier.parse(soundEvents.getStringOr(i, ""))));
 		this.sounds = sounds;
-		interval = nbt.getDouble("interval");
-		loopOnce = nbt.getBoolean("loopOnce");
-		volume = nbt.getFloat("volume");
-		pitch = nbt.getFloat("pitch");
+		interval = nbt.getDoubleOr("interval", 0.0D);
+		loopOnce = nbt.getBooleanOr("loopOnce", false);
+		volume = nbt.getFloatOr("volume", 0.0F);
+		pitch = nbt.getFloatOr("pitch", 0.0F);
 	}
 }

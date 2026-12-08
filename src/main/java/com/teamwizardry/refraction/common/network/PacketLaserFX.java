@@ -12,7 +12,7 @@ import java.awt.Color;
 public record PacketLaserFX(Vec3 start, Vec3 end, Color color) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<PacketLaserFX> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "laser_fx"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "laser_fx"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketLaserFX> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> encode(msg, buf), PacketLaserFX::decode);

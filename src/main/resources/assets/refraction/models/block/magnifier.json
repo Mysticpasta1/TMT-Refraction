@@ -1,9 +1,10 @@
 {
-  "loader": "refraction:obj",
+  "loader": "neoforge:obj",
   "model": "refraction:models/block/magnifier.obj",
   "flip_v": true,
   "textures": {
-    "particle": "refraction:block/magnifier"
+    "particle": "refraction:block/magnifier",
+    "refraction:block/magnifier": "refraction:block/magnifier"
   },
   "display": {
     "gui": {

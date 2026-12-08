@@ -1,6 +1,7 @@
 {
   "parent": "refraction:block/mirror_base",
   "textures": {
-    "0": "refraction:block/mirror_splitter"
+    "0": "refraction:block/mirror_splitter",
+    "particle": "refraction:block/mirror_splitter"
   }
 }

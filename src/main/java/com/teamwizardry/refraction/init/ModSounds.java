@@ -1,7 +1,7 @@
 package com.teamwizardry.refraction.init;
 
 import com.teamwizardry.refraction.api.Constants;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -44,7 +44,7 @@ public final class ModSounds {
 	}
 
 	private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
-		return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
+		return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(Constants.MOD_ID, name)));
 	}
 
 	private ModSounds() {

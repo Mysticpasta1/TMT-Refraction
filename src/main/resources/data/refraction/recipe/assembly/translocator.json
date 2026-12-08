@@ -1,24 +1,12 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "refraction:optic_fiber"
-    },
-    {
-      "tag": "c:ender_pearls"
-    },
-    {
-      "tag": "c:ingots/iron"
-    }
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#refraction:optic_fiber",
+    "#c:ender_pearls",
+    "#c:ingots/iron"
   ],
   "result": {
     "count": 4,

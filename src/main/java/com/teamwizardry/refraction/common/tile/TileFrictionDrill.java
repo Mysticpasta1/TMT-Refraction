@@ -109,19 +109,18 @@ public class TileFrictionDrill extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(cmp, registries);
-		cmp.putInt("ticksPassed", ticksPassed);
-		cmp.putBoolean("tick", tick);
-		if (lastBeam != null) cmp.put("last_beam", lastBeam.serializeNBT());
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		output.putInt("ticksPassed", ticksPassed);
+		output.putBoolean("tick", tick);
+		if (lastBeam != null) output.store("last_beam", net.minecraft.nbt.CompoundTag.CODEC, lastBeam.serializeNBT());
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag cmp, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(cmp, registries);
-		ticksPassed = cmp.getInt("ticksPassed");
-		tick = cmp.getBoolean("tick");
-		if (cmp.contains("last_beam"))
-			lastBeam = new Beam(cmp.getCompound("last_beam"));
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		ticksPassed = input.getIntOr("ticksPassed", 0);
+		tick = input.getBooleanOr("tick", false);
+		lastBeam = input.read("last_beam", net.minecraft.nbt.CompoundTag.CODEC).map(Beam::new).orElse(null);
 	}
 }

@@ -1,9 +1,7 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "item": "refraction:grenade"
-    }
+    "refraction:grenade"
   ],
   "result": {
     "id": "refraction:grenade"

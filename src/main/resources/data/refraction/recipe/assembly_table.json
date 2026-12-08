@@ -6,12 +6,8 @@
     "AAA"
   ],
   "key": {
-    "A": {
-      "tag": "c:ingots/iron"
-    },
-    "B": {
-      "item": "refraction:lens"
-    }
+    "A": "#c:ingots/iron",
+    "B": "refraction:lens"
   },
   "result": {
     "id": "refraction:assembly_table"

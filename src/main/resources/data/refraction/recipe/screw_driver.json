@@ -6,12 +6,8 @@
     "B  "
   ],
   "key": {
-    "A": {
-      "tag": "c:ingots/iron"
-    },
-    "B": {
-      "tag": "c:rods/wooden"
-    }
+    "A": "#c:ingots/iron",
+    "B": "#c:rods/wooden"
   },
   "result": {
     "id": "refraction:screw_driver"

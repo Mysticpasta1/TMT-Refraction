@@ -13,7 +13,7 @@ import java.awt.Color;
 public record PacketAmmoColorChange(int slot, Color color) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<PacketAmmoColorChange> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "ammo_color_change"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "ammo_color_change"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketAmmoColorChange> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> {

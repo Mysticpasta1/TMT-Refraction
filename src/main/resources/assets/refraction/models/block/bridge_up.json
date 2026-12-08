@@ -1,7 +1,8 @@
 {
   "__comment": "Designed by Wiresegal with BDcraft Cubik PRO 0.96 Beta - http://bdcraft.net",
   "textures": {
-    "texture": "refraction:block/light_bridge_vert"
+    "texture": "refraction:block/light_bridge_vert",
+    "particle": "refraction:block/light_bridge_vert"
   },
   "elements": [
     {

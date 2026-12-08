@@ -9,7 +9,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public class PacketLaserDisplayTick implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<PacketLaserDisplayTick> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "laser_display_tick"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "laser_display_tick"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketLaserDisplayTick> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> {

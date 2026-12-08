@@ -133,7 +133,7 @@ public class RayTrace {
 		if (blockResult == null)
 			blockResult = new BlockHitResult(
 					lookVec,
-					Direction.getNearest((float) lookVec.x, (float) lookVec.y, (float) lookVec.z),
+					Direction.getApproximateNearest((float) lookVec.x, (float) lookVec.y, (float) lookVec.z),
 					BlockPos.containing(lookVec),
 					false);
 

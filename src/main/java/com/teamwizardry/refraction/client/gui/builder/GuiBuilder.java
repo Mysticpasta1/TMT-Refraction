@@ -1,12 +1,8 @@
 package com.teamwizardry.refraction.client.gui.builder;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import com.teamwizardry.refraction.client.core.BlockPreviewHelper;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.serialization.JsonOps;
 import com.teamwizardry.refraction.common.network.PacketBuilderArm;
 import com.teamwizardry.refraction.common.network.PacketBuilderGridSaver;
 import com.teamwizardry.refraction.common.network.PacketBuilderRestoreBackup;
@@ -14,57 +10,45 @@ import com.teamwizardry.refraction.common.network.PacketHandler;
 import com.teamwizardry.refraction.common.tile.TileBuilder;
 import com.teamwizardry.refraction.common.tile.TileBuilder.RandomPool;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.entity.decoration.PaintingVariant;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.*;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.minecraft.client.color.block.BlockColors;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
-
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -83,7 +67,6 @@ import java.util.Random;
  * row; each pool has its own member blocks (Ctrl+click the palette) and, for RD pools, its own
  * facing pool. "Fill layer" fills with whatever is active — Fixed material or the active pool.
  */
-@OnlyIn(Dist.CLIENT)
 public class GuiBuilder extends Screen {
 
 	/** Grid pixel budget; cells shrink as the canvas grows: 16³ → 16px, 32³ → 8px, 64³ → 4px. */
@@ -185,7 +168,7 @@ public class GuiBuilder extends Screen {
 	private final List<Item> pickerItems = new ArrayList<>();
 	/** Painting-variant picker overlay for painting cells. */
 	private boolean paintingOpen = false;
-	private final List<ResourceLocation> paintingVariants = new ArrayList<>();
+	private final List<Identifier> paintingVariants = new ArrayList<>();
 	/** Shared sub-editor panel rect (gui-space), recomputed each frame. */
 	private int subPx, subPy, subPw, subPh;
 	/** Help-overlay panel + close-button rects (gui-space), for drawing and hit-testing. */
@@ -367,12 +350,12 @@ public class GuiBuilder extends Screen {
 	private void addToPalette(@Nullable BlockState state, @Nullable CompoundTag tag) {
 		if (tag != null && tag.contains("entity")) {
 			Item entityItem = isPaintingTag(tag) ? Items.PAINTING
-					: tag.getString("entity").contains("end_crystal") ? Items.END_CRYSTAL
-					: tag.getString("entity").contains("glow") ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME;
+					: tag.getStringOr("entity", "").contains("end_crystal") ? Items.END_CRYSTAL
+					: tag.getStringOr("entity", "").contains("glow") ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME;
 			if (!palette.contains(entityItem)) palette.add(entityItem);
 			return;
 		}
-		if (tag != null && tag.getBoolean("occupied")) return;
+		if (tag != null && tag.getBooleanOr("occupied", false)) return;
 		if (state == null || state.isAir()) return;
 		Item item = state.getBlock().asItem();
 		if (item != Items.AIR) {
@@ -401,181 +384,40 @@ public class GuiBuilder extends Screen {
 
 	/** True if a cell's data marks it a painting anchor (entity id contains "painting"). */
 	private static boolean isPaintingTag(@Nullable CompoundTag tag) {
-		return tag != null && tag.contains("entity") && tag.getString("entity").contains("painting");
+		return tag != null && tag.contains("entity") && tag.getStringOr("entity", "").contains("painting");
 	}
 
 	/** True for a cell reserved by a painting's art: empty space the canvas hangs across. */
 	private boolean isPaintingFootprint(@Nullable CompoundTag tag) {
-		if (tag == null || !tag.getBoolean("occupied") || !tag.contains("own_l")) return false;
-		int l = tag.getInt("own_l"), x = tag.getInt("own_x"), z = tag.getInt("own_z");
+		if (tag == null || !tag.getBooleanOr("occupied", false) || !tag.contains("own_l")) return false;
+		int l = tag.getIntOr("own_l", 0), x = tag.getIntOr("own_x", 0), z = tag.getIntOr("own_z", 0);
 		if (l < 0 || l >= size || x < 0 || x >= size || z < 0 || z >= size) return false;
 		return isPaintingTag(cellNbt[l][x][z]);
 	}
 
-	/**
-	 * Draws the piece of a painting's canvas that belongs to one cell: the cell {@code dx/dz} steps
-	 * along the wall and {@code dl} layers up from the painting's anchor. Every cell blits the whole
-	 * canvas, positioned so its own piece lands in the cell, and scissors away the rest — so the cells
-	 * of one painting together show the whole picture, each holding its own part.
-	 *
-	 * <p>The canvas is also turned to run the way the wall runs on screen. A painting's art always reads
-	 * left-to-right along its own wall, but which way that wall points across a top-down grid depends on
-	 * the facing: it can run right-to-left, or up and down the grid instead of across it. Blitting the
-	 * canvas left-to-right regardless — as this did — lines the pieces up only for a north-facing
-	 * painting and scrambles every other one. The turn is always a quarter of a circle, so a cell's
-	 * square maps onto itself and the piece still lands inside it.</p>
-	 *
-	 * @return false if the variant has no texture to slice, so the caller can fall back to an icon.
+	/*
+	 * 26.4 note: GUI rendering is now render-state extraction. `GuiGraphicsExtractor` can submit
+	 * item/text/blit/fill states, but not arbitrary 3-D block/block-entity geometry, so grid cells
+	 * now draw their block's item form (the isometric inventory model) rather than a custom-rotated
+	 * block render. Multi-cell paintings and banners therefore show the same icon in every cell of
+	 * their footprint instead of a sliced canvas/cloth.
 	 */
-	private boolean drawPaintingSlice(GuiGraphics graphics, @Nullable CompoundTag owner, int dx, int dz, int dl,
-									  int cx, int cy, int cs) {
-		if (!isPaintingTag(owner) || !owner.contains("variant")) return false;
-		net.minecraft.core.Registry<PaintingVariant> variants = Minecraft.getInstance().level.registryAccess()
-				.registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT);
-		PaintingVariant variant = variants.get(ResourceLocation.parse(owner.getString("variant")));
-		if (variant == null) return false;
-
-		int w = Math.max(1, variant.width() / 16);
-		int h = Math.max(1, variant.height() / 16);
-
-		// Which piece of the canvas this cell holds. The art runs along the wall from the anchor, so the
-		// column is however many steps along that run this cell sits; the row counts up the layers, and
-		// the texture's rows run the other way (top down).
-		Direction dir = Direction.values()[Math.floorMod(owner.getByte("facing"), 6)];
-		if (!dir.getAxis().isHorizontal()) dir = Direction.NORTH;
-		int[] step = gridDelta(dir.getClockWise().getNormal());
-		int col = step[0] != 0 ? dx / step[0] : step[2] != 0 ? dz / step[2] : 0;
-		int row = h - 1 - dl;
-		if (col < 0 || col >= w || row < 0 || row >= h) return false;
-
-		// Where the next column sits on screen. A grid row is drawn back-to-front, so the grid's z axis
-		// runs up the screen while its x axis runs across it.
-		float runX = step[0], runY = -step[2];
-		float angle = (float) Math.toDegrees(Math.atan2(runY, runX));
-
-		TextureAtlasSprite sprite = Minecraft.getInstance().getPaintingTextures().get(variant);
-		PoseStack pose = graphics.pose();
-		pose.pushPose();
-		pose.translate(0, 0, 150);
-		float midX = cx + cs / 2.0f, midY = cy + cs / 2.0f;
-		pose.translate(midX, midY, 0);
-		pose.mulPose(Axis.ZP.rotationDegrees(angle));
-		pose.translate(-midX, -midY, 0);
-		// The grid already scissors itself to its window; this nests inside it. Both pre-multiply by the
-		// screen's extra gui scale, which enableScissor() does not apply itself. The scissor stays square
-		// to the screen, which is fine — the cell is square, and the turn maps it onto itself.
-		graphics.enableScissor((int) (cx * guiScale), (int) (cy * guiScale),
-				(int) ((cx + cs) * guiScale), (int) ((cy + cs) * guiScale));
-		graphics.blit(cx - col * cs, cy - row * cs, 0, w * cs, h * cs, sprite);
-		graphics.disableScissor();
-		pose.popPose();
-		return true;
-	}
-
-	/**
-	 * Blocks that keep the grid's top-down tilt even though they aren't solid cubes. A grid layer is
-	 * a horizontal slice, so anything that lies flat on the floor reads correctly from above and is
-	 * an unusable sliver from the side: redstone dust and the components that sit on it, rails,
-	 * pressure plates, carpets, and the stackables you count from above (candles, sea pickles,
-	 * turtle eggs). A bed is here too — seen from above its foot and head join up across their two
-	 * cells, and the facing tells you which way the head lies.
-	 */
-	private static boolean isTopDownBlock(BlockState state) {
-		Block b = state.getBlock();
-		return b instanceof BedBlock
-				|| b instanceof RedStoneWireBlock || b instanceof DiodeBlock
-				|| b instanceof BasePressurePlateBlock || b instanceof BaseRailBlock
-				|| b instanceof ButtonBlock || b instanceof LeverBlock
-				|| b instanceof DaylightDetectorBlock
-				|| b instanceof AbstractCandleBlock || b instanceof CarpetBlock
-				|| countProperty(state) != null;
-	}
-
-	/**
-	 * Blocks drawn side-on (upright, no top-down tilt) in the grid: anything that isn't a solid cube
-	 * and doesn't lie flat. Seen from above a lantern, a sign or a flower's crossed planes is a bare
-	 * sliver — a cross model viewed exactly edge-on disappears entirely — so the grid shows the face.
-	 */
-	private static boolean isSideOnBlock(BlockState state) {
-		return !isTopDownBlock(state) && !state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-	}
-
-	/**
-	 * Uniform scale that keeps a block-entity-rendered block inside its cell. Signs are the odd one
-	 * out: vanilla draws their board up to y ≈ 1.083 (see {@code SignRenderer.translateSign}), so at
-	 * 1:1 they spill over the cell above.
-	 */
-	static float berFitScale(BlockState state) {
-		if (state.getBlock() instanceof SignBlock) return 0.86f;
-		// Banners never reach here: they are drawn full-size across their two cells (see drawBannerSlice).
-		return 1.0f;
-	}
-
-	/** Extra downward nudge (in block units) a block-entity model needs to sit in its cell. */
-	private static float berDropOffset(BlockState state) {
-		return state.getBlock() instanceof SignBlock ? 0.09f : 0.0f;
-	}
 
 	/**
 	 * Cells a block covers on the layer below it: a banner's cloth hangs into the one underneath.
-	 * The banner's upper half is drawn in its own cell, the lower half in the reserved cell — see
-	 * {@link #drawBannerSlice}.
+	 * The banner's footprint cell shows the banner icon; see the note above.
 	 */
 	private static boolean reservesBelow(BlockState state) {
 		return state.getBlock() instanceof AbstractBannerBlock;
 	}
 
-	/** A standing banner's visual height in block units: pole top at y ≈ 1.83 (42/16 · ⅔ pole + base). */
-	private static final float BANNER_HEIGHT = 1.83f;
-
-	/** True for a cell reserved by a banner one layer up — the cell that holds the cloth's lower half. */
+	/** True for a cell reserved by a banner one layer up. */
 	private boolean isBannerFootprint(@Nullable CompoundTag tag) {
-		if (tag == null || !tag.getBoolean("occupied") || !tag.contains("own_l")) return false;
-		int ol = tag.getInt("own_l"), ox = tag.getInt("own_x"), oz = tag.getInt("own_z");
+		if (tag == null || !tag.getBooleanOr("occupied", false) || !tag.contains("own_l")) return false;
+		int ol = tag.getIntOr("own_l", 0), ox = tag.getIntOr("own_x", 0), oz = tag.getIntOr("own_z", 0);
 		if (ol < 0 || ol >= size || ox < 0 || ox >= size || oz < 0 || oz >= size) return false;
 		BlockState owner = grid[ol][ox][oz];
 		return owner != null && owner.getBlock() instanceof AbstractBannerBlock;
-	}
-
-	/**
-	 * Draws one cell's half of a banner. A standing banner is nearly two blocks tall, so — like a
-	 * painting's canvas — it is spread over its cells instead of being shrunk into one: the banner
-	 * is drawn full-size, stretched to exactly two cells (scale 2/{@link #BANNER_HEIGHT}), and each
-	 * cell scissors away the half that belongs to the other. {@code top} picks the anchor's (upper)
-	 * half; the reserved cell below draws the lower one. The scissor works on batched BER geometry
-	 * because {@code enableScissor}/{@code disableScissor} both flush the pending batch before
-	 * changing the scissor state.
-	 */
-	private void drawBannerSlice(GuiGraphics graphics, @Nullable BlockState state, int cx, int cy, int cs, boolean top) {
-		if (state == null || !(state.getBlock() instanceof EntityBlock eb)) return;
-		BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, state);
-		if (be == null) return;
-		be.setLevel(BlockPreviewHelper.previewLevel(Minecraft.getInstance().level));
-		var ber = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be);
-		if (ber == null) return;
-		PoseStack pose = graphics.pose();
-		// BER geometry is batched and only drawn at the next endBatch — a scissor around the render
-		// call alone clips nothing (see drawGrid's endBatch). Flush what other cells queued first,
-		// so the narrowed scissor can't eat it, then flush the banner while its cell scissor holds.
-		graphics.bufferSource().endBatch();
-		graphics.enableScissor((int) (cx * guiScale), (int) (cy * guiScale),
-				(int) ((cx + cs) * guiScale), (int) ((cy + cs) * guiScale));
-		pose.pushPose();
-		pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
-		pose.scale(cs, -cs, cs);
-		pose.translate(-0.5F, -0.5F, -0.5F);
-		// Stretch pole-plus-cloth (block-space y 0..BANNER_HEIGHT) onto two cells and slide the
-		// wanted half into this cell's 0..1 window: y' = s·y − 1 shows the top half, y' = s·y the
-		// bottom, meeting seamlessly at y = BANNER_HEIGHT/2.
-		float s = 2.0F / BANNER_HEIGHT;
-		pose.translate(0.5F, top ? -1.0F : 0.0F, 0.5F);
-		pose.scale(s, s, s);
-		pose.translate(-0.5F, 0.0F, -0.5F);
-		BlockPreviewHelper.renderBlockEntity(be, ber, 0.0F, pose, graphics.bufferSource(),
-				0xF000F0, OverlayTexture.NO_OVERLAY);
-		graphics.bufferSource().endBatch();
-		pose.popPose();
-		graphics.disableScissor();
 	}
 
 	/** Properties the property sub-menu excludes: direction + multi-cell structural parts. */
@@ -589,13 +431,13 @@ public class GuiBuilder extends Screen {
 	private BlockState stateWithOverrides(BlockState state) {
 		if (propOverrides.isEmpty()) return state;
 		BlockState s = state;
-		for (String name : propOverrides.getAllKeys()) {
+		for (String name : propOverrides.keySet()) {
 			Property<?> p = null;
 			for (Property<?> pr : s.getProperties())
 				if (pr.getName().equals(name)) { p = pr; break; }
 			if (p == null) continue;
 			try {
-				Optional<?> v = p.getValue(propOverrides.getString(name));
+				Optional<?> v = p.getValue(propOverrides.getStringOr(name, ""));
 				if (v.isPresent()) s = (BlockState) s.setValue((Property) p, (Comparable) v.get());
 			} catch (Exception ignored) { }
 		}
@@ -787,11 +629,11 @@ public class GuiBuilder extends Screen {
 	@Nullable
 	private static Direction directionFromState(@Nullable BlockState state, @Nullable CompoundTag tag) {
 		if (tag != null && tag.contains("entity") && tag.contains("facing")) {
-			return Direction.values()[Math.floorMod(tag.getByte("facing"), 6)];
+			return Direction.values()[Math.floorMod(tag.getByteOr("facing", (byte) 0), 6)];
 		}
 		// A chain conveyor's painted port facing — the block itself has no facing property to read.
 		if (tag != null && tag.contains(TileBuilder.CHAIN_FACING)) {
-			return Direction.values()[Math.floorMod(tag.getByte(TileBuilder.CHAIN_FACING), 6)];
+			return Direction.values()[Math.floorMod(tag.getByteOr(TileBuilder.CHAIN_FACING, (byte) 0), 6)];
 		}
 		if (state == null) return null;
 		if (state.hasProperty(BlockStateProperties.FACING))
@@ -935,7 +777,7 @@ public class GuiBuilder extends Screen {
 			tag.putString("entity", item == Items.GLOW_ITEM_FRAME ? "minecraft:glow_item_frame" : "minecraft:item_frame");
 			tag.putByte("facing", (byte) paintFacing.ordinal());
 			CompoundTag prev = cellNbt[layer][x][z];
-			if (prev != null && prev.contains("item")) tag.putString("item", prev.getString("item"));
+			if (prev != null && prev.contains("item")) tag.putString("item", prev.getStringOr("item", ""));
 			clearReserved(layer, x, z);
 			grid[layer][x][z] = Blocks.AIR.defaultBlockState();
 			cellPool[layer][x][z] = 0;
@@ -953,7 +795,7 @@ public class GuiBuilder extends Screen {
 			// A water bucket over a waterloggable block waterlogs it rather than washing it away.
 			// Idempotent: painting the same cell again (or dragging across it) must not fall through
 			// and replace the block with a water source. Only water waterlogs; lava always paints.
-			if (fluid.isSame(Fluids.WATER) && here != null
+			if (fluid == Fluids.WATER && here != null
 					&& here.hasProperty(BlockStateProperties.WATERLOGGED)) {
 				if (!here.getValue(BlockStateProperties.WATERLOGGED))
 					setCell(x, z, here.setValue(BlockStateProperties.WATERLOGGED, true),
@@ -962,9 +804,8 @@ public class GuiBuilder extends Screen {
 			}
 			// Always paint the fluid's *source* state. Vanilla encodes a full fluid as level = 0;
 			// level 15 is a nearly-empty falling fluid that drains away as soon as it is placed.
-			if (fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing)
-				fluid = flowing.getSource();
-			BlockState fluidState = fluid.defaultFluidState().createLegacyBlock();
+			BlockState fluidState = (fluid instanceof net.minecraft.world.level.material.FlowingFluid flowing
+					? flowing.getSource() : fluid.defaultFluidState()).createLegacyBlock();
 			if (fluidState != null && !fluidState.isAir()) {
 				if (fluidState.hasProperty(BlockStateProperties.LEVEL))
 					fluidState = fluidState.setValue(BlockStateProperties.LEVEL, 0);
@@ -1010,7 +851,7 @@ public class GuiBuilder extends Screen {
 	 */
 	private void paintPainting(int x, int z) {
 		CompoundTag prev = cellNbt[layer][x][z];
-		String variant = prev != null && prev.contains("variant") ? prev.getString("variant") : DEFAULT_PAINTING;
+		String variant = prev != null && prev.contains("variant") ? prev.getStringOr("variant", "") : DEFAULT_PAINTING;
 		Direction dir = paintFacing.getAxis().isHorizontal() ? paintFacing : Direction.NORTH;
 		clearReserved(layer, x, z); // free the previous occupant's cells (an older art, a bed…)
 		CompoundTag tag = new CompoundTag();
@@ -1034,7 +875,7 @@ public class GuiBuilder extends Screen {
 	/** A cell whose content belongs to the block at another cell: drawn dim, and not paintable. */
 	private boolean isOccupied(int l, int x, int z) {
 		CompoundTag tag = cellNbt[l][x][z];
-		return tag != null && tag.getBoolean("occupied");
+		return tag != null && tag.getBooleanOr("occupied", false);
 	}
 
 	/** Marks a cell as filled by the block at (l, x, z), remembering that owner so erasing works. */
@@ -1057,10 +898,10 @@ public class GuiBuilder extends Screen {
 		BlockState state = grid[l][x][z];
 		CompoundTag tag = cellNbt[l][x][z];
 		if (isPaintingTag(tag)) {
-			int[] wh = paintingCells(tag.getString("variant"));
-			Direction dir = Direction.values()[Math.floorMod(tag.getByte("facing"), 6)];
+			int[] wh = paintingCells(tag.getStringOr("variant", ""));
+			Direction dir = Direction.values()[Math.floorMod(tag.getByteOr("facing", (byte) 0), 6)];
 			if (!dir.getAxis().isHorizontal()) dir = Direction.NORTH;
-			int[] step = gridDelta(dir.getClockWise().getNormal());
+			int[] step = gridDelta(dir.getClockWise().getUnitVec3i());
 			for (int i = 0; i < wh[0]; i++)
 				for (int j = 0; j < wh[1]; j++)
 					if (i != 0 || j != 0)
@@ -1116,8 +957,8 @@ public class GuiBuilder extends Screen {
 	 */
 	private void eraseCell(int l, int x, int z) {
 		CompoundTag tag = cellNbt[l][x][z];
-		if (tag != null && tag.getBoolean("occupied") && tag.contains("own_l")) {
-			int ol = tag.getInt("own_l"), ox = tag.getInt("own_x"), oz = tag.getInt("own_z");
+		if (tag != null && tag.getBooleanOr("occupied", false) && tag.contains("own_l")) {
+			int ol = tag.getIntOr("own_l", 0), ox = tag.getIntOr("own_x", 0), oz = tag.getIntOr("own_z", 0);
 			boolean inBounds = ol >= 0 && ol < size && ox >= 0 && ox < size && oz >= 0 && oz < size;
 			if (inBounds && (ol != l || ox != x || oz != z)) {
 				eraseOwner(ol, ox, oz);
@@ -1129,7 +970,7 @@ public class GuiBuilder extends Screen {
 		// or a bed's head to the base that placed it.
 		if (state != null && (tag == null || !tag.contains("own_l")) && TileBuilder.isSecondaryState(state)) {
 			Vec3i off = state.hasProperty(BlockStateProperties.BED_PART)
-					? state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite().getNormal()
+					? state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite().getUnitVec3i()
 					: new Vec3i(0, -1, 0);
 			int[] d = gridDelta(off);
 			int bl = l + d[1], bx = x + d[0], bz = z + d[2];
@@ -1192,14 +1033,12 @@ public class GuiBuilder extends Screen {
 	 * centred within the window and panned by ({@code panX}, {@code panY}); zooming in magnifies
 	 * cells and, once past 100%, scroll bars let you pan around the cropped view.
 	 */
-	private void drawGrid(GuiGraphics graphics, int gx, int gy, int layer, @Nullable String label, int labelColor, int gridLineW, boolean drawScroll, int px, int py) {
-		if (label != null) graphics.drawString(font, label, gx, gy - 12, labelColor, false);
-		// Clip every grid to its own window so the 3D block models (drawn as real rotated
-		// cubes) can't bleed past the edges into the neighbouring side grids.
-		// enableScissor() multiplies by the window's gui scale but NOT this screen's extra
-		// guiScale, so pre-multiply the coords by guiScale to land in the right screen rect.
-		graphics.enableScissor((int) (gx * guiScale), (int) (gy * guiScale),
-				(int) ((gx + GRID_PX) * guiScale), (int) ((gy + GRID_PX) * guiScale));
+	private void drawGrid(GuiGraphicsExtractor graphics, int gx, int gy, int layer, @Nullable String label, int labelColor, int gridLineW, boolean drawScroll, int px, int py) {
+		if (label != null) graphics.text(font, label, gx, gy - 12, labelColor, false);
+		// Clip every grid to its own window so cell icons can't bleed past the edges into the
+		// neighbouring side grids. enableScissor() transforms through the current pose, and the
+		// caller already scaled that pose by guiScale, so use gui-space coordinates here.
+		graphics.enableScissor(gx, gy, gx + GRID_PX, gy + GRID_PX);
 		int gc = gridCell();
 		int drawW = size * gc;
 		int ox = gx + (GRID_PX - drawW) / 2 + px;
@@ -1211,7 +1050,6 @@ public class GuiBuilder extends Screen {
 				if (cx + gc <= gx || cx >= gx + GRID_PX || cy + gc <= gy || cy >= gy + GRID_PX) continue;
 				renderCell(graphics, grid[layer][x][d], cx, cy, cellPool[layer][x][d], gc, cellNbt[layer][x][d], x, d);
 			}
-		graphics.bufferSource().endBatch();
 		for (int i = 0; i <= size; i++) {
 			int lx = ox + i * gc;
 			if (lx >= gx && lx <= gx + GRID_PX)
@@ -1227,7 +1065,7 @@ public class GuiBuilder extends Screen {
 	}
 
 	/** Draws (and records hit rects for) the centre grid's scroll bars when the view overflows. */
-	private void drawScrollBars(GuiGraphics graphics, int gx, int gy, int drawW) {
+	private void drawScrollBars(GuiGraphicsExtractor graphics, int gx, int gy, int drawW) {
 		int max = (drawW - GRID_PX) / 2;
 		double t = (panY + max) / (2.0 * max); // 0..1
 		double frac = (double) GRID_PX / drawW;
@@ -1251,13 +1089,6 @@ public class GuiBuilder extends Screen {
 	private static final java.util.Set<String> CYCLE_INT = java.util.Set.of("candles", "pickles", "eggs", "delay");
 	/** BlockState booleans that left-click toggles (powered / inverted / comparator). */
 	private static final java.util.Set<String> CYCLE_BOOL = java.util.Set.of("powered", "inverted", "comparator");
-
-	/** Biome tint of the block at the builder's position (-1 when the block has no tint). */
-	private int biomeColor(BlockState state) {
-		if (builder == null) return -1;
-		BlockColors bc = Minecraft.getInstance().getBlockColors();
-		return bc.getColor(state, builder.getLevel(), builder.getBlockPos(), 0);
-	}
 
 	/** The stacked-count property of a block (candles / sea pickles / turtle eggs), or null. */
 	@Nullable
@@ -1294,202 +1125,55 @@ public class GuiBuilder extends Screen {
 		return null;
 	}
 
-	private void renderCell(GuiGraphics graphics, BlockState state, int cx, int cy, byte poolId, int cs,
+	private void renderCell(GuiGraphicsExtractor graphics, BlockState state, int cx, int cy, byte poolId, int cs,
 							@Nullable CompoundTag tag, int gridX, int gridZ) {
-		PoseStack pose = graphics.pose();
+		ItemStack icon = ItemStack.EMPTY;
 		// Reserved cells draw whatever they actually hold — a bed's head, a door's upper half, the
-		// top of a rose bush — so a multi-cell block reads as one object. Cells that a painting's art
-		// or a banner's cloth merely cover hold AIR, which has no block model of its own: asking the
-		// dispatcher for one yields the missing-texture model, quads and all.
+		// top of a rose bush — so a multi-cell block reads as one object.
 		if (isPaintingFootprint(tag)) {
-			// A cell the canvas hangs across shows its own piece of the art, so the painting reads as one
-			// picture spread over its cells. If the variant has no texture to slice, every cell falls back
-			// to the same painting icon the anchor uses — never a red X, which read as an error rather
-			// than "this cell is part of a painting".
-			int ol = tag.getInt("own_l"), ox = tag.getInt("own_x"), oz = tag.getInt("own_z");
-			if (!drawPaintingSlice(graphics, cellNbt[ol][ox][oz], gridX - ox, gridZ - oz, layer - ol, cx, cy, cs)) {
-				pose.pushPose();
-				pose.translate(cx, cy, 100);
-				pose.scale(cs / 16.0f, cs / 16.0f, 1);
-				graphics.renderItem(new ItemStack(Items.PAINTING), 0, 0);
-				pose.popPose();
-			}
-			return;
-		}
-		// The cell a banner's cloth hangs into shows the banner's lower half, so the banner reads
-		// as one two-cell object rather than a shrunken icon over a blank reserved cell.
-		if (isBannerFootprint(tag)) {
-			drawBannerSlice(graphics, grid[tag.getInt("own_l")][tag.getInt("own_x")][tag.getInt("own_z")],
-					cx, cy, cs, false);
-			return;
-		}
-		if (isPaintingTag(tag)) {
-			// The anchor cell is the painting's bottom-left piece.
-			if (!drawPaintingSlice(graphics, tag, 0, 0, 0, cx, cy, cs)) {
-				pose.pushPose();
-				pose.translate(cx, cy, 100);
-				pose.scale(cs / 16.0f, cs / 16.0f, 1);
-				graphics.renderItem(new ItemStack(Items.PAINTING), 0, 0);
-				pose.popPose();
-			}
+			icon = new ItemStack(Items.PAINTING);
+		} else if (isBannerFootprint(tag)) {
+			BlockState owner = grid[tag.getIntOr("own_l", 0)][tag.getIntOr("own_x", 0)][tag.getIntOr("own_z", 0)];
+			if (owner != null && !owner.isAir()) icon = new ItemStack(owner.getBlock());
+		} else if (isPaintingTag(tag)) {
+			icon = new ItemStack(Items.PAINTING);
 		} else if (tag != null && tag.contains("entity")) {
-			String ent = tag.getString("entity");
-			Item icon = ent.contains("end_crystal") ? Items.END_CRYSTAL
+			String ent = tag.getStringOr("entity", "");
+			Item entityIcon = ent.contains("end_crystal") ? Items.END_CRYSTAL
 					: ent.contains("glow") ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME;
-			pose.pushPose();
-			pose.translate(cx, cy, 100);
-			pose.scale(cs / 16.0f, cs / 16.0f, 1);
-			graphics.renderItem(new ItemStack(icon), 0, 0);
-			pose.popPose();
+			drawScaledItem(graphics, new ItemStack(entityIcon), cx, cy, cs);
 			if (tag.contains("item")) {
-				Item framed = BuiltInRegistries.ITEM.get(ResourceLocation.parse(tag.getString("item")));
-				if (framed != null && framed != Items.AIR) {
-					pose.pushPose();
-					pose.translate(cx + cs * 0.25f, cy + cs * 0.25f, 250);
-					pose.scale(cs / 32.0f, cs / 32.0f, 1);
-					graphics.renderItem(new ItemStack(framed), 0, 0);
-					pose.popPose();
-				}
+				Item framed = BuiltInRegistries.ITEM.getValue(Identifier.parse(tag.getStringOr("item", "")));
+				if (framed != null && framed != Items.AIR)
+					drawScaledItem(graphics, new ItemStack(framed), cx + cs / 4, cy + cs / 4, Math.max(4, cs / 2));
 			}
 		} else if (state != null && !state.isAir()) {
-			if (state.getBlock() instanceof AbstractBannerBlock) {
-				// The banner's own cell holds its upper half; the reserved cell below draws the rest.
-				drawBannerSlice(graphics, state, cx, cy, cs, true);
-			} else if (BlockPreviewHelper.isFluid(state)) {
-				// Fluids have no block model: fill the cell with the fluid's own still sprite, tinted the
-				// way the fluid tints itself. A flat colour made every mod fluid look like water.
-				int tint = BlockPreviewHelper.fluidTint(state, null, null);
-				pose.pushPose();
-				pose.translate(0, 0, 150);
-				RenderSystem.setShaderColor(((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f, (tint & 0xFF) / 255f, 1f);
-				graphics.blit(cx + 1, cy + 1, 0, cs - 2, cs - 2, BlockPreviewHelper.fluidSprite(state, null, null));
-				RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-				pose.popPose();
+			if (!state.getFluidState().isEmpty()) {
+				// Fluids have no block item; show a bucket for the fluid instead.
+				icon = new ItemStack(state.getBlock() == Blocks.LAVA ? Items.LAVA_BUCKET : Items.WATER_BUCKET);
 			} else {
-				BlockRenderDispatcher brd = Minecraft.getInstance().getBlockRenderer();
-				BakedModel model = brd.getBlockModel(state);
-				ModelData modelData = BlockPreviewHelper.modelData(model, state, null, null);
-
-				// The block's own renderer goes first, and whether it draws anything decides the rest.
-				//
-				// A block-entity renderer is not only for blocks with no model: it is also where the parts a
-				// model cannot hold live — a chest's whole body, but equally a Create press's head, a deployer's
-				// pole, the shaft inside a casing. Those renderers bow out entirely when Flywheel is on (Flywheel
-				// draws them, and only for blocks really in the world), so they draw nothing here, and the block
-				// model on its own is a machine with its moving parts missing. When that happens the whole shape
-				// is in the block's item model — Create ships a separate, complete one for exactly this — so the
-				// cell draws that instead of the half-a-machine block model.
-				Block block = state.getBlock();
-				BlockEntity be = block instanceof EntityBlock eb ? eb.newBlockEntity(BlockPos.ZERO, state) : null;
-				// The ghost gets a stand-in for the client level, not the client level itself. It needs *a*
-				// level (a level-less BedRenderer draws both halves of the bed facing south, and Create's
-				// renderers skip a level-less entity outright), but if it were the client's own level,
-				// Flywheel would claim Create's machines and draw nothing here. See BlockPreviewHelper.
-				if (be != null) be.setLevel(BlockPreviewHelper.previewLevel(Minecraft.getInstance().level));
-				var ber = be != null ? Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be) : null;
-
-				boolean berDrew = false;
-				if (ber != null) {
-					if (tag != null && tag.contains("front_text", Tag.TAG_COMPOUND)) {
-						try {
-							CompoundTag beTag = be.saveWithoutMetadata(Minecraft.getInstance().level.registryAccess());
-							beTag.merge(tag);
-							be.loadWithComponents(beTag, Minecraft.getInstance().level.registryAccess());
-						} catch (Exception ignored) {
-						}
-					}
-					// Centre the block's 0..1 cube on the cell, flip Y (GUI space is Y-down) and tilt top-down
-					// unless the block is one of the upright ones, so beds lie flat while signs face the camera.
-					pose.pushPose();
-					pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
-					pose.scale(cs, -cs, cs);
-					if (!isSideOnBlock(state)) pose.mulPose(Axis.XP.rotationDegrees(90));
-					float fit = berFitScale(state);
-					if (fit != 1.0F) pose.scale(fit, fit, fit);
-					float drop = berDropOffset(state);
-					if (drop != 0.0F) pose.translate(0.0F, -drop, 0.0F);
-					pose.translate(-0.5F, -0.5F, -0.5F);
-					berDrew = BlockPreviewHelper.renderBlockEntity(be, ber, 0.0F, pose, graphics.bufferSource(),
-							0xF000F0, OverlayTexture.NO_OVERLAY);
-					// A chain conveyor's chain port, turned to the painted facing — Create only draws
-					// it per chain connection, which a blueprint cell doesn't have.
-					if (tag != null && tag.contains(TileBuilder.CHAIN_FACING) && TileBuilder.isChainConveyor(state))
-						BlockPreviewHelper.renderChainGuard(pose, graphics.bufferSource(), state,
-								Direction.values()[Math.floorMod(tag.getByte(TileBuilder.CHAIN_FACING), 6)],
-								0xF000F0, OverlayTexture.NO_OVERLAY);
-					pose.popPose();
-				}
-
-				// The renderer draws the parts a model cannot hold (a press's head, a conveyor's wheel); the
-				// block model draws the base. A machine needs both, so both are drawn.
-				boolean hasModel = BlockPreviewHelper.hasQuads(model, state, modelData);
-				// Only when neither had anything to show is the item model worth a try.
-				boolean useItemModel = !berDrew && !hasModel;
-				ItemStack itemStack = useItemModel ? new ItemStack(block) : ItemStack.EMPTY;
-				if (hasModel) {
-					pose.pushPose();
-					pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
-					pose.scale(cs, -cs, cs);
-					// Anything that isn't a solid cube stands on the Y axis instead of being tilted flat, so its
-					// silhouette is visible rather than edge-on.
-					if (!isSideOnBlock(state)) pose.mulPose(Axis.XP.rotationDegrees(90));
-					pose.translate(-0.5F, -0.5F, -0.5F);
-					VertexConsumer consumer = graphics.bufferSource().getBuffer(RenderType.cutoutMipped());
-					// Tint only the block's tinted quads (grass, foliage) to the builder's biome colour.
-					float tr = 1.0F, tg = 1.0F, tb = 1.0F;
-					int bc = biomeColor(state);
-					if (bc != -1) {
-						tr = ((bc >> 16) & 0xFF) / 255.0F;
-						tg = ((bc >> 8) & 0xFF) / 255.0F;
-						tb = (bc & 0xFF) / 255.0F;
-					}
-					// Through the model's own render types and model data — a dynamic model (connected textures,
-					// Create's) builds its quads from those, and the vanilla overload passes neither.
-					BlockPreviewHelper.render(pose, consumer, state, model, modelData,
-							tr, tg, tb, 0xF000F0, OverlayTexture.NO_OVERLAY);
-					pose.popPose();
-				} else if (useItemModel && !itemStack.isEmpty()) {
-					// Last resort, for a block with no model and a renderer that gave us nothing. Drawn as a 3-D
-					// block in the cell rather than a flat inventory icon, and turned to the cell's facing by hand:
-					// an item model has none of the blockstate's rotation baked in.
-					pose.pushPose();
-					pose.translate(cx + cs / 2.0f, cy + cs / 2.0f, 150.0F);
-					pose.scale(cs, -cs, cs);
-					if (!isSideOnBlock(state)) pose.mulPose(Axis.XP.rotationDegrees(90));
-					BlockPreviewHelper.applyStateRotation(pose, state);
-					var itemRenderer = Minecraft.getInstance().getItemRenderer();
-					itemRenderer.render(itemStack, ItemDisplayContext.NONE, false, pose, graphics.bufferSource(),
-							0xF000F0, OverlayTexture.NO_OVERLAY,
-							itemRenderer.getModel(itemStack, Minecraft.getInstance().level, null, 0));
-					pose.popPose();
-				}
-				// Waterlogged blocks: tint the cell with a thin sheet of water over the block.
-				if (state.hasProperty(BlockStateProperties.WATERLOGGED)
-						&& state.getValue(BlockStateProperties.WATERLOGGED)) {
-					pose.pushPose();
-					pose.translate(0, 0, 160);
-					graphics.fill(cx + 1, cy + 1, cx + cs - 1, cy + cs - 1, 0x802E6FB0);
-					pose.popPose();
-				}
+				icon = new ItemStack(state.getBlock());
 			}
+		}
+		if (!icon.isEmpty() && icon.getItem() != Items.AIR)
+			drawScaledItem(graphics, icon, cx, cy, cs);
+
+		// Waterlogged blocks: tint the cell with a thin sheet of water over the block.
+		if (state != null && state.hasProperty(BlockStateProperties.WATERLOGGED)
+				&& state.getValue(BlockStateProperties.WATERLOGGED)) {
+			graphics.fill(cx + 1, cy + 1, cx + cs - 1, cy + cs - 1, 0x802E6FB0);
 		}
 		// Edited-cell marker (sign text / framed item): a small accent square in the corner.
 		// Reservation tags aren't edits, so they don't earn one.
-		if (tag != null && !tag.getBoolean("occupied") && cs >= 6) {
-			pose.pushPose();
-			pose.translate(0, 0, 300);
+		if (tag != null && !tag.getBooleanOr("occupied", false) && cs >= 6) {
 			graphics.fill(cx + cs - 4, cy + 1, cx + cs - 1, cy + 4, COLOR_SELECT);
-			pose.popPose();
 		}
 		// Every glyph laid over a cell reads against that cell's own colour, so it stays legible on
 		// white concrete and on coal blocks alike.
 		int ink = contrastColor(state);
 		// A pressure plate is a flat square from above, indistinguishable from the block it copies.
 		if (state != null && state.getBlock() instanceof BasePressurePlateBlock && cs >= 8) {
-			pose.pushPose();
-			pose.translate(0, 0, 360);
-			graphics.drawString(font, "P", cx + (cs - font.width("P")) / 2, cy + (cs - 8) / 2, ink, false);
-			pose.popPose();
+			graphics.text(font, "P", cx + (cs - font.width("P")) / 2, cy + (cs - 8) / 2, ink, false);
 		}
 		// Direction overlay (and a "W" when waterlogged) for frames, signs and blocks. An axis-only block
 		// (a cog, a shaft, a pillar) shows its axis instead — it has no facing to show.
@@ -1500,28 +1184,30 @@ public class GuiBuilder extends Screen {
 		if ((cellDir != null || axis != null || waterlogged) && cs >= 6) {
 			String dir = cellDir != null ? FACING_LABELS[cellDir.ordinal()] : axis != null ? axis : "";
 			String combo = dir + (waterlogged ? "W" : "");
-			pose.pushPose();
-			pose.translate(0, 0, 350);
-			graphics.drawString(font, combo, cx + cs - font.width(combo) - 6, cy + 2, ink, false);
-			pose.popPose();
+			graphics.text(font, combo, cx + cs - font.width(combo) - 6, cy + 2, ink, false);
 		}
 		// Stacked-block count (candles / pickles / eggs).
 		int cnt = countValue(state);
 		if (cnt > 1 && cs >= 8) {
-			pose.pushPose();
-			pose.translate(0, 0, 360);
-			graphics.drawString(font, String.valueOf(cnt), cx + 1, cy + cs - 9, ink, false);
-			pose.popPose();
+			graphics.text(font, String.valueOf(cnt), cx + 1, cy + cs - 9, ink, false);
 		}
 		RandomPool pool = getPool(poolId);
 		if (pool != null && cs >= 10) {
 			String label = TileBuilder.poolLabel(pools, pool);
 			int lw = font.width(label);
-			pose.pushPose();
-			pose.translate(0, 0, 200);
-			graphics.drawString(font, label, cx + (cell - lw) / 2, cy + (cell - 7) / 2, ink, false);
-			pose.popPose();
+			graphics.text(font, label, cx + (cell - lw) / 2, cy + (cell - 7) / 2, ink, false);
 		}
+	}
+
+	/** Draws a 16x16 item icon scaled to fit a {@code size}x{@code size} grid cell at (x, y). */
+	private static void drawScaledItem(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, int size) {
+		if (stack.isEmpty()) return;
+		var pose = graphics.pose();
+		pose.pushMatrix();
+		pose.translate(x, y);
+		pose.scale(size / 16.0f, size / 16.0f);
+		graphics.item(stack, 0, 0);
+		pose.popMatrix();
 	}
 
 	/**
@@ -1541,13 +1227,13 @@ public class GuiBuilder extends Screen {
 				lines.add(Component.literal(" §7- ").append(b.getName()));
 			return lines;
 		}
-		if (tag != null && tag.contains("front_text", Tag.TAG_COMPOUND)) {
+		if (tag != null && tag.contains("front_text")) {
 			lines.add(Component.literal("§eSign text"));
-			ListTag messages = tag.getCompound("front_text").getList("messages", Tag.TAG_STRING);
+			ListTag messages = tag.getCompoundOrEmpty("front_text").getListOrEmpty("messages");
 			boolean any = false;
 			for (int i = 0; i < Math.min(4, messages.size()); i++) {
 				try {
-					Component c = Component.Serializer.fromJson(messages.getString(i), Minecraft.getInstance().level.registryAccess());
+					Component c = parseSignMessage(messages.get(i));
 					if (c != null && !c.getString().isEmpty()) {
 						lines.add(Component.literal(" §7> ").append(c));
 						any = true;
@@ -1592,11 +1278,12 @@ public class GuiBuilder extends Screen {
 	}
 
 	@Override
-	public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		renderBackground(graphics, 0, 0, 0);
+	public void extractRenderState(@Nonnull GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 
-		graphics.pose().pushPose();
-		graphics.pose().scale(guiScale, guiScale, 1.0f);
+		graphics.pose().pushMatrix();
+		graphics.pose().scale(guiScale, guiScale);
 		float mx = mouseX / guiScale, my = mouseY / guiScale;
 
 		int gx = gridX(), gy = gridY();
@@ -1608,20 +1295,20 @@ public class GuiBuilder extends Screen {
 		int bgBottom = infoBaseY() + 80;
 		graphics.fill(leftGridX() - 14, bgTop, rightGridX() + GRID_PX + 146, bgBottom, COLOR_BG);
 
-		graphics.drawString(font, "Builder — Layer " + (layer + 1) + " / " + size, gx, gy - 38, 0xFFFFFF, false);
+		graphics.text(font, "Builder — Layer " + (layer + 1) + " / " + size, gx, gy - 38, 0xFFFFFF, false);
 		// Parked over the left grid: the centre grid's title row already carries the zoom readout
 		// and the +/− buttons, which this used to sit underneath.
 		if (builder != null && builder.isArmed())
-			graphics.drawString(font, "● Building", ix, gy - 38, COLOR_SELECT, false);
+			graphics.text(font, "● Building", ix, gy - 38, COLOR_SELECT, false);
 		if (status != null && System.currentTimeMillis() < statusUntil)
-			graphics.drawString(font, status, gx + 280, gy - 38,
+			graphics.text(font, status, gx + 280, gy - 38,
 					status.contains("failed") ? 0xFF7070 : 0x80E8A0, false);
 
 		// Screen rows run back(top) -> front(bottom): the bottom row of each grid is the row of
 		// blocks nearest the builder, as if you were standing at the builder looking in.
 		// Zoom indicator, right next to the +/− zoom buttons.
 		String zoomLabel = "Zoom " + (int) (gridZoom * 100) + "%";
-		graphics.drawString(font, zoomLabel, gx + GRID_PX - 36 - font.width(zoomLabel), gy - 41, 0x909090, false);
+		graphics.text(font, zoomLabel, gx + GRID_PX - 36 - font.width(zoomLabel), gy - 41, 0x909090, false);
 
 		// --- Left grid (layer - 1, bottom) ---
 		if (layer > 0) {
@@ -1629,7 +1316,7 @@ public class GuiBuilder extends Screen {
 		}
 
 		// --- Center grid (layer, current) ---
-		graphics.drawString(font, "▶ Current (Layer " + (layer + 1) + ")  —  bottom row = front", gx, gy - 12, 0xFFFFFF, false);
+		graphics.text(font, "▶ Current (Layer " + (layer + 1) + ")  —  bottom row = front", gx, gy - 12, 0xFFFFFF, false);
 		drawGrid(graphics, gx, gy, layer, null, 0xFFFFFF, gridLineW, true, panX, panY);
 
 		// --- Right grid (layer + 1, top) ---
@@ -1640,16 +1327,16 @@ public class GuiBuilder extends Screen {
 		for (Btn btn : buttons) {
 			graphics.fill(btn.x, btn.y, btn.x + btn.w, btn.y + btn.h, btn.hover(mx, my) ? COLOR_BTN_HOVER : COLOR_BTN);
 			String label = btn.label.equals("Preview") ? "Preview: " + (preview ? "ON" : "OFF") : btn.label;
-			graphics.drawString(font, label, btn.x + 4, btn.y + 3, 0xE0E0E0, false);
+			graphics.text(font, label, btn.x + 4, btn.y + 3, 0xE0E0E0, false);
 		}
 
 		// Material palette
 		int py = paletteY();
 		RandomPool active = activePool();
-		graphics.drawString(font, "Materials:", bx, py - 6, 0xE0E0E0, false);
+		graphics.text(font, "Materials:", bx, py - 6, 0xE0E0E0, false);
 		if (palette.isEmpty()) {
-			graphics.drawString(font, "(stock the builder's", bx, py + 6, 0x909090, false);
-			graphics.drawString(font, " inventory first)", bx, py + 16, 0x909090, false);
+			graphics.text(font, "(stock the builder's", bx, py + 6, 0x909090, false);
+			graphics.text(font, " inventory first)", bx, py + 16, 0x909090, false);
 		} else {
 			int totalRows = (int) Math.ceil((double) palette.size() / PALETTE_COLS);
 			int maxScroll = Math.max(0, totalRows - PALETTE_ROWS);
@@ -1668,20 +1355,17 @@ public class GuiBuilder extends Screen {
 				else
 					graphics.fill(px - 1, pyy - 1, px + PALETTE_SLOT - 2, pyy + PALETTE_SLOT - 2, COLOR_BTN);
 				int stock = stockCount(palette.get(i));
-				graphics.renderItem(new ItemStack(palette.get(i)), px, pyy);
-				// renderItem() draws the model and nothing else — the stack count comes from
-				// renderItemDecorations(), which was never called, so no number ever appeared. Drawn by
-				// hand instead of through the decorations: this shows the real stock (which can run past
-				// a stack) and shows a lone "1", which the vanilla overlay deliberately hides.
+				graphics.item(new ItemStack(palette.get(i)), px, pyy);
+				// graphics.item() draws the model and nothing else — the stack count comes from
+				// item decorations, which are not used here. Drawn by hand instead: this shows the
+				// real stock (which can run past a stack) and shows a lone "1", which the vanilla
+				// overlay deliberately hides.
 				String count = stock >= 1000 ? (stock / 1000) + "k" : String.valueOf(stock);
-				graphics.pose().pushPose();
-				graphics.pose().translate(0, 0, 250);
-				graphics.drawString(font, count, px + 17 - font.width(count), pyy + 9,
+				graphics.text(font, count, px + 17 - font.width(count), pyy + 9,
 						stock > 0 ? 0xFFFFFF : 0xFF6060, true);
 				// Pool tag sits top-left, clear of the count in the bottom-right corner.
 				if (inActivePool)
-					graphics.drawString(font, TileBuilder.poolLabel(pools, active), px, pyy, poolColor(active), true);
-				graphics.pose().popPose();
+					graphics.text(font, TileBuilder.poolLabel(pools, active), px, pyy, poolColor(active), true);
 			}
 			if (maxScroll > 0) {
 				int arrowX = bx + PALETTE_COLS * PALETTE_SLOT + 2;
@@ -1689,13 +1373,13 @@ public class GuiBuilder extends Screen {
 					int arrowY = py + 2;
 					boolean hover = mx >= arrowX && mx < arrowX + 10 && my >= arrowY && my < arrowY + 10;
 					if (hover) graphics.fill(arrowX, arrowY, arrowX + 10, arrowY + 10, COLOR_BTN_HOVER);
-					graphics.drawString(font, "▲", arrowX + 1, arrowY, 0xE0E0E0, false);
+					graphics.text(font, "▲", arrowX + 1, arrowY, 0xE0E0E0, false);
 				}
 				if (paletteScroll < maxScroll) {
 					int arrowY = py + PALETTE_ROWS * PALETTE_SLOT - 8;
 					boolean hover = mx >= arrowX && mx < arrowX + 10 && my >= arrowY && my < arrowY + 10;
 					if (hover) graphics.fill(arrowX, arrowY, arrowX + 10, arrowY + 10, COLOR_BTN_HOVER);
-					graphics.drawString(font, "▼", arrowX + 1, arrowY, 0xE0E0E0, false);
+					graphics.text(font, "▼", arrowX + 1, arrowY, 0xE0E0E0, false);
 				}
 			}
 		}
@@ -1703,7 +1387,7 @@ public class GuiBuilder extends Screen {
 		// Mode row: Fixed + one chip per pool + add buttons.
 		chips.clear();
 		int modeY = infoBaseY() + 34;
-		graphics.drawString(font, "Mode:", ix, modeY + 2, 0x909090, false);
+		graphics.text(font, "Mode:", ix, modeY + 2, 0x909090, false);
 		int chipX = ix + 40;
 		chipX = drawChip(graphics, chipX, modeY, "Fixed", activePool == 0, COLOR_SELECT, (byte) 0, false, false, mx, my);
 		for (RandomPool pool : pools)
@@ -1718,17 +1402,17 @@ public class GuiBuilder extends Screen {
 		Item sel = selectedItem();
 		if (sel != null || active != null) {
 			// Selection name, then the Props button right beside it, then the mode's hint text.
-			graphics.drawString(font, selectionName(), ix, infoBaseY() + 20, 0xB0D8FF, false);
+			graphics.text(font, selectionName(), ix, infoBaseY() + 20, 0xB0D8FF, false);
 			int[] pr = propButtonRect();
 			boolean propHover = mx >= pr[0] && mx < pr[0] + pr[2] && my >= pr[1] && my < pr[1] + pr[3];
 			graphics.fill(pr[0], pr[1], pr[0] + pr[2], pr[1] + pr[3], propOpen ? COLOR_SELECT : (propHover ? COLOR_BTN_HOVER : COLOR_BTN));
-			graphics.drawString(font, "Props", pr[0] + 4, pr[1] + 3, propOpen ? 0xFF10181F : 0xE0E0E0, false);
+			graphics.text(font, "Props", pr[0] + 4, pr[1] + 3, propOpen ? 0xFF10181F : 0xE0E0E0, false);
 			String hint = selectionHint();
 			if (!hint.isEmpty())
-				graphics.drawString(font, hint, pr[0] + pr[2] + 8, infoBaseY() + 20, 0xB0D8FF, false);
+				graphics.text(font, hint, pr[0] + pr[2] + 8, infoBaseY() + 20, 0xB0D8FF, false);
 
 			int dirY = infoBaseY() + 50;
-			graphics.drawString(font, "Facing:", ix, dirY + 3, 0x909090, false);
+			graphics.text(font, "Facing:", ix, dirY + 3, 0x909090, false);
 			int dirX = ix + 50;
 			boolean showDirPool = active != null && active.dir;
 			for (int i = 0; i < FACINGS.length; i++) {
@@ -1746,7 +1430,7 @@ public class GuiBuilder extends Screen {
 				else
 					color = hoverDir ? COLOR_BTN_HOVER : COLOR_BTN;
 				graphics.fill(dx, dirY, dx + 14, dirY + 14, color);
-				graphics.drawString(font, FACING_LABELS[i], dx + 3, dirY + 3, usable ? 0xE0E0E0 : 0x505860, false);
+				graphics.text(font, FACING_LABELS[i], dx + 3, dirY + 3, usable ? 0xE0E0E0 : 0x505860, false);
 			}
 			int noteX = dirX + FACINGS.length * 16 + 4;
 			// Stairs, trapdoors and slabs get a half toggle right after the facing buttons.
@@ -1754,26 +1438,26 @@ public class GuiBuilder extends Screen {
 				int[] hr = halfButtonRect();
 				boolean halfHover = mx >= hr[0] && mx < hr[0] + hr[2] && my >= hr[1] && my < hr[1] + hr[3];
 				graphics.fill(hr[0], hr[1], hr[0] + hr[2], hr[1] + hr[3], halfHover ? COLOR_BTN_HOVER : COLOR_BTN);
-				graphics.drawString(font, halfLabel(), hr[0] + 4, hr[1] + 3, 0xE0E0E0, false);
+				graphics.text(font, halfLabel(), hr[0] + 4, hr[1] + 3, 0xE0E0E0, false);
 				noteX = hr[0] + hr[2] + 6;
 			}
 			String facingNote = showDirPool ? "click: toggle pool facing"
 					: hasAnyFacing() ? FACING_NAMES[paintFacing.ordinal()] : "(no facing)";
-			graphics.drawString(font, facingNote, noteX, dirY + 3, hasAnyFacing() ? 0xB0D8FF : 0x707070, false);
+			graphics.text(font, facingNote, noteX, dirY + 3, hasAnyFacing() ? 0xB0D8FF : 0x707070, false);
 		} else if (palette.isEmpty()) {
-			graphics.drawString(font, "Stock the builder's inventory with blocks to get started.", gx, infoBaseY() + 20, 0x909090, false);
+			graphics.text(font, "Stock the builder's inventory with blocks to get started.", gx, infoBaseY() + 20, 0x909090, false);
 		}
 
 		// Replace-paint row: directly under the current grid, a few pixels below it. Toggles
 		// between painting the selected block and replacing with air instead.
 		// (Fluids are painted by selecting a bucket item, not via this row.)
-		graphics.drawString(font, "Replace:", gx, infoBaseY() + 10, 0x909090, false);
+		graphics.text(font, "Replace:", gx, infoBaseY() + 10, 0x909090, false);
 		for (int i = 0; i < REPLACE_LABELS.length; i++) {
 			int[] r = replaceRect(i);
 			boolean on = replaceMode == i + 1;
 			boolean hover = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
 			graphics.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], on ? COLOR_SELECT : (hover ? COLOR_BTN_HOVER : COLOR_BTN));
-			graphics.drawString(font, REPLACE_LABELS[i], r[0] + 4, r[1] + 3, on ? 0xFF10181F : 0xE0E0E0, false);
+			graphics.text(font, REPLACE_LABELS[i], r[0] + 4, r[1] + 3, on ? 0xFF10181F : 0xE0E0E0, false);
 		}
 
 		// Backups row: chips fill 1 → n chronologically (1 = oldest); when the capacity (3 per
@@ -1782,20 +1466,20 @@ public class GuiBuilder extends Screen {
 			int bkX = rightGridX(), bkY = infoBaseY() + 20;
 			int maxB = 3 * Math.max(1, builder.groupCube());
 			int count = Math.min(builder.clientBackupCount, maxB);
-			graphics.drawString(font, "Backups:", bkX, bkY + 3, 0x909090, false);
+			graphics.text(font, "Backups:", bkX, bkY + 3, 0x909090, false);
 			int bkChipX = bkX + 50;
 			for (int i = 0; i < maxB; i++) {
 				int dx = bkChipX + i * 16;
 				boolean filled = i < count;
 				boolean hover = filled && !helpOpen && mx >= dx && mx < dx + 14 && my >= bkY && my < bkY + 14;
 				graphics.fill(dx, bkY, dx + 14, bkY + 14, filled ? (hover ? COLOR_BTN_HOVER : COLOR_BTN) : 0xFF1A2128);
-				graphics.drawString(font, String.valueOf(i + 1), dx + 5, bkY + 3, filled ? 0xE0E0E0 : 0x505860, false);
+				graphics.text(font, String.valueOf(i + 1), dx + 5, bkY + 3, filled ? 0xE0E0E0 : 0x505860, false);
 				if (hover)
-					graphics.renderTooltip(font, List.of(
+					graphics.setComponentTooltipForNextFrame(font, List.of(
 									Component.literal("Restore backup " + (i + 1)
 											+ (i == count - 1 ? " (newest)" : i == 0 ? " (oldest)" : "")),
 									Component.literal("§7Replaces the current blueprint.")),
-							Optional.empty(), mouseX, mouseY);
+							mouseX, mouseY);
 			}
 		}
 
@@ -1804,47 +1488,32 @@ public class GuiBuilder extends Screen {
 		if (!helpOpen && gridHit(gx, gy, mx, my, hit)) {
 			List<Component> lines = cellTooltip(hit[0], hit[1]);
 			if (!lines.isEmpty())
-				graphics.renderTooltip(font, lines, Optional.empty(), (int) mouseX, (int) mouseY);
+				graphics.setComponentTooltipForNextFrame(font, lines, (int) mouseX, (int) mouseY);
 		}
 
-		// Help and blockstate-property sub-menus sit on top of everything. The grid's 3-D models and
-		// item icons are batched and only reach the screen at the next endBatch, so flush them here
-		// first — otherwise they are drawn *after* the panel and punch straight through it.
+		// Help and blockstate-property sub-menus sit on top of everything. Extraction submissions
+		// are layered, so open a fresh stratum rather than relying on the old batch flush.
 		if (helpOpen || propOpen) {
-			graphics.flush();
-			RenderSystem.disableDepthTest();
-			graphics.pose().pushPose();
-			graphics.pose().translate(0.0f, 0.0f, 500.0f);
+			graphics.nextStratum();
 			if (helpOpen) drawHelp(graphics, mx, my);
 			if (propOpen) drawPropMenu(graphics, mx, my);
-			graphics.pose().popPose();
-			graphics.flush();
-			RenderSystem.enableDepthTest();
 		}
 
-		graphics.pose().popPose();
-		super.render(graphics, mouseX, mouseY, partialTick);
+		graphics.pose().popMatrix();
+		super.extractRenderState(graphics);
 
-		// Sub-editors draw last, in the scaled space, with depth test off so they always
-		// sit in front of the grid textures and any 3-D block models.
+		// Sub-editors draw last, in the identity pose (their panels centre off width/height,
+		// which are already gui-scaled), on their own stratum so grid item icons can't cover them.
 		if (signOpen || pickerOpen || paintingOpen) {
-			// Drawn in the identity pose (the panel centres off width/height, which are
-			// already gui-scaled) with depth test off and a high Z so it always
-			// sits above the grid and any 3-D block models.
-			graphics.flush();
-			RenderSystem.disableDepthTest();
-			graphics.pose().pushPose();
-			graphics.pose().translate(0.0f, 0.0f, 500.0f);
+			graphics.nextStratum();
 			if (signOpen) drawSignEditor(graphics, mouseX, mouseY);
 			if (pickerOpen) drawItemPicker(graphics, mouseX, mouseY);
 			if (paintingOpen) drawPaintingPicker(graphics, mouseX, mouseY);
-			graphics.pose().popPose();
-			RenderSystem.enableDepthTest();
 		}
 	}
 
 	/** Draws the help sub-menu overlay (dim + panel + lines + Close button). */
-	private void drawHelp(GuiGraphics graphics, float mx, float my) {
+	private void drawHelp(GuiGraphicsExtractor graphics, float mx, float my) {
 		int w = (int) (width / guiScale), h = (int) (height / guiScale);
 		graphics.fill(0, 0, w, h, 0xC0101418);
 		helpPw = Math.min(520, w - 40);
@@ -1853,17 +1522,17 @@ public class GuiBuilder extends Screen {
 		helpPy = (h - helpPh) / 2;
 		graphics.fill(helpPx, helpPy, helpPx + helpPw, helpPy + helpPh, COLOR_BG);
 		graphics.fill(helpPx, helpPy, helpPx + helpPw, helpPy + 2, COLOR_SELECT);
-		graphics.drawString(font, "Builder Help", helpPx + 14, helpPy + 10, 0xFFFFFF, false);
+		graphics.text(font, "Builder Help", helpPx + 14, helpPy + 10, 0xFFFFFF, false);
 		int lx = helpPx + 16, ly = helpPy + 30;
 		for (String line : HELP_LINES) {
-			graphics.drawString(font, line, lx, ly, 0xC8D8E0, false);
+			graphics.text(font, line, lx, ly, 0xC8D8E0, false);
 			ly += 12;
 		}
 		helpCloseX = helpPx + helpPw - helpCloseW - 14;
 		helpCloseY = helpPy + helpPh - helpCloseH - 12;
 		boolean hov = mx >= helpCloseX && mx < helpCloseX + helpCloseW && my >= helpCloseY && my < helpCloseY + helpCloseH;
 		graphics.fill(helpCloseX, helpCloseY, helpCloseX + helpCloseW, helpCloseY + helpCloseH, hov ? COLOR_BTN_HOVER : COLOR_BTN);
-		graphics.drawString(font, "Close (ESC)", helpCloseX + 6, helpCloseY + 4, 0xE0E0E0, false);
+		graphics.text(font, "Close (ESC)", helpCloseX + 6, helpCloseY + 4, 0xE0E0E0, false);
 	}
 
 	/** Name of what painting places right now: the selected block, or the active pool. */
@@ -1900,7 +1569,7 @@ public class GuiBuilder extends Screen {
 	}
 
 	/** Draws the blockstate-property sub-menu: the selected block's non-direction props, cyclable. */
-	private void drawPropMenu(GuiGraphics graphics, float mx, float my) {
+	private void drawPropMenu(GuiGraphicsExtractor graphics, float mx, float my) {
 		int w = (int) (width / guiScale), h = (int) (height / guiScale);
 		BlockState base = stateWithFacing(selectedBlock());
 		List<Property<?>> props = new ArrayList<>();
@@ -1917,7 +1586,7 @@ public class GuiBuilder extends Screen {
 		graphics.fill(0, 0, w, h, 0xC0101418);
 		graphics.fill(propPx, propPy, propPx + propPw, propPy + propPh, COLOR_BG);
 		graphics.fill(propPx, propPy, propPx + propPw, propPy + 2, COLOR_SELECT);
-		graphics.drawString(font, "Block properties (excl. direction)", propPx + 12, propPy + 8, 0xFFFFFF, false);
+		graphics.text(font, "Block properties (excl. direction)", propPx + 12, propPy + 8, 0xFFFFFF, false);
 		propRects.clear();
 		int lx = propPx + 12;
 		int ly = propPy + 30;
@@ -1928,16 +1597,16 @@ public class GuiBuilder extends Screen {
 			boolean hover = mx >= rx && mx < rx + rw && my >= ry && my < ry + rh;
 			graphics.fill(rx, ry, rx + rw, ry + rh, hover ? COLOR_BTN_HOVER : COLOR_BTN);
 			String txt = p.getName() + " = " + (val == null ? "?" : val.toString());
-			graphics.drawString(font, txt, rx + 4, ry + 3, 0xE0E0E0, false);
+			graphics.text(font, txt, rx + 4, ry + 3, 0xE0E0E0, false);
 			propRects.add(new int[]{rx, ry, rw, rh});
 		}
 		if (props.isEmpty())
-			graphics.drawString(font, "(select a block to edit its properties)", lx, ly + 3, 0x909090, false);
+			graphics.text(font, "(select a block to edit its properties)", lx, ly + 3, 0x909090, false);
 		propCloseX = propPx + propPw - propCloseW - 12;
 		propCloseY = propPy + propPh - propCloseH - 12;
 		boolean chov = mx >= propCloseX && mx < propCloseX + propCloseW && my >= propCloseY && my < propCloseY + propCloseH;
 		graphics.fill(propCloseX, propCloseY, propCloseX + propCloseW, propCloseY + propCloseH, chov ? COLOR_BTN_HOVER : COLOR_BTN);
-		graphics.drawString(font, "Close (ESC)", propCloseX + 6, propCloseY + 3, 0xE0E0E0, false);
+		graphics.text(font, "Close (ESC)", propCloseX + 6, propCloseY + 3, 0xE0E0E0, false);
 	}
 
 	/** Handles a click inside the property sub-menu (or closes it). */
@@ -1981,7 +1650,7 @@ public class GuiBuilder extends Screen {
 		}
 		if (tag != null && tag.contains("entity")) {
 			// Only frames hold a display item; a crystal cell has nothing to edit.
-			if (tag.getString("entity").contains("end_crystal")) return false;
+			if (tag.getStringOr("entity", "").contains("end_crystal")) return false;
 			openItemPicker(x, z);
 			return true;
 		}
@@ -2008,14 +1677,37 @@ public class GuiBuilder extends Screen {
 		signOpen = true;
 	}
 
+	/**
+	 * Reads one sign-text NBT entry. Current saves store the component directly (a plain literal is
+	 * just a string tag); blueprints written by the JSON-based 1.21 code still hold a JSON object in
+	 * the string, so that legacy form is parsed as a fallback.
+	 */
+	@Nullable
+	private static Component parseSignMessage(@Nullable Tag message) {
+		if (message == null) return null;
+		if (message instanceof net.minecraft.nbt.StringTag stringTag) {
+			String raw = stringTag.value();
+			String trimmed = raw.trim();
+			if (trimmed.startsWith("{")) {
+				try {
+					Component legacy = ComponentSerialization.CODEC
+							.parse(JsonOps.INSTANCE, JsonParser.parseString(raw)).result().orElse(null);
+					if (legacy != null) return legacy;
+				} catch (Exception ignored) {
+				}
+			}
+		}
+		return ComponentSerialization.CODEC.parse(NbtOps.INSTANCE, message).result().orElse(null);
+	}
+
 	/** The stored front-text lines of a sign cell, as plain strings. */
 	private static String[] readSignLines(@Nullable CompoundTag tag) {
 		String[] out = {"", "", "", ""};
-		if (tag == null || !tag.contains("front_text", Tag.TAG_COMPOUND)) return out;
-		ListTag messages = tag.getCompound("front_text").getList("messages", Tag.TAG_STRING);
+		if (tag == null || !tag.contains("front_text")) return out;
+		ListTag messages = tag.getCompoundOrEmpty("front_text").getListOrEmpty("messages");
 		for (int i = 0; i < Math.min(4, messages.size()); i++) {
 			try {
-				Component c = Component.Serializer.fromJson(messages.getString(i), Minecraft.getInstance().level.registryAccess());
+				Component c = parseSignMessage(messages.get(i));
 				if (c != null) out[i] = c.getString();
 			} catch (Exception ignored) {
 			}
@@ -2033,7 +1725,7 @@ public class GuiBuilder extends Screen {
 		for (EditBox box : signBoxes) {
 			String line = box.getValue();
 			if (!line.isEmpty()) any = true;
-			messages.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal(line), Minecraft.getInstance().level.registryAccess())));
+			messages.add(ComponentSerialization.CODEC.encodeStart(NbtOps.INSTANCE, Component.literal(line)).getOrThrow());
 		}
 		CompoundTag tag = null;
 		if (any) {
@@ -2083,15 +1775,14 @@ public class GuiBuilder extends Screen {
 		editZ = z;
 		paintingVariants.clear();
 		net.minecraft.core.Registry<PaintingVariant> variants = Minecraft.getInstance().level.registryAccess()
-				.registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT);
-		for (PaintingVariant v : variants)
-			paintingVariants.add(variants.getKey(v));
+				.lookupOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT);
+		variants.listElements().forEach(holder -> paintingVariants.add(holder.key().identifier()));
 		paintingVariants.sort((a, b) -> a.toString().compareTo(b.toString()));
 		paintingOpen = true;
 	}
 
 	/** Re-anchors the painting cell to the chosen variant, re-reserving the footprint it needs. */
-	private void applyPickedVariant(ResourceLocation variant) {
+	private void applyPickedVariant(Identifier variant) {
 		CompoundTag tag = cellNbt[editLayer][editX][editZ];
 		if (tag != null && isPaintingTag(tag)) {
 			// Free the old footprint, then re-reserve for the new variant's size.
@@ -2102,7 +1793,7 @@ public class GuiBuilder extends Screen {
 		paintingOpen = false;
 	}
 
-	private void drawPaintingPicker(GuiGraphics graphics, int wmx, int wmy) {
+	private void drawPaintingPicker(GuiGraphicsExtractor graphics, int wmx, int wmy) {
 		graphics.fill(0, 0, width, height, 0xC0101418);
 		int cols = 4;
 		int rows = Math.max(1, (int) Math.ceil(paintingVariants.size() / (double) cols));
@@ -2114,12 +1805,12 @@ public class GuiBuilder extends Screen {
 		subPy = (height - subPh) / 2;
 		graphics.fill(subPx, subPy, subPx + subPw, subPy + subPh, COLOR_BG);
 		graphics.fill(subPx, subPy, subPx + subPw, subPy + 2, COLOR_SELECT);
-		graphics.drawString(font, "Painting variant", subPx + 14, subPy + 10, 0xFFFFFF, false);
+		graphics.text(font, "Painting variant", subPx + 14, subPy + 10, 0xFFFFFF, false);
 		CompoundTag tag = cellNbt[editLayer][editX][editZ];
-		String current = tag != null ? tag.getString("variant") : null;
+		String current = tag != null ? tag.getStringOr("variant", "") : null;
 		int shown = Math.min(paintingVariants.size(), cols * rows);
 		for (int i = 0; i < shown; i++) {
-			ResourceLocation rl = paintingVariants.get(i);
+			Identifier rl = paintingVariants.get(i);
 			int cw = (subPw - 20) / cols;
 			int px = subPx + 10 + (i % cols) * cw;
 			int py = subPy + 24 + (i / cols) * rowH;
@@ -2128,7 +1819,7 @@ public class GuiBuilder extends Screen {
 			graphics.fill(px, py, px + cw - 2, py + rowH - 1,
 					isCurrent ? COLOR_SELECT : (hover ? COLOR_BTN_HOVER : COLOR_BTN));
 			int[] wh = paintingCells(rl.toString());
-			graphics.drawString(font, rl.getPath() + " " + wh[0] + "x" + wh[1], px + 3, py + 3,
+			graphics.text(font, rl.getPath() + " " + wh[0] + "x" + wh[1], px + 3, py + 3,
 					isCurrent ? 0xFF10181F : 0xE0E0E0, false);
 		}
 		drawSubButton(graphics, subCancelX(), subBtnY(), 60, "Cancel", wmx, wmy);
@@ -2197,7 +1888,7 @@ public class GuiBuilder extends Screen {
 		pickerScroll = Math.max(0, Math.min(pickerMaxScroll(), pickerScroll + rows));
 	}
 
-	private void drawSignEditor(GuiGraphics graphics, int wmx, int wmy) {
+	private void drawSignEditor(GuiGraphicsExtractor graphics, int wmx, int wmy) {
 		graphics.fill(0, 0, width, height, 0xC0101418);
 		subPw = 264;
 		subPh = 146;
@@ -2205,18 +1896,18 @@ public class GuiBuilder extends Screen {
 		subPy = (height - subPh) / 2;
 		graphics.fill(subPx, subPy, subPx + subPw, subPy + subPh, COLOR_BG);
 		graphics.fill(subPx, subPy, subPx + subPw, subPy + 2, COLOR_SELECT);
-		graphics.drawString(font, "Sign text (front)", subPx + 14, subPy + 10, 0xFFFFFF, false);
+		graphics.text(font, "Sign text (front)", subPx + 14, subPy + 10, 0xFFFFFF, false);
 		for (int i = 0; i < signBoxes.size(); i++) {
 			EditBox box = signBoxes.get(i);
 			box.setX(subPx + 22);
 			box.setY(subPy + 26 + i * 22);
-			box.render(graphics, wmx, wmy, 0);
+			box.extractRenderState(graphics);
 		}
-		graphics.drawString(font, "Tab: next line    Enter: save    Esc: discard",
+		graphics.text(font, "Tab: next line    Enter: save    Esc: discard",
 				subPx + 22, subPy + subPh - 20, 0x909090, false);
 	}
 
-	private void drawItemPicker(GuiGraphics graphics, int wmx, int wmy) {
+	private void drawItemPicker(GuiGraphicsExtractor graphics, int wmx, int wmy) {
 		graphics.fill(0, 0, width, height, 0xC0101418);
 		pickerScroll = Math.min(pickerScroll, pickerMaxScroll());
 		subPw = PICKER_COLS * PALETTE_SLOT + 28;
@@ -2225,11 +1916,11 @@ public class GuiBuilder extends Screen {
 		subPy = (height - subPh) / 2;
 		graphics.fill(subPx, subPy, subPx + subPw, subPy + subPh, COLOR_BG);
 		graphics.fill(subPx, subPy, subPx + subPw, subPy + 2, COLOR_SELECT);
-		graphics.drawString(font, "Framed item (from builder stock)", subPx + 14, subPy + 10, 0xFFFFFF, false);
+		graphics.text(font, "Framed item (from builder stock)", subPx + 14, subPy + 10, 0xFFFFFF, false);
 		CompoundTag tag = cellNbt[editLayer][editX][editZ];
-		String current = tag != null && tag.contains("item") ? tag.getString("item") : null;
+		String current = tag != null && tag.contains("item") ? tag.getStringOr("item", "") : null;
 		if (pickerItems.isEmpty())
-			graphics.drawString(font, "(stock the builder's inventory first)", subPx + 14, subPy + 30, 0x909090, false);
+			graphics.text(font, "(stock the builder's inventory first)", subPx + 14, subPy + 30, 0x909090, false);
 		int start = pickerStart(), end = pickerEnd();
 		for (int i = start; i < end; i++) {
 			int idx = i - start;
@@ -2240,7 +1931,7 @@ public class GuiBuilder extends Screen {
 			boolean hover = wmx >= px - 1 && wmx < px + PALETTE_SLOT - 2 && wmy >= py - 1 && wmy < py + PALETTE_SLOT - 2;
 			graphics.fill(px - 1, py - 1, px + PALETTE_SLOT - 2, py + PALETTE_SLOT - 2,
 					isCurrent ? COLOR_SELECT : (hover ? COLOR_BTN_HOVER : COLOR_BTN));
-			graphics.renderItem(new ItemStack(pickerItems.get(i)), px, py);
+			graphics.item(new ItemStack(pickerItems.get(i)), px, py);
 		}
 		drawPickerScrollBar(graphics);
 		drawSubButton(graphics, subPx + 14, subBtnY(), 60, "Empty", wmx, wmy);
@@ -2248,7 +1939,7 @@ public class GuiBuilder extends Screen {
 	}
 
 	/** Scroll bar down the picker's right edge; only drawn when the stock overflows the panel. */
-	private void drawPickerScrollBar(GuiGraphics graphics) {
+	private void drawPickerScrollBar(GuiGraphicsExtractor graphics) {
 		pickerBarH = pickerShownRows() * PALETTE_SLOT;
 		pickerBarX = subPx + subPw - 10;
 		pickerBarY = subPy + 24;
@@ -2275,10 +1966,10 @@ public class GuiBuilder extends Screen {
 		return subPx + subPw - 70;
 	}
 
-	private void drawSubButton(GuiGraphics graphics, int x, int y, int w, String label, float mx, float my) {
+	private void drawSubButton(GuiGraphicsExtractor graphics, int x, int y, int w, String label, float mx, float my) {
 		boolean hover = mx >= x && mx < x + w && my >= y && my < y + 16;
 		graphics.fill(x, y, x + w, y + 16, hover ? COLOR_BTN_HOVER : COLOR_BTN);
-		graphics.drawString(font, label, x + (w - font.width(label)) / 2, y + 4, 0xE0E0E0, false);
+		graphics.text(font, label, x + (w - font.width(label)) / 2, y + 4, 0xE0E0E0, false);
 	}
 
 	private boolean overSubButton(double mx, double my, int x, int y) {
@@ -2286,7 +1977,7 @@ public class GuiBuilder extends Screen {
 	}
 
 	/** Mouse handling while the sign editor is open; always swallows the click. Enter saves, Esc discards. */
-	private void clickSignEditor(double mx, double my, int button) {
+	private void clickSignEditor(double mx, double my, MouseButtonEvent event) {
 		if (mx < subPx || mx > subPx + subPw || my < subPy || my > subPy + subPh) {
 			signOpen = false;
 			return;
@@ -2295,7 +1986,7 @@ public class GuiBuilder extends Screen {
 			boolean over = mx >= box.getX() && mx < box.getX() + box.getWidth()
 					&& my >= box.getY() && my < box.getY() + box.getHeight();
 			box.setFocused(over);
-			if (over) box.mouseClicked(mx, my, button);
+			if (over) box.mouseClicked(event, false);
 		}
 	}
 
@@ -2332,7 +2023,7 @@ public class GuiBuilder extends Screen {
 	}
 
 	/** Draws one mode chip and records its rect; returns the next chip's x. */
-	private int drawChip(GuiGraphics graphics, int x, int y, String label, boolean active, int accent,
+	private int drawChip(GuiGraphicsExtractor graphics, int x, int y, String label, boolean active, int accent,
 						 byte poolId, boolean add, boolean addDir, float mx, float my) {
 		int w = font.width(label) + 8;
 		Chip chip = new Chip(x, y, w, 12, poolId, add, addDir);
@@ -2344,7 +2035,7 @@ public class GuiBuilder extends Screen {
 			// Type-coloured underline so R and RD chips stay tellable apart when inactive.
 			graphics.fill(x, y + 11, x + w, y + 12, accent);
 		}
-		graphics.drawString(font, label, x + 4, y + 2, active ? 0xFF10181F : 0xE0E0E0, false);
+		graphics.text(font, label, x + 4, y + 2, active ? 0xFF10181F : 0xE0E0E0, false);
 		return x + w + 4;
 	}
 
@@ -2444,7 +2135,7 @@ public class GuiBuilder extends Screen {
 			int pyy = py + (idx / PALETTE_COLS) * PALETTE_SLOT + 4;
 			if (mouseX >= px - 1 && mouseX < px + PALETTE_SLOT - 2 && mouseY >= pyy - 1 && mouseY < pyy + PALETTE_SLOT - 2) {
 				RandomPool active = activePool();
-				if (Screen.hasControlDown() && active != null) {
+				if (Minecraft.getInstance().hasControlDown() && active != null) {
 					// Pools hold blocks; frame items can't join them.
 					if (palette.get(i) instanceof BlockItem blockItem) {
 						Block block = blockItem.getBlock();
@@ -2560,12 +2251,14 @@ public class GuiBuilder extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		double mouseX = event.x(), mouseY = event.y();
+		int button = event.isLeftMouse() ? 0 : event.isRightMouse() ? 1 : event.button();
 		double mx = mouseX / guiScale, my = mouseY / guiScale;
 		// The sign editor and the two pickers are drawn in raw screen space (their panels centre on
 		// width/height, outside this screen's extra guiScale), so they hit-test in raw coords too.
 		if (signOpen) {
-			clickSignEditor(mouseX, mouseY, button);
+			clickSignEditor(mouseX, mouseY, event);
 			return true;
 		}
 		if (pickerOpen) {
@@ -2602,17 +2295,19 @@ public class GuiBuilder extends Screen {
 			if (clickReplace(mx, my)) return true;
 			if (clickPropButton(mx, my)) return true;
 			// Shift+click a sign / item-frame cell opens its sub-editor instead of painting.
-			if (Screen.hasShiftDown()) {
+			if (Minecraft.getInstance().hasShiftDown()) {
 				int[] hit = new int[2];
 				if (gridHit(gridX(), gridY(), mx, my, hit) && openCellEditor(hit[0], hit[1])) return true;
 			}
 		}
 		if (paint(mx, my, button)) return true;
-		return super.mouseClicked(mouseX, mouseY, button);
+		return super.mouseClicked(event, doubleClick);
 	}
 
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+		double mouseX = event.x(), mouseY = event.y();
+		int button = event.isLeftMouse() ? 0 : event.isRightMouse() ? 1 : event.button();
 		if (pickerOpen && pickerBarDrag) {
 			dragPickerBar(mouseY); // the picker lives in raw screen space
 			return true;
@@ -2629,29 +2324,30 @@ public class GuiBuilder extends Screen {
 			return true;
 		}
 		if (paint(mx, my, button)) return true;
-		return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+		return super.mouseDragged(event, dragX, dragY);
 	}
 
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+	public boolean mouseReleased(MouseButtonEvent event) {
 		pickerBarDrag = false;
 		if (helpOpen || signOpen || pickerOpen || paintingOpen || propOpen) return true;
 		dragBar = 0;
-		return super.mouseReleased(mouseX, mouseY, button);
+		return super.mouseReleased(event);
 	}
 
 	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+	public boolean keyPressed(KeyEvent event) {
+		int keyCode = event.shortcutKey();
 		if (signOpen) {
-			if (keyCode == 256) { // ESC discards
+			if (event.isEscape()) { // ESC discards
 				signOpen = false;
 				return true;
 			}
-			if (keyCode == 257 || keyCode == 335) { // Enter saves
+			if (keyCode == InputConstants.KEYCODE_RETURN || keyCode == InputConstants.KEYCODE_NUMPADENTER) { // Enter saves
 				saveSignEdit();
 				return true;
 			}
-			if (keyCode == 258) { // Tab cycles line focus
+			if (keyCode == InputConstants.KEYCODE_TAB) { // Tab cycles line focus
 				int focused = 0;
 				for (int i = 0; i < signBoxes.size(); i++)
 					if (signBoxes.get(i).isFocused()) focused = i;
@@ -2661,42 +2357,42 @@ public class GuiBuilder extends Screen {
 			}
 			for (EditBox box : signBoxes)
 				if (box.isFocused()) {
-					box.keyPressed(keyCode, scanCode, modifiers);
+					box.keyPressed(event);
 					return true;
 				}
 			return true;
 		}
 		if (pickerOpen) {
-			if (keyCode == 256) pickerOpen = false; // ESC
+			if (event.isEscape()) pickerOpen = false;
 			return true;
 		}
 		if (paintingOpen) {
-			if (keyCode == 256) paintingOpen = false; // ESC
+			if (event.isEscape()) paintingOpen = false;
 			return true;
 		}
 		if (helpOpen) {
-			if (keyCode == 256) helpOpen = false; // ESC
+			if (event.isEscape()) helpOpen = false;
 			return true;
 		}
 		if (propOpen) {
-			if (keyCode == 256) propOpen = false; // ESC
+			if (event.isEscape()) propOpen = false;
 			return true;
 		}
-		return super.keyPressed(keyCode, scanCode, modifiers);
+		return super.keyPressed(event);
 	}
 
 	@Override
-	public boolean charTyped(char codePoint, int modifiers) {
+	public boolean charTyped(CharacterEvent event) {
 		if (signOpen) {
 			for (EditBox box : signBoxes)
 				if (box.isFocused()) {
-					box.charTyped(codePoint, modifiers);
+					box.charTyped(event);
 					break;
 				}
 			return true;
 		}
 		if (pickerOpen || helpOpen || paintingOpen) return true;
-		return super.charTyped(codePoint, modifiers);
+		return super.charTyped(event);
 	}
 
 	/** Begins a scroll-bar drag without jumping the thumb. */
@@ -2718,7 +2414,7 @@ public class GuiBuilder extends Screen {
 		if (helpOpen || signOpen || paintingOpen) return true;
 		double mx = mouseX / guiScale, my = mouseY / guiScale;
 		// Ctrl + wheel zooms the grid; plain wheel keeps scrolling the palette / changing layers.
-		if (Screen.hasControlDown()) {
+		if (Minecraft.getInstance().hasControlDown()) {
 			zoomBy(delta > 0 ? 1 : -1);
 			return true;
 		}
@@ -2770,7 +2466,7 @@ public class GuiBuilder extends Screen {
 				for (int k = 0; k < size; k++) {
 					BlockState state = grid[i][j][k];
 					if (state == null) continue;
-					ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+					Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
 					if (id == null) continue;
 					CompoundTag compound = new CompoundTag();
 					compound.putString("block", id.toString());
@@ -2805,7 +2501,7 @@ public class GuiBuilder extends Screen {
 			c.putByte("dir_mask", pool.dirMask);
 			ListTag blockList = new ListTag();
 			for (Block b : pool.blocks) {
-				ResourceLocation id = BuiltInRegistries.BLOCK.getKey(b);
+				Identifier id = BuiltInRegistries.BLOCK.getKey(b);
 				if (id == null) continue;
 				CompoundTag bc = new CompoundTag();
 				bc.putString("block", id.toString());
@@ -2832,70 +2528,70 @@ public class GuiBuilder extends Screen {
 		pools.clear();
 		activePool = 0;
 
-		ListTag poolList = nbt.getList("pools", Tag.TAG_COMPOUND);
+		ListTag poolList = nbt.getListOrEmpty("pools");
 		for (int q = 0; q < poolList.size(); q++) {
-			CompoundTag c = poolList.getCompound(q);
-			RandomPool pool = new RandomPool(c.getByte("id"), c.getBoolean("dir"));
-			pool.dirMask = c.getByte("dir_mask");
-			ListTag blockList = c.getList("blocks", Tag.TAG_COMPOUND);
+			CompoundTag c = poolList.getCompoundOrEmpty(q);
+			RandomPool pool = new RandomPool(c.getByteOr("id", (byte) 0), c.getBooleanOr("dir", false));
+			pool.dirMask = c.getByteOr("dir_mask", (byte) 0);
+			ListTag blockList = c.getListOrEmpty("blocks");
 			for (int b = 0; b < blockList.size(); b++) {
-				Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(blockList.getCompound(b).getString("block")));
+				Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(blockList.getCompoundOrEmpty(b).getStringOr("block", "")));
 				if (block != null && block != Blocks.AIR && !pool.blocks.contains(block)) pool.blocks.add(block);
 			}
 			pools.add(pool);
 		}
 
-		ListTag list = nbt.getList("grid_saver", Tag.TAG_COMPOUND);
+		ListTag list = nbt.getListOrEmpty("grid_saver");
 		int kept = 0, dropped = 0;
 		for (int q = 0; q < list.size(); q++) {
-			CompoundTag compound = list.getCompound(q);
-			int l = compound.getInt("layer");
-			int x = compound.getInt("x");
-			int y = compound.getInt("y");
+			CompoundTag compound = list.getCompoundOrEmpty(q);
+			int l = compound.getIntOr("layer", 0);
+			int x = compound.getIntOr("x", 0);
+			int y = compound.getIntOr("y", 0);
 			if (l < 0 || l >= size || x < 0 || x >= size || y < 0 || y >= size) {
 				dropped++;
 				continue;
 			}
-			Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(compound.getString("block")));
-			CompoundTag data = compound.contains("data", Tag.TAG_COMPOUND)
-					? compound.getCompound("data").copy() : null;
+			Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(compound.getStringOr("block", "")));
+			CompoundTag data = compound.contains("data")
+					? compound.getCompoundOrEmpty("data").copy() : null;
 			// AIR cells are only meaningful as entity markers (frames / paintings) or painting
 			// footprint reservations (both carry cell data).
 			boolean airMarker = block == Blocks.AIR && data != null
-					&& (data.contains("entity") || data.getBoolean("occupied"));
+					&& (data.contains("entity") || data.getBooleanOr("occupied", false));
 			if (block == null || (block == Blocks.AIR && !airMarker)) {
 				dropped++;
 				continue;
 			}
 			BlockState state = block.defaultBlockState();
-			if (compound.contains("facing", Tag.TAG_INT)) {
-				int ord = compound.getInt("facing");
+			if (compound.contains("facing")) {
+				int ord = compound.getIntOr("facing", 0);
 				if (ord >= 0 && ord < FACINGS.length) state = applyFacingStrict(state, FACINGS[ord]);
 			}
-			if (compound.contains("axis", Tag.TAG_INT) && state.hasProperty(BlockStateProperties.AXIS)) {
-				int ord = compound.getInt("axis");
+			if (compound.contains("axis") && state.hasProperty(BlockStateProperties.AXIS)) {
+				int ord = compound.getIntOr("axis", 0);
 				if (ord >= 0 && ord < Direction.Axis.values().length)
 					state = state.setValue(BlockStateProperties.AXIS, Direction.Axis.values()[ord]);
 			}
-			if (compound.contains("rotation", Tag.TAG_INT) && state.hasProperty(BlockStateProperties.ROTATION_16)) {
-				int rot = compound.getInt("rotation");
+			if (compound.contains("rotation") && state.hasProperty(BlockStateProperties.ROTATION_16)) {
+				int rot = compound.getIntOr("rotation", 0);
 				if (rot >= 0 && rot <= 15) state = state.setValue(BlockStateProperties.ROTATION_16, rot);
 			}
-			if (compound.contains("half", Tag.TAG_INT) && state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
-				int ord = compound.getInt("half");
+			if (compound.contains("half") && state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+				int ord = compound.getIntOr("half", 0);
 				if (ord >= 0 && ord < DoubleBlockHalf.values().length)
 					state = state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.values()[ord]);
 			}
-			if (compound.contains("bed_part", Tag.TAG_INT) && state.hasProperty(BlockStateProperties.BED_PART)) {
-				int ord = compound.getInt("bed_part");
+			if (compound.contains("bed_part") && state.hasProperty(BlockStateProperties.BED_PART)) {
+				int ord = compound.getIntOr("bed_part", 0);
 				if (ord >= 0 && ord < BedPart.values().length)
 					state = state.setValue(BlockStateProperties.BED_PART, BedPart.values()[ord]);
 			}
 			// Written by newer exports; carries every property, so it supersedes the fields above.
-			if (compound.contains("state", Tag.TAG_COMPOUND))
-				state = TileBuilder.readBlockStateNbt(compound.getCompound("state"));
+			if (compound.contains("state"))
+				state = TileBuilder.readBlockStateNbt(compound.getCompoundOrEmpty("state"));
 			grid[l][x][y] = state;
-			cellPool[l][x][y] = compound.getByte("pool");
+			cellPool[l][x][y] = compound.getByteOr("pool", (byte) 0);
 			cellNbt[l][x][y] = data;
 			kept++;
 		}
@@ -2934,54 +2630,43 @@ public class GuiBuilder extends Screen {
 		return state;
 	}
 
+	/** Fixed file used by the export/import buttons (the 26.4 runtime has no system file dialog). */
+	private static Path blueprintFile() {
+		return blueprintDir().resolve("blueprint.nbt");
+	}
+
 	/**
-	 * Asks for a destination via the system save dialog and writes the blueprint as compressed
-	 * NBT. The dialog blocks, so it runs off-thread; the tag is snapshotted first.
+	 * Writes the blueprint as compressed NBT to {@code <game>/refraction/blueprints/blueprint.nbt}.
+	 * 26.4 no longer ships the tinyfd system-dialog bindings, so the destination is fixed; the write
+	 * itself still runs off-thread with a snapshotted tag.
 	 */
 	private void exportBlueprint() {
 		CompoundTag tag = writeBlueprintTag();
-		Path dir = blueprintDir();
+		Path file = blueprintFile();
 		new Thread(() -> {
 			try {
-				Files.createDirectories(dir);
-			} catch (IOException ignored) {
-			}
-			String path;
-			try (MemoryStack stack = MemoryStack.stackPush()) {
-				PointerBuffer filter = stack.mallocPointer(1);
-				filter.put(stack.UTF8("*.nbt")).flip();
-				path = TinyFileDialogs.tinyfd_saveFileDialog("Export blueprint",
-						dir.resolve("blueprint.nbt").toString(), filter, "Builder blueprint (*.nbt)");
-			}
-			if (path == null) return; // cancelled
-			if (!path.endsWith(".nbt")) path += ".nbt";
-			try {
-				NbtIo.writeCompressed(tag, new File(path).toPath());
-				status("Exported to " + new File(path).getName());
+				Files.createDirectories(file.getParent());
+				NbtIo.writeCompressed(tag, file);
+				status("Exported to " + file.getFileName());
 			} catch (IOException e) {
 				status("Export failed: " + e.getMessage());
 			}
 		}, "Refraction blueprint export").start();
 	}
 
-	/** Asks for a blueprint file via the system open dialog and loads it into the editor. */
+	/**
+	 * Loads {@code <game>/refraction/blueprints/blueprint.nbt} into the editor. As with export, the
+	 * system open dialog is gone in 26.4, so the import path is fixed.
+	 */
 	private void importBlueprint() {
-		Path dir = blueprintDir();
+		Path file = blueprintFile();
 		new Thread(() -> {
 			try {
-				Files.createDirectories(dir);
-			} catch (IOException ignored) {
-			}
-			String path;
-			try (MemoryStack stack = MemoryStack.stackPush()) {
-				PointerBuffer filter = stack.mallocPointer(1);
-				filter.put(stack.UTF8("*.nbt")).flip();
-				path = TinyFileDialogs.tinyfd_openFileDialog("Import blueprint",
-						dir + File.separator, filter, "Builder blueprint (*.nbt)", false);
-			}
-			if (path == null) return; // cancelled
-			try {
-				CompoundTag tag = NbtIo.readCompressed(new File(path).toPath(), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+				if (!Files.exists(file)) {
+					status("No blueprint.nbt to import");
+					return;
+				}
+				CompoundTag tag = NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
 				Minecraft.getInstance().execute(() -> applyBlueprintTag(tag));
 			} catch (IOException e) {
 				status("Import failed: " + e.getMessage());

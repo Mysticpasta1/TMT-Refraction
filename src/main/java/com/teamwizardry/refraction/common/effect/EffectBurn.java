@@ -25,7 +25,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -61,17 +62,17 @@ public class EffectBurn extends Effect {
 	public void runFinalBlock(Level world, BlockPos pos, int potency) {
 		Direction side = beam.trace instanceof BlockHitResult hit ? hit.getDirection() : null;
 		BlockEntity tile = world.getBlockEntity(pos);
-		if (tile != null && (tile instanceof Container || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, side) != null)) {
+		if (tile != null && (tile instanceof Container || world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, pos, side) != null)) {
 			// A red beam held on an inventory incinerates its contents, item by item.
 			if (ThreadLocalRandom.current().nextInt(4) != 0) return;
 			int amount = Math.max(1, potency / 50);
 			boolean burned = false;
 
-			IItemHandler cap = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, side);
+			ResourceHandler<ItemResource> cap = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, pos, side);
 			if (cap != null) {
 				int lastSlot = CapsUtils.getLastOccupiedSlot(cap);
 				if (CapsUtils.getOccupiedSlotCount(cap) > 0)
-					burned = !cap.extractItem(lastSlot, amount, false).isEmpty();
+					burned = !CapsUtils.extractItem(cap, lastSlot, amount, false).isEmpty();
 			} else if (tile instanceof Container inv) {
 				for (int i = inv.getContainerSize() - 1; i >= 0; i--) {
 					if (!inv.getItem(i).isEmpty()) {
@@ -102,10 +103,13 @@ public class EffectBurn extends Effect {
 		boolean pass = true;
 		if (entity instanceof ItemEntity item) {
 			ItemStack stack = item.getItem();
-			if (!world.isClientSide && (ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING == 1 || ThreadLocalRandom.current().nextInt(ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING) == 0)) {
-				ItemStack result = world.getRecipeManager()
-						.getRecipeFor(RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(stack), world)
-						.map(holder -> holder.value().getResultItem(world.registryAccess()))
+			if (!world.isClientSide() && (ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING == 1 || ThreadLocalRandom.current().nextInt(ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING) == 0)) {
+				net.minecraft.world.item.crafting.SingleRecipeInput input =
+						new net.minecraft.world.item.crafting.SingleRecipeInput(stack);
+				ItemStack result = world.getServer() == null ? ItemStack.EMPTY
+						: world.getServer().getRecipeManager()
+						.getRecipeFor(RecipeType.SMELTING, input, world)
+						.map(holder -> holder.value().assemble(input))
 						.orElse(ItemStack.EMPTY);
 				if (!result.isEmpty()) {
 					ItemEntity cooked = new ItemEntity(world, item.getX(), item.getY(), item.getZ(), result.copy());

@@ -2,12 +2,12 @@ package com.teamwizardry.refraction.client.core;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nonnull;
 
-public class ModelReflectiveArmorHolder extends HumanoidModel<LivingEntity> {
+public class ModelReflectiveArmorHolder extends HumanoidModel<HumanoidRenderState> {
 
 	private final EquipmentSlot slot;
 
@@ -17,8 +17,8 @@ public class ModelReflectiveArmorHolder extends HumanoidModel<LivingEntity> {
 	}
 
 	@Override
-	public void setupAnim(@Nonnull LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-		super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+	public void setupAnim(@Nonnull HumanoidRenderState state) {
+		super.setupAnim(state);
 
 		head.visible = slot == EquipmentSlot.HEAD;
 		hat.visible = false;

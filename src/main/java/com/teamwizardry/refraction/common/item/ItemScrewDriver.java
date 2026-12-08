@@ -5,7 +5,6 @@ import com.teamwizardry.refraction.api.ItemData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,8 +27,8 @@ import static com.teamwizardry.refraction.api.IPrecision.Helper.multipliers;
  */
 public class ItemScrewDriver extends Item {
 
-	public ItemScrewDriver() {
-		super(new Item.Properties().stacksTo(1));
+	public ItemScrewDriver(Item.Properties properties) {
+		super(properties.stacksTo(1));
 	}
 
 	@Nonnull
@@ -50,15 +49,15 @@ public class ItemScrewDriver extends Item {
 
 	@Nonnull
 	@Override
-	public InteractionResultHolder<ItemStack> use(@Nonnull Level worldIn, Player playerIn, @Nonnull InteractionHand hand) {
+	public InteractionResult use(@Nonnull Level worldIn, Player playerIn, @Nonnull InteractionHand hand) {
 		ItemStack stack = playerIn.getItemInHand(hand);
 		changeRotationIndex(stack, playerIn.isShiftKeyDown());
-		return InteractionResultHolder.success(stack);
+		return InteractionResult.SUCCESS;
 	}
 
 	private InteractionResult changeRotationIndex(ItemStack stack, boolean sneaking) {
 		int ori = getRotationIndex(stack);
-		int i = Mth.clamp(sneaking ? ori - 1 : ori + 1, 0, multipliers.length - 1);
+		int i = Math.clamp(sneaking ? ori - 1 : ori + 1, 0, multipliers.length - 1);
 
 		if (ori == i) return InteractionResult.FAIL;
 

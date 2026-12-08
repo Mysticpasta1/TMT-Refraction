@@ -8,7 +8,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
@@ -25,9 +25,9 @@ import javax.annotation.Nonnull;
  */
 public class BlockDarkBridge extends BlockLightBridgeBase {
 
-	public BlockDarkBridge() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(-1.0F, 3600000.0F)
-				.sound(SoundType.GLASS).noOcclusion().randomTicks().noLootTable());
+	public BlockDarkBridge(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.NONE).strength(-1.0F, 3600000.0F)
+				.sound(BlockSoundSets.GLASS).noOcclusion().randomTicks().noLootTable());
 	}
 
 	@SuppressWarnings("deprecation")

@@ -145,9 +145,13 @@ public abstract class Effect implements Cloneable {
 		int potency = Math.max(0, this.getPotency() - PosUtils.getDistance(beam.initLoc, beam.slope, entity.blockPosition()) * ConfigValues.DISTANCE_LOSS);
 		// getArmorSlots() moved from Entity to LivingEntity in 1.20.1.
 		if (entity instanceof LivingEntity living) {
-			for (ItemStack armor : living.getArmorSlots())
-				if (armor != null && !armor.isEmpty() && armor.getItem() instanceof IReflectiveArmor)
+			for (net.minecraft.world.entity.EquipmentSlot slot : new net.minecraft.world.entity.EquipmentSlot[]{
+					net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+					net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
+				ItemStack armor = living.getItemBySlot(slot);
+				if (!armor.isEmpty() && armor.getItem() instanceof IReflectiveArmor)
 					potency /= ((IReflectiveArmor) armor.getItem()).reflectionDampeningConstant(armor, this);
+			}
 		}
 		return potency;
 	}

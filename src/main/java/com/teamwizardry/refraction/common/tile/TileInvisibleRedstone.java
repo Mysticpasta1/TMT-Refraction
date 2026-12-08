@@ -29,14 +29,14 @@ public class TileInvisibleRedstone extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(tag, registries);
-		tag.putInt("expiry", expiry);
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		output.putInt("expiry", expiry);
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(tag, registries);
-		expiry = tag.getInt("expiry");
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		expiry = input.getIntOr("expiry", 0);
 	}
 }

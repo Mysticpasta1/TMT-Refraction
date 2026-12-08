@@ -32,7 +32,7 @@ public class TileElectronExciter extends BlockEntity {
 	}
 
 	public static void tick(Level level, BlockPos pos, BlockState state, TileElectronExciter tile) {
-		if (level.isClientSide || level.getBlockEntity(pos) != tile) return;
+		if (level.isClientSide() || level.getBlockEntity(pos) != tile) return;
 		if (tile.expire > 0) tile.expire--;
 		else {
 			tile.hasCardinalBeam = false;
@@ -49,16 +49,16 @@ public class TileElectronExciter extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(tag, registries);
-		tag.putInt("expire", expire);
-		tag.putBoolean("hasCardinalBeam", hasCardinalBeam);
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		output.putInt("expire", expire);
+		output.putBoolean("hasCardinalBeam", hasCardinalBeam);
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(tag, registries);
-		expire = tag.getInt("expire");
-		hasCardinalBeam = tag.getBoolean("hasCardinalBeam");
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		expire = input.getIntOr("expire", 0);
+		hasCardinalBeam = input.getBooleanOr("hasCardinalBeam", false);
 	}
 }

@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -34,7 +34,7 @@ public record PacketBuilderGridSaver(BlockPos pos, BlockState[][][] grid, boolea
     private static final int MAX_SIZE = TileBuilder.SIZE * (1 << (TileBuilder.MAX_CUBE - 1));
 
     public static final CustomPacketPayload.Type<PacketBuilderGridSaver> TYPE =
-            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "builder_grid_saver"));
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "builder_grid_saver"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketBuilderGridSaver> STREAM_CODEC = StreamCodec.of(
             PacketBuilderGridSaver::encode, PacketBuilderGridSaver::decode);
@@ -60,7 +60,7 @@ public record PacketBuilderGridSaver(BlockPos pos, BlockState[][][] grid, boolea
 
         buf.writeVarInt(palette.size());
         for (Block block : palette.keySet())
-            buf.writeResourceLocation(BuiltInRegistries.BLOCK.getKey(block));
+            buf.writeIdentifier(BuiltInRegistries.BLOCK.getKey(block));
 
         // Sparse cells: coords + palette index + full block state + pool id + optional data.
         buf.writeVarInt(cells);
@@ -94,7 +94,7 @@ public record PacketBuilderGridSaver(BlockPos pos, BlockState[][][] grid, boolea
             buf.writeByte(pool.dirMask);
             buf.writeVarInt(pool.blocks.size());
             for (Block b : pool.blocks)
-                buf.writeResourceLocation(BuiltInRegistries.BLOCK.getKey(b));
+                buf.writeIdentifier(BuiltInRegistries.BLOCK.getKey(b));
         }
     }
 
@@ -106,8 +106,8 @@ public record PacketBuilderGridSaver(BlockPos pos, BlockState[][][] grid, boolea
         int paletteSize = buf.readVarInt();
         List<Block> palette = new ArrayList<>(paletteSize);
         for (int i = 0; i < paletteSize; i++) {
-            ResourceLocation id = buf.readResourceLocation();
-            palette.add(BuiltInRegistries.BLOCK.get(id));
+            Identifier id = buf.readIdentifier();
+            palette.add(BuiltInRegistries.BLOCK.getValue(id));
         }
 
         BlockState[][][] grid = new BlockState[size][size][size];
@@ -145,7 +145,7 @@ public record PacketBuilderGridSaver(BlockPos pos, BlockState[][][] grid, boolea
             pool.dirMask = dirMask;
             int blockCount = buf.readVarInt();
             for (int b = 0; b < blockCount; b++) {
-                Block block = BuiltInRegistries.BLOCK.get(buf.readResourceLocation());
+                Block block = BuiltInRegistries.BLOCK.getValue(buf.readIdentifier());
                 if (block != null) pool.blocks.add(block);
             }
             pools.add(pool);
@@ -158,7 +158,7 @@ public record PacketBuilderGridSaver(BlockPos pos, BlockState[][][] grid, boolea
         ctx.enqueueWork(() -> {
             var player = ctx.player();
             if (player != null) {
-                var world = player.getCommandSenderWorld();
+                var world = player.level();
                 if (world.getBlockEntity(msg.pos) instanceof TileBuilder builder) {
                     builder.setGridData(msg.grid, msg.cellPool != null ? msg.cellPool
                             : new byte[msg.grid.length][msg.grid.length][msg.grid.length], msg.cellNbt);

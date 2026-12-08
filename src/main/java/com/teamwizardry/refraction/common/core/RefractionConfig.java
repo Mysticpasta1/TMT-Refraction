@@ -6,7 +6,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-@EventBusSubscriber(modid = com.teamwizardry.refraction.api.Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = com.teamwizardry.refraction.api.Constants.MOD_ID)
 public final class RefractionConfig {
 
     private RefractionConfig() {}
@@ -56,12 +56,6 @@ public final class RefractionConfig {
     public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_PINK;
     public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_PURPLE;
     public static final ModConfigSpec.IntValue EXTRA_FAIL_CHANCE_ITEM_SMELTING;
-
-    // Cross-mod integration
-    public static final ModConfigSpec.DoubleValue ENERGY_PER_POTENCY;
-    public static final ModConfigSpec.DoubleValue JOULES_PER_POTENCY;
-    public static final ModConfigSpec.DoubleValue MANA_PER_POTENCY;
-    public static final ModConfigSpec.DoubleValue LUMEN_PER_POTENCY;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -174,25 +168,6 @@ public final class RefractionConfig {
                 .defineInRange("extra_fail_chance_item_smelting", 100, 1, 10000);
         builder.pop();
 
-        builder.comment("Cross-mod integration. Each section only applies when the mod is installed.").push("integration");
-        ENERGY_PER_POTENCY = builder
-                .comment("NeoForge Energy inserted per point of beam potency per tick.",
-                        "Keep below tesla_per_tick / electric_alpha (50/64 by default) so an electric",
-                        "laser cannot be wired into a loop that generates more energy than it burns.")
-                .defineInRange("energy_per_potency", 0.5, 0.0, 64.0);
-        JOULES_PER_POTENCY = builder
-                .comment("Mekanism Joules fed to a laser receptor per point of beam potency per tick.")
-                .defineInRange("joules_per_potency", 0.2, 0.0, 64.0);
-        MANA_PER_POTENCY = builder
-                .comment("Botania mana per point of beam potency per tick. 0.04 makes a full-strength",
-                        "beam worth about 10 mana/tick, comparable to a few endoflames.")
-                .defineInRange("mana_per_potency", 0.04, 0.0, 16.0);
-        LUMEN_PER_POTENCY = builder
-                .comment("Astral Sorcery lumen inserted into a lumen handler per point of beam potency.",
-                        "0.5 makes a full-strength beam worth about 127 lumen/tick.")
-                .defineInRange("lumen_per_potency", 0.5, 0.0, 64.0);
-        builder.pop();
-
         COMMON = builder.build();
     }
 
@@ -237,10 +212,5 @@ public final class RefractionConfig {
         ConfigValues.EXTRA_FAIL_CHANCE_PINK = EXTRA_FAIL_CHANCE_PINK.get();
         ConfigValues.EXTRA_FAIL_CHANCE_PURPLE = EXTRA_FAIL_CHANCE_PURPLE.get();
         ConfigValues.EXTRA_FAIL_CHANCE_ITEM_SMELTING = EXTRA_FAIL_CHANCE_ITEM_SMELTING.get();
-
-        ConfigValues.ENERGY_PER_POTENCY = ENERGY_PER_POTENCY.get();
-        ConfigValues.JOULES_PER_POTENCY = JOULES_PER_POTENCY.get();
-        ConfigValues.MANA_PER_POTENCY = MANA_PER_POTENCY.get();
-        ConfigValues.LUMEN_PER_POTENCY = LUMEN_PER_POTENCY.get();
     }
 }

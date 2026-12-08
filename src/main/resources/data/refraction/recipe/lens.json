@@ -4,9 +4,7 @@
     "AAA"
   ],
   "key": {
-    "A": {
-      "tag": "c:glass"
-    }
+    "A": "#c:glass_blocks"
   },
   "result": {
     "count": 3,

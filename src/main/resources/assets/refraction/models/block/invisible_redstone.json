@@ -1,6 +1,7 @@
 {
   "parent": "refraction:block/invisible_block",
   "textures": {
-    "all": "minecraft:block/redstone_block"
+    "all": "minecraft:block/redstone_block",
+    "particle": "minecraft:block/redstone_block"
   }
 }

@@ -14,7 +14,7 @@ import java.awt.Color;
  * Created by Saad on 9/11/2016.
  *
  * <p>1.20.1 port: extends the ported {@link MultipleBeamTile}; {@code @Save Color} is persisted as
- * its packed ARGB int; {@code world.isRemote}->{@code level.isClientSide},
+ * its packed ARGB int; {@code world.isRemote}->{@code level.isClientSide()},
  * {@code markDirty()}->{@code setChanged()}.</p>
  */
 public class TileSpectrometer extends MultipleBeamTile {
@@ -30,7 +30,7 @@ public class TileSpectrometer extends MultipleBeamTile {
 	public void serverTick() {
 		super.serverTick();
 
-		if (level.isClientSide) return;
+		if (level.isClientSide()) return;
 		if (outputBeam == null && !Utils.doColorsMatch(currentColor, new Color(0, 0, 0, 0))) {
 			currentColor = Utils.mixColors(currentColor, new Color(0, 0, 0, 0), 0.9);
 			alpha = currentColor.getAlpha();
@@ -48,16 +48,16 @@ public class TileSpectrometer extends MultipleBeamTile {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(tag, registries);
-		tag.putInt("currentColor", currentColor.getRGB());
-		tag.putInt("alpha", alpha);
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		output.putInt("currentColor", currentColor.getRGB());
+		output.putInt("alpha", alpha);
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(tag, registries);
-		if (tag.contains("currentColor")) currentColor = new Color(tag.getInt("currentColor"), true);
-		alpha = tag.getInt("alpha");
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		currentColor = new Color(input.getIntOr("currentColor", 0), true);
+		alpha = input.getIntOr("alpha", 0);
 	}
 }

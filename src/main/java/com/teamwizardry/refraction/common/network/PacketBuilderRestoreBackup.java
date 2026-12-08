@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record PacketBuilderRestoreBackup(BlockPos pos, int index) implements CustomPacketPayload {
 
 	public static final CustomPacketPayload.Type<PacketBuilderRestoreBackup> TYPE =
-			new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "builder_restore_backup"));
+			new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "builder_restore_backup"));
 
 	public static final StreamCodec<FriendlyByteBuf, PacketBuilderRestoreBackup> STREAM_CODEC = StreamCodec.of(
 			(buf, msg) -> {
@@ -30,7 +30,7 @@ public record PacketBuilderRestoreBackup(BlockPos pos, int index) implements Cus
 		ctx.enqueueWork(() -> {
 			var player = ctx.player();
 			if (player != null) {
-				var world = player.getCommandSenderWorld();
+				var world = player.level();
 				if (world.getBlockEntity(msg.pos) instanceof TileBuilder builder) {
 					TileBuilder target = builder;
 					if (builder.groupCube() >= 2

@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -38,7 +38,7 @@ public class SpeakerNode {
 		CompoundTag nbt = new CompoundTag();
 		nbt.put("speaker", speaker.serializeNBT());
 		nbt.putLong("pos", pos.asLong());
-		nbt.putString("dim", world.dimension().location().toString());
+		nbt.putString("dim", world.dimension().identifier().toString());
 		nbt.putInt("queue", queue);
 		nbt.putInt("tick", tick);
 		nbt.putBoolean("active", active);
@@ -47,13 +47,13 @@ public class SpeakerNode {
 
 	public void deserializeNBT(CompoundTag nbt) {
 		speaker = new Speaker();
-		speaker.deserializeNBT(nbt.getCompound("speaker"));
-		pos = BlockPos.of(nbt.getLong("pos"));
+		speaker.deserializeNBT(nbt.getCompoundOrEmpty("speaker"));
+		pos = BlockPos.of(nbt.getLongOr("pos", 0L));
 		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(nbt.getString("dim")));
+		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, Identifier.parse(nbt.getStringOr("dim", "")));
 		world = server == null ? null : server.getLevel(dim);
-		queue = nbt.getInt("queue");
-		tick = nbt.getInt("tick");
-		active = nbt.getBoolean("active");
+		queue = nbt.getIntOr("queue", 0);
+		tick = nbt.getIntOr("tick", 0);
+		active = nbt.getBooleanOr("active", false);
 	}
 }

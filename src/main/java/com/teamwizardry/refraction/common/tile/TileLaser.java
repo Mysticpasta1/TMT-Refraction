@@ -15,8 +15,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import com.teamwizardry.refraction.common.caps.RefractionItemHandler;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -27,7 +29,7 @@ import java.util.UUID;
  * Created by Demoniaque
  *
  * <p>1.20.1 port: LibrarianLib's {@code ModuleInventory}/auto-sync becomes a NeoForge
- * {@link ItemStackHandler} exposed as an item-handler capability by {@code ModCapabilities};
+ * {@link RefractionItemHandler} exposed as an item-handler capability by {@code ModCapabilities};
  * {@code BlockDirectional.FACING}->{@link BlockStateProperties#FACING};
  * {@code net.minecraft.init.Items}->{@link Items}. The glowstone glitter particle effect (formerly
  * {@code ParticleBuilder}/{@code ParticleSpawner} inside a client runnable — which also incorrectly
@@ -39,7 +41,7 @@ public class TileLaser extends BlockEntity implements IBeamOwner {
 	@Nullable
 	private UUID beamOwner;
 
-	public final ItemStackHandler inventory = new ItemStackHandler(1) {
+	public final RefractionItemHandler inventory = new RefractionItemHandler(1) {
 		@Nonnull
 		@Override
 		public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
@@ -48,7 +50,7 @@ public class TileLaser extends BlockEntity implements IBeamOwner {
 		}
 
 		@Override
-		protected void onContentsChanged(int slot) {
+		protected void onContentsChanged(int slot, ItemStack previousContents) {
 			setChanged();
 		}
 	};
@@ -94,18 +96,18 @@ public class TileLaser extends BlockEntity implements IBeamOwner {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(tag, registries);
-		tag.put("inventory", inventory.serializeNBT(registries));
-		tag.putInt("tick", tick);
-		IBeamOwner.save(tag, beamOwner);
+	protected void saveAdditional(@Nonnull ValueOutput output) {
+		super.saveAdditional(output);
+		inventory.serialize(output.child("inventory"));
+		output.putInt("tick", tick);
+		IBeamOwner.save(output, beamOwner);
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(tag, registries);
-		if (tag.contains("inventory")) inventory.deserializeNBT(registries, tag.getCompound("inventory"));
-		tick = tag.getInt("tick");
-		beamOwner = IBeamOwner.load(tag);
+	public void loadAdditional(@Nonnull ValueInput input) {
+		super.loadAdditional(input);
+		inventory.deserialize(input.childOrEmpty("inventory"));
+		tick = input.getIntOr("tick", 0);
+		beamOwner = IBeamOwner.load(input);
 	}
 }

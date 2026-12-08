@@ -11,7 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.HoeItem;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.BlockPos;
@@ -20,7 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import com.teamwizardry.refraction.api.CapsUtils;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -110,12 +110,12 @@ public class EffectPlace extends Effect {
 
 		if (fakePlayer.getMainHandItem() != stack) {
 			if (caster == null) {
-				if (!world.isClientSide) {
+				if (!world.isClientSide()) {
 					ItemEntity entityItem = new ItemEntity(world, source.x, source.y, source.z, fakePlayer.getMainHandItem());
 					world.addFreshEntity(entityItem);
 				}
 			} else {
-				ItemHandlerHelper.giveItemToPlayer(caster, fakePlayer.getMainHandItem());
+				CapsUtils.giveItemToPlayer(caster, fakePlayer.getMainHandItem());
 			}
 		}
 	}
@@ -123,7 +123,7 @@ public class EffectPlace extends Effect {
 	public static boolean isValidItem(ItemStack stack) {
 		if (!stack.isEmpty()) {
 			Item item = stack.getItem();
-			return item instanceof BlockItem || item instanceof HoeItem;
+			return item instanceof BlockItem || stack.is(ItemTags.HOES);
 		}
 		return false;
 	}

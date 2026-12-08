@@ -19,11 +19,11 @@ import net.minecraft.world.phys.Vec3;
 public class TeleportUtil {
 
 	public static void teleportToDimension(ServerPlayer player, ResourceKey<Level> dimension, double x, double y, double z) {
-		MinecraftServer server = player.getServer();
+		MinecraftServer server = player.level().getServer();
 		if (server == null) return;
 		ServerLevel destination = server.getLevel(dimension);
 		if (destination == null) return;
-		player.teleportTo(destination, x, y, z, player.getYRot(), player.getXRot());
+		player.teleportTo(destination, x, y, z, java.util.Set.of(), player.getYRot(), player.getXRot(), false);
 	}
 
 	public static void blink(LivingEntity entity, double dist) {

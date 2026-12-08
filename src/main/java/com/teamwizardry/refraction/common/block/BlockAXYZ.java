@@ -13,6 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -23,7 +24,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -76,8 +77,8 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 	public final Map<DimWithPos, DimWithPos> mappedPositions = new HashMap<>();
 	private static final VoxelShape SHAPE = box(3, 3, 3, 13, 13, 13);
 
-	public BlockAXYZ() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(2F, 10F).sound(SoundType.METAL));
+	public BlockAXYZ(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.COLOR_ORANGE).strength(2F, 10F).sound(BlockSoundSets.METAL));
 		BlockState def = defaultBlockState();
 		for (BooleanProperty prop : PROPS) def = def.setValue(prop, false);
 		registerDefaultState(def);
@@ -116,7 +117,7 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction direction, @Nonnull BlockState neighborState, @Nonnull LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull net.minecraft.world.level.LevelReader level, @Nonnull net.minecraft.world.level.ScheduledTickAccess ticks, @Nonnull BlockPos pos, @Nonnull Direction direction, @Nonnull BlockPos neighborPos, @Nonnull BlockState neighborState, @Nonnull net.minecraft.util.RandomSource random) {
 		boolean connected = neighborState.getBlock() instanceof BlockOpticFiber &&
 				neighborState.getValue(BlockOpticFiber.FACING).contains(direction.getOpposite());
 		return state.setValue(PROPS[direction.ordinal()], connected);
@@ -127,8 +128,6 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 	public VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
 		return SHAPE;
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
@@ -140,14 +139,14 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 	 */
 	@SuppressWarnings("deprecation")
 	@Override
-	public void onRemove(@Nonnull BlockState state, @Nonnull Level world, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
-		if (!world.isClientSide && !isMoving && !state.is(newState.getBlock())) {
+	public void affectNeighborsAfterRemoval(@Nonnull BlockState state, @Nonnull net.minecraft.server.level.ServerLevel world, @Nonnull BlockPos pos, boolean isMoving) {
+		if (!world.isClientSide() && !isMoving) {
 			DimWithPos key = new DimWithPos(world, pos);
 			boolean changed = mappedPositions.remove(key) != null;
 			changed |= mappedPositions.values().removeIf(key::equals);
 			if (changed) save(world);
 		}
-		super.onRemove(state, world, pos, newState, isMoving);
+		super.affectNeighborsAfterRemoval(state, world, pos, isMoving);
 	}
 
 	/**
@@ -258,31 +257,36 @@ public class BlockAXYZ extends Block implements EntityBlock, ILightSink, IOpticC
 
 	public static class WorldData extends SavedData {
 
-		private static final String ID = Constants.MOD_ID + "-LaserRelayPairs";
+		public static final net.minecraft.world.level.saveddata.SavedDataType<WorldData> TYPE =
+				new net.minecraft.world.level.saveddata.SavedDataType<>(
+						Identifier.fromNamespaceAndPath(Constants.MOD_ID, "laser_relay_pairs"),
+						WorldData::new,
+						com.mojang.serialization.Codec.unboundedMap(com.mojang.serialization.Codec.STRING, com.mojang.serialization.Codec.STRING)
+								.xmap(WorldData::new, WorldData::entries),
+						net.minecraft.util.datafix.DataFixTypes.LEVEL);
+
+		private final java.util.Map<String, String> entries;
+
+		public WorldData() {
+			this(java.util.Map.of());
+		}
+
+		private WorldData(java.util.Map<String, String> entries) {
+			this.entries = new java.util.HashMap<>(entries);
+			ModBlocks.AXYZ.get().mappedPositions.clear();
+			entries.forEach((key, value) -> ModBlocks.AXYZ.get().mappedPositions.put(
+					DimWithPos.fromString(key), DimWithPos.fromString(value)));
+		}
+
+		private java.util.Map<String, String> entries() {
+			java.util.Map<String, String> map = new java.util.HashMap<>();
+			for (java.util.Map.Entry<DimWithPos, DimWithPos> e : ModBlocks.AXYZ.get().mappedPositions.entrySet())
+				map.put(e.getKey().toString(), e.getValue().toString());
+			return map;
+		}
 
 		public static WorldData get(ServerLevel level) {
-			return level.getServer().overworld().getDataStorage().computeIfAbsent(
-					new SavedData.Factory<>(WorldData::new, WorldData::load), ID);
-		}
-
-		public static WorldData load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-			WorldData data = new WorldData();
-			ModBlocks.AXYZ.get().mappedPositions.clear();
-			for (String key : tag.getAllKeys()) {
-				if (tag.getTagType(key) == Tag.TAG_STRING) {
-					String value = tag.getString(key);
-					ModBlocks.AXYZ.get().mappedPositions.put(DimWithPos.fromString(key), DimWithPos.fromString(value));
-				}
-			}
-			return data;
-		}
-
-		@Nonnull
-		@Override
-		public CompoundTag save(@Nonnull CompoundTag tag, @Nonnull net.minecraft.core.HolderLookup.Provider registries) {
-			for (Map.Entry<DimWithPos, DimWithPos> e : ModBlocks.AXYZ.get().mappedPositions.entrySet())
-				tag.putString(e.getKey().toString(), e.getValue().toString());
-			return tag;
+			return level.getServer().overworld().getDataStorage().computeIfAbsent(TYPE);
 		}
 	}
 }

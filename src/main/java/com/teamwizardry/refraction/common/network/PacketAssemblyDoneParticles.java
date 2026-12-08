@@ -10,7 +10,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record PacketAssemblyDoneParticles(BlockPos pos) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<PacketAssemblyDoneParticles> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "assembly_done"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "assembly_done"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketAssemblyDoneParticles> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> buf.writeBlockPos(msg.pos), buf -> new PacketAssemblyDoneParticles(buf.readBlockPos()));

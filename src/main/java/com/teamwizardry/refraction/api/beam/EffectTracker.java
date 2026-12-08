@@ -87,7 +87,7 @@ public class EffectTracker {
 
 	@SubscribeEvent
 	public void tick(LevelTickEvent.Pre event) {
-		if (!event.getLevel().isClientSide) {
+		if (!event.getLevel().isClientSide()) {
 
 			blockTracker.generateEffects();
 

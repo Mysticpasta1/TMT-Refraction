@@ -36,19 +36,14 @@ public class BlockInvisibleRedstone extends Block implements EntityBlock {
 
 	public static final IntegerProperty POWER = IntegerProperty.create("power", 0, 15);
 
-	public BlockInvisibleRedstone() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).instabreak().noOcclusion().noCollission().lightLevel(s -> 15));
+	public BlockInvisibleRedstone(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.NONE).instabreak().noOcclusion().noCollision().lightLevel(s -> 15));
 		registerDefaultState(defaultBlockState().setValue(POWER, 0));
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		builder.add(POWER);
-	}
-
-	@Override
-	public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
-		return false;
 	}
 
 	@Override

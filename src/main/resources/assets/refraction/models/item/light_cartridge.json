@@ -2,6 +2,7 @@
   "parent": "item/handheld",
   "textures": {
     "layer0": "refraction:item/light_cartridge",
-    "layer1": "refraction:item/light_cartridge_streak"
+    "layer1": "refraction:item/light_cartridge_streak",
+    "particle": "refraction:item/light_cartridge"
   }
 }

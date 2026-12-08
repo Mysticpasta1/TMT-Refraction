@@ -4,7 +4,8 @@
     "0": "refraction:block/builder_side",
     "1": "refraction:block/builder_top",
     "2": "refraction:block/null",
-    "3": "refraction:block/builder_lens"
+    "3": "refraction:block/builder_lens",
+    "particle": "refraction:block/builder_side"
   },
   "elements": [
     {

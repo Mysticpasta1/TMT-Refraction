@@ -20,7 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -60,8 +60,8 @@ public class BlockOpticFiber extends Block implements IOpticConnectable, ILightS
 		ARMS[Direction.EAST.ordinal()] = box(10, 6, 6, 16, 10, 10);
 	}
 
-	public BlockOpticFiber() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(1F).sound(SoundType.GLASS).noOcclusion());
+	public BlockOpticFiber(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.NONE).strength(1F).sound(BlockSoundSets.GLASS).noOcclusion());
 		registerDefaultState(defaultBlockState().setValue(FACING, EnumBiFacing.UP_DOWN));
 	}
 
@@ -126,7 +126,7 @@ public class BlockOpticFiber extends Block implements IOpticConnectable, ILightS
 			curBiFacing = nextBiFacing;
 		}
 
-		Direction beamDir = Direction.getNearest((float) beam.slope.x, (float) beam.slope.y, (float) beam.slope.z);
+		Direction beamDir = Direction.getApproximateNearest((float) beam.slope.x, (float) beam.slope.y, (float) beam.slope.z);
 		Direction collisionSide = Utils.getCollisionSide(beam.trace);
 
 		if (primaryOpen && secondaryOpen) {
@@ -183,8 +183,6 @@ public class BlockOpticFiber extends Block implements IOpticConnectable, ILightS
 	public void handleFiberBeam(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull Beam beam) {
 		// NO-OP
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
@@ -266,7 +264,7 @@ public class BlockOpticFiber extends Block implements IOpticConnectable, ILightS
 	@Override
 	public void onPlace(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState oldState, boolean isMoving) {
 		super.onPlace(state, worldIn, pos, oldState, isMoving);
-		if (!worldIn.isClientSide) {
+		if (!worldIn.isClientSide()) {
 			updateBlockState(worldIn, pos, state.getValue(FACING).getPrimary());
 			updateBlockState(worldIn, pos, state.getValue(FACING).getSecondary());
 		}

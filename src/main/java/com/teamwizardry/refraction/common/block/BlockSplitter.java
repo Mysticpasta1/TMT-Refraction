@@ -21,7 +21,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -45,8 +45,8 @@ import java.util.Optional;
  */
 public class BlockSplitter extends Block implements EntityBlock, ILaserTrace, IPrecision, ILightSink {
 
-	public BlockSplitter() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion().randomTicks());
+	public BlockSplitter(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.METAL).strength(1F).sound(BlockSoundSets.METAL).noOcclusion().randomTicks());
 	}
 
 	@Nullable
@@ -85,15 +85,13 @@ public class BlockSplitter extends Block implements EntityBlock, ILaserTrace, IP
 		TileSplitter te = getTE(worldIn, pos);
 		if (te != null) te.setRotY(y);
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void neighborChanged(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Block blockIn, @Nonnull BlockPos fromPos, boolean isMoving) {
+	public void neighborChanged(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Block blockIn, @Nullable net.minecraft.world.level.redstone.Orientation orientation, boolean isMoving) {
 		TileSplitter splitter = getTE(worldIn, pos);
 		if (splitter == null) return;
 
@@ -157,7 +155,7 @@ public class BlockSplitter extends Block implements EntityBlock, ILaserTrace, IP
 		if (mirror == null || placer == null) return;
 
 		Vec3 look = placer.getViewVector(1.0F);
-		Direction facing = Direction.getNearest((float) look.x, (float) look.y, (float) look.z);
+		Direction facing = Direction.getApproximateNearest((float) look.x, (float) look.y, (float) look.z);
 		float x = 0, y = 0;
 
 		float yRot = facing.toYRot();

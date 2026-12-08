@@ -46,8 +46,8 @@ public class TileWormhole extends MultipleBeamTile {
 			Direction[] order = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP, Direction.DOWN};
 			for (Direction dir : order) {
 				BlockPos feet = mouth.relative(dir);
-				boolean feetFree = !target.getBlockState(feet).blocksMotion();
-				boolean headFree = entity.getBbHeight() <= 1 || !target.getBlockState(feet.above()).blocksMotion();
+				boolean feetFree = !target.getBlockState(feet).isSolid();
+				boolean headFree = entity.getBbHeight() <= 1 || !target.getBlockState(feet.above()).isSolid();
 				if (feetFree && headFree)
 					return new Vec3(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
 			}
@@ -59,7 +59,7 @@ public class TileWormhole extends MultipleBeamTile {
 	@Override
 	public void serverTick() {
 		super.serverTick();
-		if (level.isClientSide) return;
+		if (level.isClientSide()) return;
 
 		if (outputBeam == null) {
 			Color finalColor = null;
@@ -119,7 +119,7 @@ public class TileWormhole extends MultipleBeamTile {
 			for (Entity entity : entityList) {
 				CompoundTag data = entity.getPersistentData();
 				if (data.contains("wormhole_cooldown")) {
-					int cooldown = data.getInt("wormhole_cooldown");
+					int cooldown = data.getIntOr("wormhole_cooldown", 0);
 					if (cooldown > 0)
 						data.putInt("wormhole_cooldown", cooldown - 1);
 					else data.remove("wormhole_cooldown");
@@ -127,9 +127,9 @@ public class TileWormhole extends MultipleBeamTile {
 					Entity travelled = entity;
 					if (!entity.level().dimension().equals(closest.dim())) {
 						ServerLevel target = level.getServer() == null ? null : level.getServer().getLevel(closest.dim());
-						if (target != null) travelled = entity.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(
+						if (target != null) travelled = entity.teleport(new net.minecraft.world.level.portal.TeleportTransition(
 								target, entity.position(), entity.getDeltaMovement(), entity.getYRot(), entity.getXRot(),
-								net.minecraft.world.level.portal.DimensionTransition.PLAY_PORTAL_SOUND));
+								net.minecraft.world.level.portal.TeleportTransition.PLAY_PORTAL_SOUND));
 					}
 					if (travelled != null) {
 						ServerLevel exitLevel = travelled.level() instanceof ServerLevel esl ? esl : null;

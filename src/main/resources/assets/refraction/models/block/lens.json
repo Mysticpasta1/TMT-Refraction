@@ -3,6 +3,7 @@
   "textures": {
     "bottom": "refraction:block/lens",
     "top": "refraction:block/lens",
-    "side": "refraction:block/lens"
+    "side": "refraction:block/lens",
+    "particle": "refraction:block/lens"
   }
 }

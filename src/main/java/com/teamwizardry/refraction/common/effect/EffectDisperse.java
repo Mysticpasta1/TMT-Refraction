@@ -14,8 +14,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import com.teamwizardry.refraction.api.CapsUtils;
 
 import javax.annotation.Nonnull;
 import java.awt.Color;
@@ -59,7 +60,6 @@ public class EffectDisperse extends Effect {
 		setEntityMotion(entity, potency);
 		EffectTracker.gravityReset.put(entity, 10);
 
-		if (entity instanceof Player player) player.hurtMarked = true;
 		if (entity instanceof ItemEntity itemEntity) {
 
 			ItemStack itemstack = itemEntity.getItem();
@@ -72,10 +72,10 @@ public class EffectDisperse extends Effect {
 				BlockEntity tileEntity = world.getBlockEntity(pos);
 				if (tileEntity == null) continue;
 
-				IItemHandler handler = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, tileEntity.getBlockPos(), hit.getDirection());
+				ResourceHandler<ItemResource> handler = world.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, tileEntity.getBlockPos(), hit.getDirection());
 				if (handler == null) continue;
 
-				ItemStack newStack = ItemHandlerHelper.insertItem(handler, itemEntity.getItem(), false);
+				ItemStack newStack = CapsUtils.insertItem(handler, itemEntity.getItem(), false);
 				if (newStack.isEmpty()) {
 					itemEntity.discard();
 					return;

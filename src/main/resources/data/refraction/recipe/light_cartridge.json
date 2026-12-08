@@ -6,12 +6,8 @@
     " A "
   ],
   "key": {
-    "A": {
-      "item": "refraction:reflective_alloy"
-    },
-    "B": {
-      "tag": "c:glass_panes"
-    }
+    "A": "refraction:reflective_alloy",
+    "B": "#c:glass_panes"
   },
   "result": {
     "id": "refraction:light_cartridge"

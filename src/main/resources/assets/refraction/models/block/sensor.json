@@ -1,9 +1,10 @@
 {
-  "loader": "refraction:obj",
+  "loader": "neoforge:obj",
   "model": "refraction:models/block/sensor.obj",
   "flip_v": true,
   "textures": {
-    "particle": "refraction:block/sensor"
+    "particle": "refraction:block/sensor",
+    "refraction:block/sensor": "refraction:block/sensor"
   },
   "__comment": "Block model only: the sensor item is models/item/sensor.json (an element model), because this OBJ renders only the head in item contexts. Display transforms therefore live on the item model, not here."
 }

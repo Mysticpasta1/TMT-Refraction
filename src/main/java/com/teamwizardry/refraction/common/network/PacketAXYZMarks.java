@@ -15,7 +15,7 @@ public record PacketAXYZMarks(BlockPos[] positions, BlockPos[] originPositions) 
     public static final Map<BlockPos, BlockPos> controlPoints = new HashMap<>();
 
     public static final CustomPacketPayload.Type<PacketAXYZMarks> TYPE =
-            new CustomPacketPayload.Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "axyz_marks"));
+            new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "axyz_marks"));
 
     public static final StreamCodec<FriendlyByteBuf, PacketAXYZMarks> STREAM_CODEC = StreamCodec.of(
             (buf, msg) -> encode(msg, buf), PacketAXYZMarks::decode);

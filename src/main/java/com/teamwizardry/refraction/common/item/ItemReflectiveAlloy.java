@@ -8,8 +8,8 @@ import net.minecraft.world.item.Item;
  */
 public class ItemReflectiveAlloy extends Item {
 
-	public ItemReflectiveAlloy() {
-		super(new Item.Properties());
+	public ItemReflectiveAlloy(Item.Properties properties) {
+		super(properties);
 	}
 
 

@@ -1,39 +1,17 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "refraction:lens_glass"
-    },
-    {
-      "tag": "c:dusts/redstone"
-    },
-    {
-      "tag": "c:dusts/redstone"
-    },
-    {
-      "tag": "c:dusts/redstone"
-    },
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "tag": "c:gems/diamond"
-    }
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#refraction:lens_glass",
+    "#c:dusts/redstone",
+    "#c:dusts/redstone",
+    "#c:dusts/redstone",
+    "#c:gems/diamond",
+    "#c:gems/diamond"
   ],
   "result": {
     "id": "refraction:sensor"

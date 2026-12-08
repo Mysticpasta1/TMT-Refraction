@@ -40,15 +40,15 @@ public class BuilderMenu extends AbstractContainerMenu {
 		int imageWidth = imageWidth();
 		int gridX = (imageWidth - columns * 18) / 2 + 1;
 		for (int i = 0; i < size; i++)
-			addSlot(new Slot(container, i, gridX + (i % columns) * 18, 18 + (i / columns) * 18));
+			addSlot(new Slot(container, i, gridX + (i % columns) * 18, 18 + (i / columns) * 18, Slot.Section.CONTAINER));
 
 		int invX = (imageWidth - 162) / 2 + 1;
 		int invY = inventoryY();
 		for (int r = 0; r < 3; r++)
 			for (int c = 0; c < 9; c++)
-				addSlot(new Slot(playerInv, 9 + r * 9 + c, invX + c * 18, invY + r * 18));
+				addSlot(new Slot(playerInv, 9 + r * 9 + c, invX + c * 18, invY + r * 18, Slot.Section.INVENTORY));
 		for (int c = 0; c < 9; c++)
-			addSlot(new Slot(playerInv, c, invX + c * 18, invY + 58));
+			addSlot(new Slot(playerInv, c, invX + c * 18, invY + 58, Slot.Section.HOTBAR));
 	}
 
 	public int size() {

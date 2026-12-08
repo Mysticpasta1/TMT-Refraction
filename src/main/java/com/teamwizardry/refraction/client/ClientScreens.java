@@ -4,13 +4,11 @@ import com.teamwizardry.refraction.client.gui.book.GuideBookScreen;
 import com.teamwizardry.refraction.client.gui.builder.GuiBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * The only door from common code into a client screen.
  *
- * <p>Callers must guard on {@code level.isClientSide} and then call these methods <em>directly</em>.
+ * <p>Callers must guard on {@code level.isClientSide()} and then call these methods <em>directly</em>.
  * Java resolves a class on first use, so on a dedicated server this class — and the {@code Screen}
  * subclasses it names — is never loaded. Do <b>not</b> reach for
  * {@code DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> new SomeScreen())}: the lambda
@@ -18,15 +16,14 @@ import net.neoforged.api.distmarker.OnlyIn;
  * blows up the moment that enclosing class is loaded on a server. That is exactly what stopped this
  * mod from booting a dedicated server.</p>
  */
-@OnlyIn(Dist.CLIENT)
 public final class ClientScreens {
 
 	public static void openGuideBook() {
-		Minecraft.getInstance().setScreen(new GuideBookScreen());
+		Minecraft.getInstance().gui.setScreen(new GuideBookScreen());
 	}
 
 	public static void openBuilder(BlockPos pos) {
-		Minecraft.getInstance().setScreen(new GuiBuilder(pos));
+		Minecraft.getInstance().gui.setScreen(new GuiBuilder(pos));
 	}
 
 	private ClientScreens() {

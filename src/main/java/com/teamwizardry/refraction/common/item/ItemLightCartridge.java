@@ -24,8 +24,8 @@ import java.util.List;
  */
 public class ItemLightCartridge extends Item implements IAmmo {
 
-	public ItemLightCartridge() {
-		super(new Item.Properties().stacksTo(1).durability(1000));
+	public ItemLightCartridge(Item.Properties properties) {
+		super(properties.stacksTo(1).durability(1000));
 	}
 
 	@Override
@@ -46,8 +46,8 @@ public class ItemLightCartridge extends Item implements IAmmo {
 	}
 
 	@Override
-	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
-		RefractionTooltips.colorLine(stack, tooltip);
+	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull net.minecraft.world.item.component.TooltipDisplay display, @Nonnull java.util.function.Consumer<Component> tooltip, @Nonnull TooltipFlag flag) {
+		java.util.List<Component> lines = new java.util.ArrayList<>(); RefractionTooltips.colorLine(stack, lines); lines.forEach(tooltip);
 	}
 
 	public int getColor(@Nonnull ItemStack stack) {

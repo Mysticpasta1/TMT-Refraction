@@ -5,7 +5,7 @@ import com.teamwizardry.refraction.common.effect.EffectAttract;
 import com.teamwizardry.refraction.init.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
@@ -18,9 +18,9 @@ import javax.annotation.Nonnull;
  */
 public class BlockLightBridge extends BlockLightBridgeBase {
 
-	public BlockLightBridge() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(-1.0F, 3600000.0F)
-				.sound(SoundType.GLASS).noOcclusion().lightLevel(s -> 15).noLootTable());
+	public BlockLightBridge(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.NONE).strength(-1.0F, 3600000.0F)
+				.sound(BlockSoundSets.GLASS).noOcclusion().lightLevel(s -> 15).noLootTable());
 	}
 
 	@Override

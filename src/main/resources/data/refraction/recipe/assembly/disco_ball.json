@@ -1,27 +1,13 @@
 {
   "type": "refraction:assembly",
   "ingredients": [
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "tag": "c:gems/diamond"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    },
-    {
-      "tag": "refraction:ingot_reflective_alloy"
-    }
+    "#c:gems/diamond",
+    "#c:gems/diamond",
+    "#c:gems/diamond",
+    "#c:gems/diamond",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy",
+    "#refraction:ingot_reflective_alloy"
   ],
   "result": {
     "id": "refraction:disco_ball"

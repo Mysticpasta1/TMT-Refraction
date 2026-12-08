@@ -20,7 +20,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -28,7 +28,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -45,7 +46,7 @@ import java.util.List;
  */
 public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 
-	public static final DirectionProperty FACING = BlockStateProperties.FACING;
+	public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 	/**
 	 * True while this builder is part of a fully formed 2³/3³ cube bank. Formed members render no
 	 * static model at all — the bank's anchor renderer draws one builder model scaled to the whole
@@ -74,8 +75,8 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 	public static final net.minecraft.world.level.block.state.properties.BooleanProperty UP = BlockStateProperties.UP;
 	public static final net.minecraft.world.level.block.state.properties.BooleanProperty DOWN = BlockStateProperties.DOWN;
 
-	public BlockBuilder() {
-		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1F).sound(SoundType.METAL).noOcclusion());
+	public BlockBuilder(BlockBehaviour.Properties properties) {
+		super(properties.mapColor(MapColor.METAL).strength(1F).sound(BlockSoundSets.METAL).noOcclusion());
 		registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH)
 				.setValue(FORMED, false).setValue(CONNECTED, false)
 				.setValue(NORTH, false).setValue(SOUTH, false).setValue(EAST, false)
@@ -85,8 +86,7 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public BlockState updateShape(@Nonnull BlockState state, @Nonnull Direction dir, @Nonnull BlockState neighborState,
-								  @Nonnull net.minecraft.world.level.LevelAccessor level, @Nonnull BlockPos pos, @Nonnull BlockPos neighborPos) {
+	public BlockState updateShape(@Nonnull BlockState state, @Nonnull net.minecraft.world.level.LevelReader level, @Nonnull net.minecraft.world.level.ScheduledTickAccess ticks, @Nonnull BlockPos pos, @Nonnull Direction dir, @Nonnull BlockPos neighborPos, @Nonnull BlockState neighborState, @Nonnull net.minecraft.util.RandomSource random) {
 		// A neighbour changed: the cached group shape (bank membership/cube tier) may be stale.
 		if (level.getBlockEntity(pos) instanceof TileBuilder te) te.invalidateGroupShape();
 		return state;
@@ -105,8 +105,6 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 		if (te != null) te.handleBeam(beam);
 		return true;
 	}
-
-	@Override
 	public void appendHoverText(@Nonnull ItemStack stack, @Nonnull Item.TooltipContext context, @Nonnull List<Component> tooltip, @Nonnull TooltipFlag flag) {
 		RefractionTooltips.simpleName(this, tooltip);
 	}
@@ -114,22 +112,22 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 	@SuppressWarnings("deprecation")
 	@Nonnull
 	@Override
-	public net.minecraft.world.ItemInteractionResult useItemOn(@Nonnull ItemStack stack, @Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
+	public net.minecraft.world.InteractionResult useItemOn(@Nonnull ItemStack stack, @Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull Player playerIn, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
 		// Sneak + use opens the blueprint editor (pure client screen); plain use opens the
 		// material inventory. A full cube bank acts as one machine, so both route to the group
 		// anchor: one shared blueprint and one shared (expanded) inventory.
 		if (playerIn.isShiftKeyDown()) {
-			if (worldIn.isClientSide) {
+			if (worldIn.isClientSide()) {
 				TileBuilder te = getTE(worldIn, pos);
 				BlockPos target = te != null && te.groupCube() >= 2 ? te.groupAnchor() : pos;
 				// Called straight (see ClientScreens): a DistExecutor lambda would pin GuiBuilder
 				// into this class's constant pool and break dedicated-server loading.
-				if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT)
+				if (net.neoforged.fml.loading.FMLEnvironment.getDist() == net.neoforged.api.distmarker.Dist.CLIENT)
 					com.teamwizardry.refraction.client.ClientScreens.openBuilder(target);
 			}
-			return net.minecraft.world.ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
+			return net.minecraft.world.InteractionResult.SUCCESS;
 		}
-		if (!worldIn.isClientSide && playerIn instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+		if (!worldIn.isClientSide() && playerIn instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
 			TileBuilder te = getTE(worldIn, pos);
 			if (te != null) {
 				TileBuilder target = te.groupCube() >= 2 && worldIn.getBlockEntity(te.groupAnchor()) instanceof TileBuilder anchor
@@ -149,7 +147,7 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 				}, buf -> buf.writeVarInt(size));
 			}
 		}
-		return net.minecraft.world.ItemInteractionResult.sidedSuccess(worldIn.isClientSide);
+		return net.minecraft.world.InteractionResult.SUCCESS;
 	}
 
 	@Nullable
@@ -167,12 +165,12 @@ public class BlockBuilder extends Block implements EntityBlock, ILightSink {
 
 	@SuppressWarnings("deprecation")
 	@Override
-	public void onRemove(@Nonnull BlockState state, @Nonnull Level worldIn, @Nonnull BlockPos pos, @Nonnull BlockState newState, boolean isMoving) {
-		if (!state.is(newState.getBlock())) {
+	public void affectNeighborsAfterRemoval(@Nonnull BlockState state, @Nonnull net.minecraft.server.level.ServerLevel worldIn, @Nonnull BlockPos pos, boolean isMoving) {
+		if (true) {
 			TileBuilder te = getTE(worldIn, pos);
 			if (te != null) net.minecraft.world.Containers.dropContents(worldIn, pos, te.inventory);
 		}
-		super.onRemove(state, worldIn, pos, newState, isMoving);
+		super.affectNeighborsAfterRemoval(state, worldIn, pos, isMoving);
 	}
 
 	@Nullable

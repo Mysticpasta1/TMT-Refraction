@@ -4,8 +4,8 @@ import com.teamwizardry.refraction.common.entity.EntityLaserPointer;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
-import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.entity.animal.Ocelot;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.feline.Ocelot;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,7 +33,7 @@ public class CatChaseHandler {
 
 	@SubscribeEvent
 	public void spawn(EntityJoinLevelEvent event) {
-		if (event.getLevel().isClientSide) return; // goals only run on the server's copy
+		if (event.getLevel().isClientSide()) return; // goals only run on the server's copy
 		if (event.getEntity() instanceof Cat cat) addGoal(cat);
 		else if (event.getEntity() instanceof Ocelot ocelot) addGoal(ocelot);
 	}

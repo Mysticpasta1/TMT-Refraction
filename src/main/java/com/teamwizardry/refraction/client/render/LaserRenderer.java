@@ -1,19 +1,13 @@
 package com.teamwizardry.refraction.client.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.teamwizardry.refraction.api.ConfigValues;
 import com.teamwizardry.refraction.client.core.RenderLaserUtil;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import org.joml.Matrix4f;
 
 import java.awt.Color;
 import java.util.Map;
@@ -42,50 +36,38 @@ public class LaserRenderer {
 		lasers.clear();
 	}
 
+	/**
+	 * 26.4 replaced immediate-mode world rendering with the submit-node system. Custom geometry is
+	 * submitted here, before opaque submits are drawn, instead of at AFTER_WEATHER.
+	 */
 	@SubscribeEvent
-	public void renderWorldLast(RenderLevelStageEvent event) {
-		// AFTER_WEATHER runs after vanilla draws clouds; rendering there (still depth-tested
-		// against terrain) keeps beams visible in front of clouds instead of clouds overdrawing
-		// the depth-write-free beam quads.
-		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+	public void submitCustomGeometry(SubmitCustomGeometryEvent event) {
 		if (lasers.isEmpty()) return;
 
-		Vec3 camPos = event.getCamera().getPosition();
+		Vec3 camPos = event.getLevelRenderState().cameraRenderState.pos;
+		PoseStack poseStack = event.getPoseStack();
+		poseStack.pushPose();
+		poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
-		// At AFTER_WEATHER vanilla has already pushed the camera rotation onto the GLOBAL
-		// RenderSystem model-view stack (it wraps clouds/weather in
-		// getModelViewStack().mulPoseMatrix(poseStack.last().pose())), and the shader applies that
-		// on top of our vertices. So bake ONLY the -camera translation here — reusing the event's
-		// pose stack (which also holds the rotation) would apply the rotation twice and glue the
-		// beams to the camera.
-		Matrix4f matrix = new Matrix4f().translation((float) -camPos.x, (float) -camPos.y, (float) -camPos.z);
+		var renderType = RenderLaserUtil.getLaserRenderType();
+		net.minecraft.client.renderer.SubmitNodeCollector.CustomGeometryRenderer geometry = (pose, buffer) -> {
+			for (LaserRenderInfo info : lasers.keySet())
+				RenderLaserUtil.renderLaser(info.color, info.start, info.end, pose, buffer);
+		};
 
-		RenderSystem.disableCull();
-		RenderSystem.depthMask(false);
-		RenderSystem.enableBlend();
-		RenderSystem.enableDepthTest();
-		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-		RenderSystem.setShaderTexture(0, RenderLaserUtil.getLaserTexture());
-
-		if (ConfigValues.ADDITIVE_BLENDING) {
-			RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
+		// The normal translucent-custom-geometry phase runs before translucent blocks and weather.
+		// Queue the beams for the post-terrain phase instead so glass/water/clouds cannot overdraw
+		// them. Improved transparency uses a separate OIT path where that phase does not run, so
+		// fall back to the normal submission there.
+		if (!net.minecraft.client.Minecraft.getInstance().gameRenderer.useImprovedTransparency()
+				&& event.getSubmitNodeCollector() instanceof net.minecraft.client.renderer.SubmitNodeStorage storage) {
+			storage.order(0).afterTerrain.submit(new net.minecraft.client.renderer.feature.CustomFeatureRenderer.Submit(
+					poseStack.last().copy(), renderType, geometry));
 		} else {
-			RenderSystem.defaultBlendFunc();
+			event.getSubmitNodeCollector().submitCustomGeometry(poseStack, renderType, geometry);
 		}
 
-		BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-
-		for (LaserRenderInfo info : lasers.keySet())
-			RenderLaserUtil.renderLaser(info.color, info.start, info.end, matrix, bb);
-
-		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
-
-		if (ConfigValues.ADDITIVE_BLENDING) {
-			RenderSystem.defaultBlendFunc();
-		}
-		RenderSystem.enableCull();
-		RenderSystem.disableBlend();
-		RenderSystem.depthMask(true);
+		poseStack.popPose();
 	}
 
 	public void update() {

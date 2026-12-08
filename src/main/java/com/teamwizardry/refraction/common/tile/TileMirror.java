@@ -82,15 +82,13 @@ public class TileMirror extends BlockEntity {
 	 * then runs the same eased {@link #tick} locally, so only the transition endpoints need syncing.
 	 */
 	private void sync() {
-		if (level != null && !level.isClientSide)
+		if (level != null && !level.isClientSide())
 			level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
 	}
 
 	@Override
-	public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
-		CompoundTag tag = super.getUpdateTag(registries);
-		saveAdditional(tag, registries);
-		return tag;
+	public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
+		return saveCustomOnly(registries);
 	}
 
 	@Nullable
@@ -193,36 +191,36 @@ public class TileMirror extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.saveAdditional(tag, registries);
-		tag.putFloat("rotXUnpowered", rotXUnpowered);
-		tag.putFloat("rotYUnpowered", rotYUnpowered);
-		tag.putFloat("rotXPowered", rotXPowered);
-		tag.putFloat("rotYPowered", rotYPowered);
-		tag.putFloat("rotDestX", rotDestX);
-		tag.putFloat("rotPrevX", rotPrevX);
-		tag.putFloat("rotDestY", rotDestY);
-		tag.putFloat("rotPrevY", rotPrevY);
-		tag.putBoolean("transitionX", transitionX);
-		tag.putBoolean("transitionY", transitionY);
-		tag.putBoolean("powered", powered);
-		tag.putLong("worldTime", worldTime);
+	protected void saveAdditional(@Nonnull net.minecraft.world.level.storage.ValueOutput output) {
+		super.saveAdditional(output);
+		output.putFloat("rotXUnpowered", rotXUnpowered);
+		output.putFloat("rotYUnpowered", rotYUnpowered);
+		output.putFloat("rotXPowered", rotXPowered);
+		output.putFloat("rotYPowered", rotYPowered);
+		output.putFloat("rotDestX", rotDestX);
+		output.putFloat("rotPrevX", rotPrevX);
+		output.putFloat("rotDestY", rotDestY);
+		output.putFloat("rotPrevY", rotPrevY);
+		output.putBoolean("transitionX", transitionX);
+		output.putBoolean("transitionY", transitionY);
+		output.putBoolean("powered", powered);
+		output.putLong("worldTime", worldTime);
 	}
 
 	@Override
-	public void loadAdditional(@Nonnull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
-		super.loadAdditional(tag, registries);
-		rotXUnpowered = tag.getFloat("rotXUnpowered");
-		rotYUnpowered = tag.getFloat("rotYUnpowered");
-		rotXPowered = tag.getFloat("rotXPowered");
-		rotYPowered = tag.getFloat("rotYPowered");
-		rotDestX = tag.getFloat("rotDestX");
-		rotPrevX = tag.getFloat("rotPrevX");
-		rotDestY = tag.getFloat("rotDestY");
-		rotPrevY = tag.getFloat("rotPrevY");
-		transitionX = tag.getBoolean("transitionX");
-		transitionY = tag.getBoolean("transitionY");
-		powered = tag.getBoolean("powered");
-		worldTime = tag.getLong("worldTime");
+	public void loadAdditional(@Nonnull net.minecraft.world.level.storage.ValueInput input) {
+		super.loadAdditional(input);
+		rotXUnpowered = input.getFloatOr("rotXUnpowered", 0.0F);
+		rotYUnpowered = input.getFloatOr("rotYUnpowered", 0.0F);
+		rotXPowered = input.getFloatOr("rotXPowered", 0.0F);
+		rotYPowered = input.getFloatOr("rotYPowered", 0.0F);
+		rotDestX = input.getFloatOr("rotDestX", 0.0F);
+		rotPrevX = input.getFloatOr("rotPrevX", 0.0F);
+		rotDestY = input.getFloatOr("rotDestY", 0.0F);
+		rotPrevY = input.getFloatOr("rotPrevY", 0.0F);
+		transitionX = input.getBooleanOr("transitionX", false);
+		transitionY = input.getBooleanOr("transitionY", false);
+		powered = input.getBooleanOr("powered", false);
+		worldTime = input.getLongOr("worldTime", 0L);
 	}
 }

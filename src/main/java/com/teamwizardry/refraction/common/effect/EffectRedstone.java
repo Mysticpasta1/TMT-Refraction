@@ -66,6 +66,6 @@ public class EffectRedstone extends Effect {
 	@Override
 	public void runEntity(Level world, Entity entity, int potency) {
 		if (entity instanceof LivingEntity living)
-			living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 50, 5 * potency / 255, true, false));
+			living.addEffect(new MobEffectInstance(MobEffects.SPEED, 50, 5 * potency / 255, true, false));
 	}
 }

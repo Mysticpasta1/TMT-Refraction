@@ -5,9 +5,7 @@
     "A A"
   ],
   "key": {
-    "A": {
-      "item": "refraction:reflective_alloy"
-    }
+    "A": "refraction:reflective_alloy"
   },
   "result": {
     "id": "refraction:reflective_alloy_boots"

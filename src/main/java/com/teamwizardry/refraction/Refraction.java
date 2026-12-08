@@ -10,7 +10,6 @@ import com.teamwizardry.refraction.common.network.PacketHandler;
 import com.teamwizardry.refraction.common.proxy.CommonProxy;
 import com.teamwizardry.refraction.init.*;
 import com.teamwizardry.refraction.init.recipies.ModRecipes;
-import com.teamwizardry.refraction.integration.IntegrationEvents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -23,7 +22,7 @@ public class Refraction {
 	public static CommonProxy PROXY = new CommonProxy();
 
 	public Refraction(IEventBus modBus, ModContainer modContainer) {
-		modContainer.registerConfig(ModConfig.Type.COMMON, RefractionConfig.COMMON);
+		modContainer.registerConfig(ModConfig.Type.LOCAL, RefractionConfig.COMMON);
 
 		ModBlocks.BLOCKS.register(modBus);
 		ModItems.ITEMS.register(modBus);
@@ -48,7 +47,6 @@ public class Refraction {
 			EventHandler.INSTANCE.getClass();
 			CatChaseHandler.INSTANCE.getClass();
 			SoundManager.INSTANCE.getClass();
-			IntegrationEvents.init();
 		});
 	}
 }
